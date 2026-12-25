@@ -25,16 +25,15 @@ public struct HomeView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .background(palette.background)
+        .background(AmbientBackground())
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
     }
 
     private func page(wide: Bool) -> some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 14) {
             header
-                .padding(.bottom, 18)
             if wide {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 12) {
@@ -49,7 +48,7 @@ public struct HomeView: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, 18)
+        .padding(.top, 8)
         .padding(.bottom, 12)
         .frame(maxWidth: wide ? 860 : 520)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -60,7 +59,7 @@ public struct HomeView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Text("数独")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .font(.system(size: 38, weight: .heavy, design: .rounded))
                 .foregroundStyle(palette.textPrimary)
             Spacer()
             HStack(spacing: 5) {
@@ -69,18 +68,19 @@ public struct HomeView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.textPrimary)
             }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .glassEffect(.regular, in: Capsule())
         }
     }
 
     // MARK: 继续 / 每日
 
     private var entryCards: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 10) {
             if let s = model.session, !s.isCompleted {
                 entryRow(title: "继续游戏", subtitle: continueSubtitle(s), symbol: "play.fill",
                          highlighted: true, badge: nil) { model.continueGame() }
                     .accessibilityIdentifier("home_continue")
-                Divider().overlay(palette.gridLine)
             }
             entryRow(title: "每日挑战", subtitle: "主力难度：\(model.mainDifficulty.displayName)", symbol: "calendar",
                      highlighted: false, badge: dailyStatusText) { model.openDaily() }
@@ -90,18 +90,18 @@ public struct HomeView: View {
 
     private func entryRow(title: String, subtitle: String, symbol: String, highlighted: Bool,
                           badge: String?, action: @escaping () -> Void) -> some View {
-        let foreground = highlighted ? palette.accent : palette.textPrimary
+        let foreground = highlighted ? palette.onAccent : palette.textPrimary
         return Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(highlighted ? palette.accent : palette.hint)
+                    .foregroundStyle(highlighted ? palette.onAccent : palette.hint)
                     .frame(width: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline).foregroundStyle(foreground)
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(highlighted ? palette.accent.opacity(0.8) : palette.textSecondary)
+                        .foregroundStyle(highlighted ? palette.onAccent.opacity(0.85) : palette.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -111,13 +111,12 @@ public struct HomeView: View {
                 }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(highlighted ? palette.accent : palette.textSecondary)
+                    .foregroundStyle(highlighted ? palette.onAccent : palette.textSecondary)
             }
             .padding(.horizontal, 14)
-            .frame(minHeight: 68)
+            .frame(height: 72)
             .contentShape(Rectangle())
-            .background(highlighted ? palette.accent.opacity(0.08) : .clear)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .glassSurface(radius: 24, tint: highlighted ? palette.accent : nil, interactive: true)
         }
         .buttonStyle(.plain)
     }
@@ -141,8 +140,6 @@ public struct HomeView: View {
 
     private var startSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Divider().overlay(palette.gridLine)
-                .padding(.bottom, 4)
             HStack(spacing: 8) {
                 Text("开始新局").font(.headline).foregroundStyle(palette.textPrimary)
                 Spacer()
@@ -170,12 +167,9 @@ public struct DifficultyButtonsView: View {
     public init() {}
 
     public var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(Difficulty.allCases.enumerated()), id: \.element) { index, difficulty in
-                if index > 0 {
-                    Divider().overlay(palette.gridLine)
-                }
-                row(difficulty)
+        GlassEffectContainer(spacing: 4) {
+            VStack(spacing: 10) {
+                ForEach(Difficulty.allCases, id: \.self) { row($0) }
             }
         }
     }
@@ -188,7 +182,8 @@ public struct DifficultyButtonsView: View {
                 Image(systemName: d.symbolName)
                     .font(.headline)
                     .foregroundStyle(palette.accent)
-                    .frame(width: 30)
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(palette.accentSoft))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.displayName).font(.headline).foregroundStyle(palette.textPrimary)
                     Text(d.subtitle)
@@ -202,9 +197,10 @@ public struct DifficultyButtonsView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(palette.textSecondary)
             }
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 58, maxHeight: 76)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 88)
             .contentShape(Rectangle())
+            .glassSurface(radius: 22, interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("start_\(d.rawValue)")
