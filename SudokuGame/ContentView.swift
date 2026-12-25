@@ -31,14 +31,7 @@ struct ContentView: View {
     @ViewBuilder
     private var routedView: some View {
         if model.route == .game {
-            // v2：圣诞节主题使用独立对局页（Clay 3D 棋盘 + 键盘 + 暂停 + 圣诞结算）；默认主题仍走 GameView。
-            if model.settings.theme == .christmas {
-                ChristmasGameView()
-            } else {
-                GameView()
-            }
-        } else if model.settings.theme == .christmas {
-            Christmas3DRootView()
+            GameView()
         } else {
             RootTabView()
         }

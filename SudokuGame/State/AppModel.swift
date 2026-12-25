@@ -793,7 +793,7 @@ public final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(bonusMistakes, forKey: "sudoku.v1.bonusMistakes") }
     }
     var mistakeLimit: Int? {
-        guard settings.mistakeLimitEnabled, settings.errorCheck == .realtime, settings.theme == .standard else { return nil }
+        guard settings.mistakeLimitEnabled, settings.errorCheck == .realtime else { return nil }
         return Self.baseMistakeLimit + bonusMistakes
     }
     var isOutOfMistakes: Bool {

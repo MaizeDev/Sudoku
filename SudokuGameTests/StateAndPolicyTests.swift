@@ -544,72 +544,29 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(model.session?.hintsLimit, 7, "persistSettings 不应把旧 hintLimit 写回会话")
     }
 
-    // MARK: - 7. v2 两主题模型（默认 / 圣诞节）：编解码兼容与 selectTheme 联动
+    // MARK: - 7. 外观设置与旧存档兼容
 
-    func testAppThemeCasesRawValuesAndDisplayNames() {
-        XCTAssertEqual(AppTheme.allCases, [.standard, .christmas], "设置里只有两个主题：默认 / 圣诞节")
-        XCTAssertEqual(AppTheme.standard.rawValue, "DEFAULT")
-        XCTAssertEqual(AppTheme.standard.displayName, "默认")
-        XCTAssertEqual(AppTheme.christmas.rawValue, "CHRISTMAS")
-        XCTAssertEqual(AppTheme.christmas.displayName, "圣诞节")
-        // 旧枚举与旧字段保留，仅作 Codable / 内部兼容，不再作为设置页选项。
-        XCTAssertEqual(ThemePalette.allCases, [.ocean, .paper, .midnight, .christmas, .nord, .rose, .mocha, .gruvbox])
-        XCTAssertEqual(ThemeMode.allCases, [.system, .light, .dark, .christmas])
-        XCTAssertEqual(ThemePalette.christmas.rawValue, "CHRISTMAS")
+    func testAppearanceOptionsAndDefaults() {
+        XCTAssertEqual(ThemePalette.allCases, [.ocean, .paper, .midnight, .nord, .rose, .mocha, .gruvbox])
+        XCTAssertEqual(ThemeMode.allCases, [.system, .light, .dark])
         let fresh = AppSettings()
-        XCTAssertEqual(fresh.theme, .standard, "默认主题 = 现有液态玻璃 UI")
         XCTAssertEqual(fresh.palette, .ocean)
         XCTAssertEqual(fresh.themeMode, .system)
-        XCTAssertEqual(fresh.activePalette, .ocean)
     }
 
-    func testChristmasThemeSettingsRoundTrip() throws {
-        var settings = AppSettings()
-        settings.selectTheme(.christmas)
-        XCTAssertEqual(settings.theme, .christmas)
-        XCTAssertEqual(settings.palette, .christmas, "选圣诞节时同步 palette 供 Palette.resolved 使用")
-        XCTAssertEqual(settings.activePalette, .christmas)
+    func testRetiredPaletteRestoresLastValidPaletteWithoutReencodingLegacyKeys() throws {
+        let json = """
+        {"theme":"RETIRED","palette":"RETIRED","lastStandardPalette":"PAPER","themeMode":"DARK","soundEnabled":false}
+        """
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(settings.palette, .paper)
+        XCTAssertEqual(settings.themeMode, .dark)
+        XCTAssertFalse(settings.soundEnabled)
         let data = try JSONEncoder().encode(settings)
-        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
-        XCTAssertEqual(decoded, settings, "v2 主题与全部设置往返无损")
-        XCTAssertEqual(decoded.theme, .christmas)
-        XCTAssertEqual(decoded.palette, .christmas)
-        // 仓库持久化往返（真实存档路径）。
-        let repo = LocalRepository(store: MemoryStore())
-        repo.saveSettings(settings)
-        let loaded = repo.loadSettings()
-        XCTAssertEqual(loaded.theme, .christmas)
-        XCTAssertEqual(loaded.palette, .christmas)
-        // 切换回默认后持久化为 DEFAULT。
-        var back = loaded
-        back.selectTheme(.standard)
-        XCTAssertEqual(back.theme, .standard)
-        XCTAssertEqual(back.palette, .ocean)
-        repo.saveSettings(back)
-        XCTAssertEqual(repo.loadSettings().theme, .standard)
-        XCTAssertEqual(repo.loadSettings().palette, .ocean)
-    }
-
-    func testLegacySettingsWithoutThemeFieldInferFromOldPalette() throws {
-        // 基线存档：无 theme 字段，palette OCEAN → 默认。
-        let base = try JSONDecoder().decode(AppSettings.self, from: Data("{\"palette\":\"MIDNIGHT\",\"themeMode\":\"DARK\"}".utf8))
-        XCTAssertEqual(base.theme, .standard)
-        XCTAssertEqual(base.palette, .midnight, "旧字段照常解码，默认主题沿用旧色板")
-        XCTAssertEqual(base.themeMode, .dark)
-        XCTAssertEqual(base.lastStandardPalette, .midnight)
-        XCTAssertEqual(base.activePalette, .midnight)
-        // v1 圣诞存档（palette CHRISTMAS，无 theme）→ 推断为圣诞节。
-        let v1 = try JSONDecoder().decode(AppSettings.self, from: Data("{\"palette\":\"CHRISTMAS\"}".utf8))
-        XCTAssertEqual(v1.theme, .christmas)
-        XCTAssertEqual(v1.activePalette, .christmas)
-        XCTAssertEqual(v1.lastStandardPalette, .ocean)
-        // v1 极早期（themeMode CHRISTMAS，palette 仍是旧值）→ 也推断为圣诞节。
-        let v1Mode = try JSONDecoder().decode(AppSettings.self, from: Data("{\"themeMode\":\"CHRISTMAS\",\"palette\":\"PAPER\"}".utf8))
-        XCTAssertEqual(v1Mode.theme, .christmas)
-        XCTAssertEqual(v1Mode.activePalette, .christmas, "圣诞节主题一律使用 .christmas 色板")
-        // 空 JSON → 默认主题。
-        let minimal = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
-        XCTAssertEqual(minimal.theme, .standard)
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(saved["theme"])
+        XCTAssertNil(saved["lastStandardPalette"])
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data), settings)
     }
 
     func testUnknownThemeRawValueFallsBackPerFieldWithoutLosingOtherSettings() throws {
@@ -618,7 +575,6 @@ final class StateAndPolicyTests: XCTestCase {
         {"soundEnabled":false,"animationsEnabled":false,"errorCheck":"OFF","hintLimit":7,"themeMode":"HALLOWEEN","palette":"VALENTINE","theme":"EASTER","showBottomKeypad":false}
         """
         let decoded = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
-        XCTAssertEqual(decoded.theme, .standard, "未知主题回落默认主题")
         XCTAssertEqual(decoded.themeMode, .system, "未知模式回落默认")
         XCTAssertEqual(decoded.palette, .ocean, "未知色板回落默认")
         XCTAssertFalse(decoded.soundEnabled, "其余字段不得因主题未知而丢失")
@@ -628,78 +584,22 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertFalse(decoded.showBottomKeypad)
     }
 
-    func testSelectThemeLinkageRemembersStandardPalette() {
-        var s = AppSettings()
-        // 默认 → 圣诞节：同时切到 .christmas 色板。
-        s.selectTheme(.christmas)
-        XCTAssertEqual(s.theme, .christmas)
-        XCTAssertEqual(s.palette, .christmas)
-        // 重复选圣诞节幂等，不会把 .christmas 记成 lastStandardPalette。
-        s.selectTheme(.christmas)
-        XCTAssertEqual(s.lastStandardPalette, .ocean)
-        // 回到默认：恢复进入前色板 ocean。
-        s.selectTheme(.standard)
-        XCTAssertEqual(s.theme, .standard)
-        XCTAssertEqual(s.palette, .ocean)
-        XCTAssertEqual(s.activePalette, .ocean)
-        // 旧色板为 PAPER 时进入圣诞节再返回 → 恢复到 PAPER（不改写旧字段语义）。
-        var p = AppSettings()
-        p.palette = .paper
-        p.themeMode = .dark
-        p.selectTheme(.christmas)
-        XCTAssertEqual(p.palette, .christmas)
-        p.selectTheme(.standard)
-        XCTAssertEqual(p.palette, .paper)
-        XCTAssertEqual(p.themeMode, .dark, "默认主题的明暗设置保持不变")
-        // 旧 v1 存档已是 christmas 但没有 lastStandardPalette 记录：切回默认回落 ocean。
-        var legacy = AppSettings()
-        legacy.theme = .christmas
-        legacy.palette = .christmas
-        legacy.selectTheme(.standard)
-        XCTAssertEqual(legacy.palette, .ocean)
-        // 极端：lastStandardPalette 异常为 .christmas 时也回落 ocean。
-        var odd = AppSettings()
-        odd.palette = .christmas
-        odd.lastStandardPalette = .christmas
-        odd.theme = .christmas
-        odd.selectTheme(.standard)
-        XCTAssertEqual(odd.palette, .ocean)
-    }
-
     @MainActor
-    func testSelectingChristmasPersistsThroughModelAndResetReturnsToDefault() {
+    func testPalettePersistsThroughModelAndResetReturnsToDefault() {
         let model = makeModel(startTimer: false)
-        model.settings.selectTheme(.christmas)
-        XCTAssertEqual(model.repository.loadSettings().theme, .christmas)
-        XCTAssertEqual(model.repository.loadSettings().palette, .christmas)
-        XCTAssertTrue(model.settings.activePalette == .christmas)
-        model.settings.selectTheme(.standard)
-        XCTAssertEqual(model.repository.loadSettings().theme, .standard)
-        XCTAssertEqual(model.repository.loadSettings().palette, .ocean)
-        // 重置全部数据 → 回到默认主题。
-        model.settings.selectTheme(.christmas)
-        XCTAssertEqual(model.repository.loadSettings().theme, .christmas)
-        model.repository.store.removeObject(forKey: StoreKeys.settings)
-        XCTAssertEqual(model.repository.loadSettings().theme, .standard)
+        for palette in ThemePalette.allCases {
+            model.settings.palette = palette
+            XCTAssertEqual(model.repository.loadSettings().palette, palette)
+        }
         model.resetRuntimeState()
-        XCTAssertEqual(model.settings.theme, .standard)
         XCTAssertEqual(model.settings.palette, .ocean)
+        XCTAssertEqual(model.repository.loadSettings().palette, .ocean)
     }
 
     @MainActor
-    func testChristmasPaletteFlagsAndTokens() {
-        let light = Palette.resolved(palette: .christmas, scheme: .light)
-        let dark = Palette.resolved(palette: .christmas, scheme: .dark)
-        XCTAssertTrue(light.isChristmas)
-        XCTAssertTrue(dark.isChristmas, "圣诞主题只有一套外观：dark 也解析为同一套糖果黏土色板")
-        XCTAssertEqual(Self.hexList(light), Self.hexList(dark))
-        XCTAssertEqual(Self.hexList(light), "D6294A|1262BF|586691|C91F40|955800|3A4CB8|FFFBF2|EAF2FF|C7D3F0|6280D8|D6294A|FFF1D6|FFEBC4|FFE0E6|27325E|586691|FFFFFF|A05E00")
-        // 默认主题色板不带圣诞标志（抽查 ocean 浅/深色值）。
-        XCTAssertFalse(Palette.resolved(palette: .ocean, scheme: .light).isChristmas)
+    func testOceanPaletteTokens() {
         XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .light)), "2563EB|2563EB|646B78|CC2F3C|B7791F|F3F4F7|FFFFFF|ECEEF3|E1E1E2|8B8C90|2563EB|EEF3FD|BED0F9|F7DEE0|171A21|646B78|FFFFFF|C05A10")
         XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .dark)), "6EA8FF|6EA8FF|9AA1AE|FF7A85|F2C14E|0F1115|191C22|23272F|31343A|676A6F|6EA8FF|222B3A|3D577F|50333A|F2F4F8|9AA1AE|0F1115|F2A65A")
-        XCTAssertFalse(Palette.resolved(palette: .paper, scheme: .dark).isChristmas)
-        XCTAssertFalse(Palette.resolved(palette: .midnight, scheme: .dark).isChristmas)
     }
 
     /// 把 Palette 的 18 个入参色按固定顺序导出为 RRGGBB，用于核对色值（sRGB，不透明度=1）。

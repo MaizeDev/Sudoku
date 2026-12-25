@@ -37,15 +37,6 @@ struct RootTabView: View {
     }
 
     var body: some View {
-        // v2：圣诞节主题走全新可爱 3D 视图（独立文件 UI/Christmas3D/）；默认主题完全走原系统 TabView。
-        if model.settings.theme == .christmas {
-            Christmas3DRootView()
-        } else {
-            systemTabs
-        }
-    }
-
-    private var systemTabs: some View {
         TabView(selection: selection) {
             Tab("首页", systemImage: "square.grid.3x3.fill", value: Page.home) {
                 NavigationStack {

@@ -2,9 +2,7 @@
 //  Palette.swift
 //  SudokuGame / UI
 //
-//  默认主题的三套旧色板（ocean/paper/midnight，值保持不变）+ 圣诞节 v2「糖果黏土」色板（.christmas）。
-//  `.christmas` 不再代表某套玻璃配色，而是整套可爱 3D 主题的调色令牌；`isChristmas` 标志供 ClayStyle / ThemeContainer 判断。
-//  色值以 docs/theme/christmas-3d-art-direction.md 与 docs/theme/christmas_3d_contrast.py 为准。
+//  棋盘和界面的浅色、深色配色。
 //
 
 import SwiftUI
@@ -31,15 +29,12 @@ public struct Palette {
     public let textPrimary: Color
     public let textSecondary: Color
     public let onAccent: Color
-    /// 仅 `.christmas`（v2 可爱 3D 主题）为 true；旧三套玻璃色板为 false。
-    public let isChristmas: Bool
 
     private init(accent: UInt32, user: UInt32, note: UInt32, wrong: UInt32, hint: UInt32,
                  background: UInt32, surface: UInt32, surfaceAlt: UInt32,
                  gridLine: UInt32, gridStrong: UInt32,
                  selected: UInt32, peer: UInt32, same: UInt32, wrongFill: UInt32,
-                 text: UInt32, textSecondary: UInt32, onAccent: UInt32, chainWeak: UInt32,
-                 isChristmas: Bool = false) {
+                 text: UInt32, textSecondary: UInt32, onAccent: UInt32, chainWeak: UInt32) {
         func c(_ hex: UInt32) -> Color {
             Color(.sRGB,
                   red: Double((hex >> 16) & 0xFF) / 255,
@@ -68,7 +63,6 @@ public struct Palette {
         self.textPrimary = c(text)
         self.textSecondary = c(textSecondary)
         self.onAccent = c(onAccent)
-        self.isChristmas = isChristmas
     }
 
     public static func resolved(palette: ThemePalette, scheme: ColorScheme) -> Palette {
@@ -102,16 +96,6 @@ public struct Palette {
             return dark
                 ? Palette(accent: 0xFE9F4D, user: 0xFE9F4D, note: 0xA89984, wrong: 0xFF7A85, hint: 0xF2C14E, background: 0x1D2021, surface: 0x282828, surfaceAlt: 0x3C3836, gridLine: 0x3F3E39, gridStrong: 0x747061, selected: 0xFE9F4D, peer: 0x40352C, same: 0x825A38, wrongFill: 0x5C3C3E, text: 0xFBF1C7, textSecondary: 0xA89984, onAccent: 0x1D2021, chainWeak: 0xF2A65A)
                 : Palette(accent: 0xAF4A0C, user: 0xAF4A0C, note: 0x7C6F64, wrong: 0xCC2F3C, hint: 0xB7791F, background: 0xF5EDD6, surface: 0xFDF8E8, surfaceAlt: 0xF0E6C8, gridLine: 0xE4DFD1, gridStrong: 0x9C988F, selected: 0xAF4A0C, peer: 0xF7EAD6, same: 0xE6C4A6, wrongFill: 0xF5D8CC, text: 0x3C3836, textSecondary: 0x7C6F64, onAccent: 0xFFFFFF, chainWeak: 0xC05A10)
-        case .christmas:
-            // v2「糖果黏土」：单外观（白昼可爱 3D）。light/dark 返回同一套；ThemeContainer 对 .christmas 固定以 light scheme 解析。
-            // design-lead 最终 18 入参（docs/theme/christmas-3d-art-direction.md + christmas_3d_contrast.py）。
-            // 派生：accentSoft = accent.opacity(0.16)（≈#F8D9D7），given = text，chainStrong = user。
-            return Palette(accent: 0xD6294A, user: 0x1262BF, note: 0x586691, wrong: 0xC91F40, hint: 0x955800,
-                           background: 0x3A4CB8, surface: 0xFFFBF2, surfaceAlt: 0xEAF2FF,
-                           gridLine: 0xC7D3F0, gridStrong: 0x6280D8,
-                           selected: 0xD6294A, peer: 0xFFF1D6, same: 0xFFEBC4, wrongFill: 0xFFE0E6,
-                           text: 0x27325E, textSecondary: 0x586691, onAccent: 0xFFFFFF, chainWeak: 0xA05E00,
-                           isChristmas: true)
         }
     }
 }

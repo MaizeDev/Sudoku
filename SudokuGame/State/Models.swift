@@ -384,15 +384,12 @@ public enum ThemeMode: String, Codable, CaseIterable, Sendable {
     case system = "SYSTEM"
     case light = "LIGHT"
     case dark = "DARK"
-    /// v1 遗留：旧存档里 `themeMode == "CHRISTMAS"` 也用于推断 `AppTheme.christmas`。
-    case christmas = "CHRISTMAS"
 
     public var displayName: String {
         switch self {
         case .system: return "跟随系统"
         case .light: return "浅色"
         case .dark: return "深色"
-        case .christmas: return "圣诞 3D"
         }
     }
 }
@@ -401,7 +398,6 @@ public enum ThemePalette: String, Codable, CaseIterable, Sendable {
     case ocean = "OCEAN"
     case paper = "PAPER"
     case midnight = "MIDNIGHT"
-    case christmas = "CHRISTMAS"
     case nord = "NORD"
     case rose = "ROSE"
     case mocha = "MOCHA"
@@ -412,25 +408,10 @@ public enum ThemePalette: String, Codable, CaseIterable, Sendable {
         case .ocean: return "深海蓝"
         case .paper: return "纸墨"
         case .midnight: return "午夜紫"
-        case .christmas: return "圣诞 3D"
         case .nord: return "极地"
         case .rose: return "玫瑰松"
         case .mocha: return "摩卡"
         case .gruvbox: return "复古暖"
-        }
-    }
-}
-
-/// 用户可见的整套主题（v2）：默认 = 现有液态玻璃 UI；圣诞节 = 全新可爱 3D 画风 UI。
-/// 旧的 `palette` / `themeMode` 字段保留仅用于旧存档解码，设置页不再暴露。
-public enum AppTheme: String, Codable, CaseIterable, Sendable {
-    case standard = "DEFAULT"
-    case christmas = "CHRISTMAS"
-
-    public var displayName: String {
-        switch self {
-        case .standard: return "默认"
-        case .christmas: return "圣诞节"
         }
     }
 }
@@ -447,14 +428,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var hapticsEnabled: Bool = true
     public var animationsEnabled: Bool = true
     public var reduceMotionFollowsSystem: Bool = true
-    /// 用户选择的整套主题（v2）。默认 `.standard`（现有液态玻璃 UI）。
-    public var theme: AppTheme = .standard
-    /// 旧版明暗模式：`theme == .standard` 时仍生效；`.christmas` 时忽略。
     public var themeMode: ThemeMode = .system
-    /// 旧版色板：`theme == .standard` 时仍生效（ocean/paper/midnight）；`.christmas` 时由 `selectTheme` 设为 `.christmas`。
     public var palette: ThemePalette = .ocean
-    /// 默认主题最后一次使用的色板（由 `selectTheme` 维护）：从圣诞节切回默认时恢复它；旧存档缺省时按 `palette` 推断。
-    public var lastStandardPalette: ThemePalette = .ocean
     /// iOS 底部数字键盘偏好（macOS 忽略）。
     public var showBottomKeypad: Bool = true
 
@@ -462,8 +437,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case oneClickNoteBehavior, autoClearNotes, errorCheck, hintLimit, soundEnabled, soundVolume,
-             hapticsEnabled, animationsEnabled, reduceMotionFollowsSystem, theme, themeMode, palette,
-             lastStandardPalette, showBottomKeypad, mistakeLimitEnabled
+             hapticsEnabled, animationsEnabled, reduceMotionFollowsSystem, themeMode, palette,
+             showBottomKeypad, mistakeLimitEnabled
+    }
+
+    private enum LegacyKeys: String, CodingKey {
+        case lastStandardPalette
     }
 
     public init(from decoder: Decoder) throws {
@@ -478,51 +457,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
         animationsEnabled = try c.decodeIfPresent(Bool.self, forKey: .animationsEnabled) ?? true
         reduceMotionFollowsSystem = try c.decodeIfPresent(Bool.self, forKey: .reduceMotionFollowsSystem) ?? true
-        // 容错：未知 rawValue（如旧版本读到新版本的 "CHRISTMAS"）不应让整份设置解码失败回落默认值。
-        themeMode = (try? c.decodeIfPresent(ThemeMode.self, forKey: .themeMode)) ?? .system
-        palette = (try? c.decodeIfPresent(ThemePalette.self, forKey: .palette)) ?? .ocean
+        // 已停用的外观值不影响其他偏好；优先恢复旧存档记录的常规配色。
+        themeMode = (try? c.decode(ThemeMode.self, forKey: .themeMode)) ?? .system
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        palette = (try? c.decode(ThemePalette.self, forKey: .palette))
+            ?? (try? legacy.decode(ThemePalette.self, forKey: .lastStandardPalette))
+            ?? .ocean
         showBottomKeypad = try c.decodeIfPresent(Bool.self, forKey: .showBottomKeypad) ?? true
-        if let saved = try? c.decodeIfPresent(ThemePalette.self, forKey: .lastStandardPalette) {
-            lastStandardPalette = saved
-        } else {
-            lastStandardPalette = (palette == .christmas || themeMode == .christmas) ? .ocean : palette
-        }
-        // v2 主题：新字段缺失（v1 / 基线存档）时按旧字段推断；未知 rawValue 回落默认。
-        if let decoded = try? c.decodeIfPresent(AppTheme.self, forKey: .theme) {
-            theme = decoded
-        } else if palette == .christmas || themeMode == .christmas {
-            theme = .christmas
-        } else {
-            theme = .standard
-        }
-    }
-}
-
-// MARK: - 主题联动（v2）
-
-public extension AppSettings {
-    /// 设置页两张主题大卡片的唯一入口：
-    /// - 切到 `.christmas`：`theme = .christmas`，同时 `palette = .christmas`（供 `Palette.resolved` 注入可爱 3D 色板），
-    ///   并记住进入前使用的默认色板。
-    /// - 切回 `.standard`：`theme = .standard`；若当前色板是 `.christmas` 则恢复上次的默认色板（从未改过即 `.ocean`），
-    ///   回到原有液态玻璃外观。
-    mutating func selectTheme(_ newTheme: AppTheme) {
-        switch newTheme {
-        case .christmas:
-            if palette != .christmas { lastStandardPalette = palette }
-            theme = .christmas
-            palette = .christmas
-        case .standard:
-            theme = .standard
-            if palette == .christmas {
-                // 恢复到进入圣诞节之前的默认色板（通常是 ocean）；旧存档里已是 .christmas 但没有记录时回落 ocean。
-                palette = lastStandardPalette == .christmas ? .ocean : lastStandardPalette
-            }
-        }
-    }
-
-    /// 默认主题实际生效的色板：`.standard` 用 `palette`；`.christmas` 一律 `.christmas`。
-    var activePalette: ThemePalette {
-        theme == .christmas ? .christmas : palette
     }
 }
