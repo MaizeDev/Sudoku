@@ -12,6 +12,7 @@
   },
   "files": [
     { "kind": "folder", "path": "SudokuGame", "target-membership": [ "SudokuGame" ] },
+    { "kind": "folder", "path": "SudokuGame/Resources", "target-membership": [ "SudokuGame", "SudokuGameTests" ] },
     { "kind": "folder", "path": "SudokuGameTests", "target-membership": [ "SudokuGameTests" ] },
     { "kind": "folder", "path": "SudokuGameUITests", "target-membership": [ "SudokuGameUITests" ] },
     {
@@ -68,7 +69,7 @@
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator macosx xros xrsimulator",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
-        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "nonisolated",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",

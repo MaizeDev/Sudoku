@@ -1,0 +1,1537 @@
+{
+  "entries": [
+    {
+      "difficulty": "EASY",
+      "initialBoard": "501720600009108053300050028096500041802406009003071206030200405047005062065014007",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_001",
+      "schemaVersion": 1,
+      "score": 380,
+      "solutionBoard": "581723694629148753374659128796582341812436579453971286938267415147395862265814937",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "902000380530106900000239050059760030073800609040920805100572400304600017705001290",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_002",
+      "schemaVersion": 1,
+      "score": 380,
+      "solutionBoard": "912457386537186924486239751859764132273815649641923875198572463324698517765341298",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "028790300005024108900300062083050006006002017102406030060940080800210603231500004",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_003",
+      "schemaVersion": 1,
+      "score": 400,
+      "solutionBoard": "628791345375624198914385762783159426496832517152476839567943281849217653231568974",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "907800504806030020200497080100750090008903170470001603690074000004008269081009005",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_004",
+      "schemaVersion": 1,
+      "score": 400,
+      "solutionBoard": "937862514846135927215497386123756498568943172479281653692574831754318269381629745",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "900481600206000407010072905024007308001908002870320040030009270090030561140056000",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_005",
+      "schemaVersion": 1,
+      "score": 400,
+      "solutionBoard": "957481623286593417413672985524167398361948752879325146635819274798234561142756839",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "031002470290607008000904602407003890010078020002059706063890004008720960109300080",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_006",
+      "schemaVersion": 1,
+      "score": 390,
+      "solutionBoard": "631582479294637158875914632457263891916478325382159746763895214548721963129346587",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "630000802800042060100630407500890024280000150400021008002906500051400076760210003",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_007",
+      "schemaVersion": 1,
+      "score": 410,
+      "solutionBoard": "634759812879142365125638497513897624287364159496521738342976581951483276768215943",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "006810070031900086080076300360097020000485037078000910047300052620700400000249700",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_008",
+      "schemaVersion": 1,
+      "score": 410,
+      "solutionBoard": "456813279731924586289576341364197825192485637578632914947368152623751498815249763",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "501380002360000019040601703024008960005019300908062100706924000400006297209003086",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_009",
+      "schemaVersion": 1,
+      "score": 380,
+      "solutionBoard": "591387642367245819842691753124738965675419328938562174786924531413856297259173486",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "005607098809052070047800500301570000400081005700300142084900300010708920072400850",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_010",
+      "schemaVersion": 1,
+      "score": 400,
+      "solutionBoard": "135647298869152473247839561321574689496281735758396142684925317513768924972413856",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "970605400060940100802001506003007609080306040019402080700200914004509800190804020",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_011",
+      "schemaVersion": 1,
+      "score": 400,
+      "solutionBoard": "971625438365948172842731596423187659587396241619452783758263914234519867196874325",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "564003000000050423037840100701300650002500730050076200025430800100705300403000591",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_012",
+      "schemaVersion": 1,
+      "score": 410,
+      "solutionBoard": "564123987819657423237849165741382659692514738358976214925431876186795342473268591",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "007910304853004007010057086100736020072005860604080073738000102006040798040872000",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_013",
+      "schemaVersion": 1,
+      "score": 370,
+      "solutionBoard": "267918354853624917419357286185736429372495861694281573738569142526143798941872635",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "071020400000067051062901080700039002200604903630100540007296800120040709800010025",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_014",
+      "schemaVersion": 1,
+      "score": 400,
+      "solutionBoard": "571328496983467251462951387748539162215684973639172548357296814126845739894713625",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "006400029009280014208150070371600002500700630002031740690020007000015463403067005",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_015",
+      "schemaVersion": 1,
+      "score": 390,
+      "solutionBoard": "156473829739286514248159376371648952584792631962531748695324187827915463413867295",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "030040256501902000620300008460103080009480020008007964200014809000750012196000400",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_016",
+      "schemaVersion": 1,
+      "score": 410,
+      "solutionBoard": "937841256581962743624375198462193587759486321318527964275614839843759612196238475",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "028005046061903000090408320009006034600300208034781000100097003756030002000010467",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_017",
+      "schemaVersion": 1,
+      "score": 410,
+      "solutionBoard": "328175946461923875597468321819256734675349218234781659142697583756834192983512467",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "702000589009152000503009012037000650400210800080705900004020398320940000051600047",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_018",
+      "schemaVersion": 1,
+      "score": 410,
+      "solutionBoard": "712364589849152736563879412237498651495216873186735924674521398328947165951683247",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "905070403240803001010905028708090605100536000520010340350620000402080900800050237",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_019",
+      "schemaVersion": 1,
+      "score": 390,
+      "solutionBoard": "985172463247863591613945728738294615194536872526718349359627184472381956861459237",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "810520000002104508060009172006001807057930200003406015470002306390040701005713400",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_020",
+      "schemaVersion": 1,
+      "score": 380,
+      "solutionBoard": "819527643732164598564389172946251837157938264283476915471892356398645721625713489",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "030600792520908000070430680041850030005703104203090807300540906010280503957001020",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_021",
+      "schemaVersion": 1,
+      "score": 370,
+      "solutionBoard": "438615792526978341179432685741856239895723164263194857382547916614289573957361428",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "420800105058420070007069802290315000780600590030000421065003014902004030003906207",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_022",
+      "schemaVersion": 1,
+      "score": 380,
+      "solutionBoard": "429837165658421379317569842294315786781642593536798421865273914972154638143986257",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "800470600060802079104065008205740010090058030400300597702501060051690700006000145",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_023",
+      "schemaVersion": 1,
+      "score": 390,
+      "solutionBoard": "829473651563812479174965328235749816697158234418326597742581963351694782986237145",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "610520040070410065580003010408300071930041500100062090045280000061900720200170806",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_024",
+      "schemaVersion": 1,
+      "score": 390,
+      "solutionBoard": "619527348372418965584693217428359671936741582157862493745286139861935724293174856",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EASY",
+      "initialBoard": "320600057065900031900354080010870203630540700708200160057400016003162070090030820",
+      "maxTechnique": "NAKED_SINGLE",
+      "puzzleId": "easy_001_025",
+      "schemaVersion": 1,
+      "score": 370,
+      "solutionBoard": "324618957865927431971354682519876243632541798748293165257489316483162579196735824",
+      "techniques": [
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "400080020000300708000000030060003000008900000070200004040720100006001200001009350",
+      "maxTechnique": "CLAIMING",
+      "puzzleId": "med_001_001",
+      "schemaVersion": 1,
+      "score": 820,
+      "solutionBoard": "435687921192354768687192435964573812218946573573218694349725186756831249821469357",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "300020004000080000005093060900042006010300400070000500000000050009060013006500009",
+      "maxTechnique": "CLAIMING",
+      "puzzleId": "med_001_002",
+      "schemaVersion": 1,
+      "score": 785,
+      "solutionBoard": "368125974491687325725493861953742186812356497674819532247931658589264713136578249",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "340082001001000090000300000070065010000000007056000900210000085000020000000870403",
+      "maxTechnique": "CLAIMING",
+      "puzzleId": "med_001_003",
+      "schemaVersion": 1,
+      "score": 900,
+      "solutionBoard": "349682571821457396567319248973265814482193657156748932214936785738524169695871423",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "094000010000000046021000080008005030003680590000009000540007000000206000070400800",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_004",
+      "schemaVersion": 1,
+      "score": 690,
+      "solutionBoard": "794568213835172946621943785968725431213684597457319628542837169189256374376491852",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "068005900904010060300092500000180005000007090003000000076000020000000017000079003",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_005",
+      "schemaVersion": 1,
+      "score": 770,
+      "solutionBoard": "268745931954813762317692584792186345645327198183954276476531829539268417821479653",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "890700000600400000014085000000000008370860000000350000080029500000000630007000900",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_006",
+      "schemaVersion": 1,
+      "score": 840,
+      "solutionBoard": "892736451635412879714985263156297348379864125248351796483629517921578634567143982",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "150000000000005080000860900831000000000920500000300800310000200200006007780040010",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_007",
+      "schemaVersion": 1,
+      "score": 870,
+      "solutionBoard": "158492763962735184473861925831657492647928531529314876316579248294186357785243619",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "800000000000470958040050020084600000000000710000000006050290000002060049038007500",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_008",
+      "schemaVersion": 1,
+      "score": 690,
+      "solutionBoard": "895321674321476958647859321784615293263984715519732486456298137172563849938147562",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "000040500070000000052006087204000090000000620030500008901000070006480000000900030",
+      "maxTechnique": "HIDDEN_PAIR",
+      "puzzleId": "med_001_009",
+      "schemaVersion": 1,
+      "score": 990,
+      "solutionBoard": "863742519479815362152396487214638795598174623637529148941253876326487951785961234",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "800000020060010000000029400000070006300008070020030009750090002000006300600004700",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_010",
+      "schemaVersion": 1,
+      "score": 800,
+      "solutionBoard": "849365127263417958175829463418972536396548271527631849754193682982756314631284795",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "970000000000008000010703000000300002003085900000024501600050043009000050032000706",
+      "maxTechnique": "NAKED_TRIPLE",
+      "puzzleId": "med_001_011",
+      "schemaVersion": 1,
+      "score": 975,
+      "solutionBoard": "978412365326598417415763829154379682263185974897624531681957243749236158532841796",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "NAKED_TRIPLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "000069000700000060040000851000500400000002700692000000800000000300051080004007300",
+      "maxTechnique": "NAKED_PAIR",
+      "puzzleId": "med_001_012",
+      "schemaVersion": 1,
+      "score": 765,
+      "solutionBoard": "513869247728145963946723851137596428485312796692478135861934572379251684254687319",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "000295300053800700000000010000009085006180000009002000007001020130004000020000600",
+      "maxTechnique": "CLAIMING",
+      "puzzleId": "med_001_013",
+      "schemaVersion": 1,
+      "score": 910,
+      "solutionBoard": "714295368953816742862743519271369485546187293389452176697531824138624957425978631",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "006005003001000500020310080000006301047000090000004800000467100700000000080030600",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_014",
+      "schemaVersion": 1,
+      "score": 740,
+      "solutionBoard": "876245913931678524425319786598726341647183295312954867259467138763891452184532679",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "290007005003090800007300000500010073000500001000030009410060090000000216000080000",
+      "maxTechnique": "CLAIMING",
+      "puzzleId": "med_001_015",
+      "schemaVersion": 1,
+      "score": 815,
+      "solutionBoard": "296847135153692847847351962524918673379526481681734529415263798938475216762189354",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "000000019972050800000000000005060000089000700600003900060200083000030500810006000",
+      "maxTechnique": "CLAIMING",
+      "puzzleId": "med_001_016",
+      "schemaVersion": 1,
+      "score": 905,
+      "solutionBoard": "456387219972651834138942675725869341389415726641723958567294183294138567813576492",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "002000000040500093758000000820097030000000004000600100900010000070063008010020005",
+      "maxTechnique": "HIDDEN_PAIR",
+      "puzzleId": "med_001_017",
+      "schemaVersion": 1,
+      "score": 875,
+      "solutionBoard": "392146857146578293758239641821497536569381724437652189984715362275963418613824975",
+      "techniques": [
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "000000000020075041560901000100403005000000800300009000002000080003000000600017250",
+      "maxTechnique": "NAKED_PAIR",
+      "puzzleId": "med_001_018",
+      "schemaVersion": 1,
+      "score": 875,
+      "solutionBoard": "431268579928375641567941328186423795279156834345789162712534986853692417694817253",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "000670400004009030000000059087500000400080006006030204970000008300000000000140000",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_019",
+      "schemaVersion": 1,
+      "score": 800,
+      "solutionBoard": "859673421164259837732418659287564913413982576596731284975326148341895762628147395",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "500008000007450001000021078000070002009000006002000040040000000050080000030502090",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_020",
+      "schemaVersion": 1,
+      "score": 820,
+      "solutionBoard": "513768429827459361694321578485176932179243856362895147941637285256984713738512694",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "005006040600910002002300800400000000003760080090100007040000056800003200000090310",
+      "maxTechnique": "NAKED_TRIPLE",
+      "puzzleId": "med_001_021",
+      "schemaVersion": 1,
+      "score": 915,
+      "solutionBoard": "985276143634918572712345869467582931123769485598134627349821756871653294256497318",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "NAKED_TRIPLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "000540000070000090400083210300094100026800000740002009002030000600000850000100060",
+      "maxTechnique": "HIDDEN_PAIR",
+      "puzzleId": "med_001_022",
+      "schemaVersion": 1,
+      "score": 880,
+      "solutionBoard": "219547638873216495465983217358794126926851743741362589182635974637429851594178362",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "000307084060040000005600000907102306002400000300000100001203000800000000000090200",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_023",
+      "schemaVersion": 1,
+      "score": 710,
+      "solutionBoard": "219357684768941523435628719947182356152436897386579142591263478823714965674895231",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "058907100000100009090800000040060900000000300000070040001000862079010000025003000",
+      "maxTechnique": "POINTING",
+      "puzzleId": "med_001_024",
+      "schemaVersion": 1,
+      "score": 760,
+      "solutionBoard": "258947136764135289193826574347561928586294317912378645431759862879612453625483791",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "MEDIUM",
+      "initialBoard": "080000000059008000000070850000000200000052379000967000600000700090400012100030090",
+      "maxTechnique": "NAKED_PAIR",
+      "puzzleId": "med_001_025",
+      "schemaVersion": 1,
+      "score": 995,
+      "solutionBoard": "786524931459318627213679854971843265864152379532967148645291783397486512128735496",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "090063040004005000100007000009000030000020700417006009763080400540000000000000580",
+      "maxTechnique": "XY_WING",
+      "puzzleId": "hard_001_002",
+      "schemaVersion": 1,
+      "score": 860,
+      "solutionBoard": "895163247674295318132847965259718634386429751417356829763581492548932176921674583",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "XY_WING",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "002000008610070040000802070400000000000020107300600000000003000197000050005704002",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_001_005",
+      "schemaVersion": 1,
+      "score": 850,
+      "solutionBoard": "752341968618975243943862571421537896586429137379618425264153789197286354835794612",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "100005000000600005030100280900400003014000008006000570097020000000030002400050000",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_001_006",
+      "schemaVersion": 1,
+      "score": 1040,
+      "solutionBoard": "168295437742683915539147286975468123314572698286319574697824351851936742423751869",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000700400006092007090006100100000000050870301900100048080000500001600070000009000",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_001_010",
+      "schemaVersion": 1,
+      "score": 920,
+      "solutionBoard": "235781469416392857897456132148963725652874391973125648389247516521638974764519283",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000005200100800005406000010002000070810070000000009000000050007063901020000003004",
+      "maxTechnique": "XY_WING",
+      "puzzleId": "hard_001_011",
+      "schemaVersion": 1,
+      "score": 1095,
+      "solutionBoard": "378415296129836745456297813692584371814372659537169482241658937763941528985723164",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "NAKED_TRIPLE",
+        "POINTING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "270040010050000008000006090000070040040060000013000907300005089025390060000002000",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_001_017",
+      "schemaVersion": 1,
+      "score": 1010,
+      "solutionBoard": "276948513954231678138756492582179346749563821613824957367415289825397164491682735",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "607090400430000650000000000580000004000000103190470000050004012000100840000380700",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_001_021",
+      "schemaVersion": 1,
+      "score": 970,
+      "solutionBoard": "627593481438217659915846237582631974764958123193472568859764312376129845241385796",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000091502094000010501004000060047008872050000005000200000400690000006030048903000",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_001_025",
+      "schemaVersion": 1,
+      "score": 870,
+      "solutionBoard": "786391542294865317531724986963247158872159463415638279357482691129576834648913725",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "803070050010000020000500600008002000009000105000900000030200096070003008904000002",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_001",
+      "schemaVersion": 1,
+      "score": 880,
+      "solutionBoard": "823671459516349827497528631758412963249836175361957284135284796672193548984765312",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "062090000401050200000060801070040005014000000000806070007000006009500008020000904",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_002",
+      "schemaVersion": 1,
+      "score": 950,
+      "solutionBoard": "362198547481753269795462831276349185814275693953816472547981326639524718128637954",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000403500000502600008060000000000200907300000403905001004100902305000008000000000",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_003",
+      "schemaVersion": 1,
+      "score": 1225,
+      "solutionBoard": "216493587739582614548761329851674293927318456463925871684157932375249168192836745",
+      "techniques": [
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "400130800050900000080074100560000009100000546000000000090007004000000002030208700",
+      "maxTechnique": "XY_WING",
+      "puzzleId": "hard_002_004",
+      "schemaVersion": 1,
+      "score": 1055,
+      "solutionBoard": "426135897751982463389674125568743219173829546942561378295317684817456932634298751",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "NAKED_TRIPLE",
+        "POINTING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000000006006000401058009000070060000000500702035480000460000030302000000000020060",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_005",
+      "schemaVersion": 1,
+      "score": 870,
+      "solutionBoard": "943712856726835491158649327879261543614593782235487619461978235382156974597324168",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000000000000829100020607038500060702060000000807400605002076804000000901010050000",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_006",
+      "schemaVersion": 1,
+      "score": 900,
+      "solutionBoard": "186543279753829146924617538549361782261785493837492615392176854475238961618954327",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000000405090010030760300000005036200000000000080500970000600007021007000600400002",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_007",
+      "schemaVersion": 1,
+      "score": 1170,
+      "solutionBoard": "213769485598214736764385129975136248432978561186542973849621357321857694657493812",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000007010020600000000001806000002607090000000005386000780000090500900100300000084",
+      "maxTechnique": "XY_WING",
+      "puzzleId": "hard_002_008",
+      "schemaVersion": 1,
+      "score": 1035,
+      "solutionBoard": "634857219128639475957241836813592647296714358475386921781463592542978163369125784",
+      "techniques": [
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "009050600800300150020008097402000000010004080605080000050000009040970810006030000",
+      "maxTechnique": "BUG_PLUS_ONE",
+      "puzzleId": "hard_002_009",
+      "schemaVersion": 1,
+      "score": 900,
+      "solutionBoard": "379152648864397152521648397482713965917564283635289471158426739243975816796831524",
+      "techniques": [
+        "BUG_PLUS_ONE",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "300000007506001020040005000000004300004000008800000900080650000025700003400030600",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_010",
+      "schemaVersion": 1,
+      "score": 1175,
+      "solutionBoard": "319426587576381429248975136752894361964513278831267945183652794625749813497138652",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "100204708980007200000010050000900847400800000070306900050400600009020100000000002",
+      "maxTechnique": "BUG_PLUS_ONE",
+      "puzzleId": "hard_002_011",
+      "schemaVersion": 1,
+      "score": 760,
+      "solutionBoard": "165294738984537216723618459316952847492871365578346921251489673639725184847163592",
+      "techniques": [
+        "BUG_PLUS_ONE",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "800400000754030190023081000000208604001000000000076001000000409080000053030040060",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_012",
+      "schemaVersion": 1,
+      "score": 1110,
+      "solutionBoard": "816459372754632198923781546597218634261394785348576921675823419489167253132945867",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "040001030000000090080000705000043050130007002002000000000020000003800060700900540",
+      "maxTechnique": "XY_WING",
+      "puzzleId": "hard_002_013",
+      "schemaVersion": 1,
+      "score": 940,
+      "solutionBoard": "249751638375682491681439725897243156134567982562198374956324817413875269728916543",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000904005600010700004850100302090000009200560000000090000100250700500801103000000",
+      "maxTechnique": "BUG_PLUS_ONE",
+      "puzzleId": "hard_002_014",
+      "schemaVersion": 1,
+      "score": 830,
+      "solutionBoard": "831974625695312784274856139362795418419283567587641392948167253726539841153428976",
+      "techniques": [
+        "BUG_PLUS_ONE",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000090010200730004900040800030050090000400007000000403850600300601000000000002100",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_015",
+      "schemaVersion": 1,
+      "score": 1110,
+      "solutionBoard": "364298715218735964975146832436857291189423657527961483852614379641379528793582146",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "000020870001900400500400001700040020040000006600100534000650000450000000070000250",
+      "maxTechnique": "XY_WING",
+      "puzzleId": "hard_002_016",
+      "schemaVersion": 1,
+      "score": 1110,
+      "solutionBoard": "964321875381975462527468391713546928845293716692187534238659147459712683176834259",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "HARD",
+      "initialBoard": "008005006020980300006000004000613500000000002950000603060000000130578000500000400",
+      "maxTechnique": "SKYSCRAPER",
+      "puzzleId": "hard_002_017",
+      "schemaVersion": 1,
+      "score": 950,
+      "solutionBoard": "318745926425986317796231854247613598683459172951827643862194735134578269579362481",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER"
+      ]
+    },
+    {
+      "difficulty": "EXPERT",
+      "initialBoard": "000030000200904000030072000006090002100208035500000049000059160068700000000806000",
+      "maxTechnique": "W_WING",
+      "puzzleId": "exp_001_001",
+      "schemaVersion": 1,
+      "score": 1265,
+      "solutionBoard": "694135287217984356835672491346597812179248635582361749723459168968713524451826973",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "W_WING"
+      ]
+    },
+    {
+      "difficulty": "EXPERT",
+      "initialBoard": "000025090016000080000360070102400009080501007000030000001000000700200600068040000",
+      "maxTechnique": "W_WING",
+      "puzzleId": "exp_001_002",
+      "schemaVersion": 1,
+      "score": 1000,
+      "solutionBoard": "873125496516974283429368175132487569684591327957632814391856742745219638268743951",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "W_WING",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "EXPERT",
+      "initialBoard": "000060700090000000052000040008002001060040500500903800000104006200500000830700120",
+      "maxTechnique": "W_WING",
+      "puzzleId": "exp_001_003",
+      "schemaVersion": 1,
+      "score": 1070,
+      "solutionBoard": "481269753693475218752381649348652971169847532527913864975124386216538497834796125",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER",
+        "W_WING",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "EXPERT",
+      "initialBoard": "000402000000005102057000000000010460010800500602000000000083004000709001008000050",
+      "maxTechnique": "W_WING",
+      "puzzleId": "exp_001_004",
+      "schemaVersion": 1,
+      "score": 1205,
+      "solutionBoard": "961472835843965172257138946539217468714896523682354719176583294325749681498621357",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "W_WING"
+      ]
+    },
+    {
+      "difficulty": "EXPERT",
+      "initialBoard": "008160500000405080500790600380000070105680000006000000000000052607000043094000000",
+      "maxTechnique": "W_WING",
+      "puzzleId": "hard_001_003",
+      "schemaVersion": 1,
+      "score": 1405,
+      "solutionBoard": "438162597769435281521798634382519476175684329946273815813946752657821943294357168",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER",
+        "W_WING"
+      ]
+    },
+    {
+      "difficulty": "EXPERT",
+      "initialBoard": "000020710000400060000059000012006300005780000000001000200000801060200079031000000",
+      "maxTechnique": "W_WING",
+      "puzzleId": "hard_001_009",
+      "schemaVersion": 1,
+      "score": 1250,
+      "solutionBoard": "549628713128437965673159482712546398395782146486391257257964831864213579931875624",
+      "techniques": [
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "SKYSCRAPER",
+        "SWORDFISH",
+        "W_WING"
+      ]
+    },
+    {
+      "difficulty": "EXPERT",
+      "initialBoard": "000003560080105200000040001000508007260000050030000000002000010090000700057600803",
+      "maxTechnique": "W_WING",
+      "puzzleId": "hard_001_014",
+      "schemaVersion": 1,
+      "score": 1250,
+      "solutionBoard": "471293568689175234523846971914568327268437159735912486342789615896351742157624893",
+      "techniques": [
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "W_WING"
+      ]
+    },
+    {
+      "difficulty": "EXPERT",
+      "initialBoard": "070034005006800001000000090003051000008300000740006020000203008064000900000090012",
+      "maxTechnique": "W_WING",
+      "puzzleId": "hard_001_015",
+      "schemaVersion": 1,
+      "score": 1520,
+      "solutionBoard": "879134265456829371132765894623451789598372146741986523917243658264518937385697412",
+      "techniques": [
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "W_WING",
+        "XYZ_WING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "000800020005040600002030090003400700100000009006001300054070200800500000000600008",
+      "maxTechnique": "AIC",
+      "puzzleId": "exp_001_001_b",
+      "schemaVersion": 1,
+      "score": 3335,
+      "solutionBoard": "679815423385249617412736895593482761128367549746951382954178236861523974237694158",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SWORDFISH",
+        "W_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "028061700000070040000000003005700300800500000009000105300428000900000070106000000",
+      "maxTechnique": "AIC",
+      "puzzleId": "ext_001_001",
+      "schemaVersion": 1,
+      "score": 1245,
+      "solutionBoard": "428361759693275841571894623215789364864513297739642185357428916942136578186957432",
+      "techniques": [
+        "AIC",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "709000002002003084008042000010076400200051030600000000500000700000008500001090000",
+      "maxTechnique": "AIC",
+      "puzzleId": "ext_001_002",
+      "schemaVersion": 1,
+      "score": 2035,
+      "solutionBoard": "749185362152763984368942175813276459294851637675439218586324791927618543431597826",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SIMPLE_COLORING",
+        "X_CHAIN"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "003000007500000030000280500020700300004000000701804020000950040040000901600000700",
+      "maxTechnique": "ALS_XZ",
+      "puzzleId": "ext_001_002_b",
+      "schemaVersion": 1,
+      "score": 8620,
+      "solutionBoard": "163549287582167439479283516826715394954632178731894625317956842245378961698421753",
+      "techniques": [
+        "AIC",
+        "ALS_XZ",
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SIMPLE_COLORING",
+        "W_WING",
+        "X_CHAIN",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "006002890109008060073010020700000009000070000001200080640100000300050600000086010",
+      "maxTechnique": "ALS_XZ",
+      "puzzleId": "ext_001_003",
+      "schemaVersion": 1,
+      "score": 1240,
+      "solutionBoard": "456732891129548367873619425784361259962875134531294786645123978318957642297486513",
+      "techniques": [
+        "ALS_XZ",
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "000000700002000093010027600020300070005004028900000000034060000000008504700030000",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_001",
+      "schemaVersion": 1,
+      "score": 3240,
+      "solutionBoard": "689153742572846193413927685821395476365714928947682351234569817196278534758431269",
+      "techniques": [
+        "AIC",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "W_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "030000900500800000400370000607000020040020000000000740006003080070690500095280000",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_004",
+      "schemaVersion": 1,
+      "score": 1190,
+      "solutionBoard": "731462958562819374489375261657948123143527896928136745216753489874691532395284617",
+      "techniques": [
+        "AIC",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "700001005605320000000009000000000108000900600030400000000030006096080700820000304",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_007",
+      "schemaVersion": 1,
+      "score": 1430,
+      "solutionBoard": "749861235685327491213549867964253178572918643138476529451732986396184752827695314",
+      "techniques": [
+        "AIC",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "002309000300007849007500000008000030000001604601800090000700000500000060090006072",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_008",
+      "schemaVersion": 1,
+      "score": 1930,
+      "solutionBoard": "482319756315627849967548321258964137739251684641873295826795413574132968193486572",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "XYZ_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "020400000080030000639100008000290067008000050710008000000070420300000500000600100",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_012",
+      "schemaVersion": 1,
+      "score": 3080,
+      "solutionBoard": "127486935584937612639125748453291867298764351716358294861573429342819576975642183",
+      "techniques": [
+        "AIC",
+        "BUG_PLUS_ONE",
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "W_WING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "000000085000001000000687300609000000230090040004000000000009004002500708801000096",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_013",
+      "schemaVersion": 1,
+      "score": 4975,
+      "solutionBoard": "726934185983251467145687329679142853238795641514368972367829514492516738851473296",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "XY_WING",
+        "X_CHAIN"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "320800000500000090000000100600570900000014000000060502104006800070000003850401000",
+      "maxTechnique": "X_CHAIN",
+      "puzzleId": "hard_001_016",
+      "schemaVersion": 1,
+      "score": 1555,
+      "solutionBoard": "321897654568143297749652138632578941985214376417369582194736825276985413853421769",
+      "techniques": [
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "W_WING",
+        "X_CHAIN"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "030200910000009500040010008709054000020060340080000000000600020050080000290705000",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_019",
+      "schemaVersion": 1,
+      "score": 2730,
+      "solutionBoard": "635278914812439576947516238769354182521867349384921657178693425456182793293745861",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SIMPLE_COLORING",
+        "W_WING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "079008003004000000306000000040300905000570800000009020000940201000001030700080040",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_020",
+      "schemaVersion": 1,
+      "score": 1655,
+      "solutionBoard": "279468153584132697316795482148326975923574816657819324835947261492651738761283549",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "POINTING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "003005409002007000000103000000001006060000800000020701070000180215300067300000000",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_022",
+      "schemaVersion": 1,
+      "score": 1440,
+      "solutionBoard": "183265479642897315957143628829471536761539842534628791476952183215384967398716254",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_SINGLE",
+        "NAKED_TRIPLE",
+        "POINTING",
+        "XY_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "000100230500400900000070051003004000009000080010302490000000007680000000300008140",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_023",
+      "schemaVersion": 1,
+      "score": 6355,
+      "solutionBoard": "978156234561423978432879651853694712249517386716382495194235867687941523325768149",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_PAIR",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "POINTING",
+        "SKYSCRAPER",
+        "XYZ_WING",
+        "XY_WING",
+        "X_CHAIN",
+        "X_WING"
+      ]
+    },
+    {
+      "difficulty": "EXTREME",
+      "initialBoard": "006000530000006070020009600009001000470300000003200094300000040091000005000073000",
+      "maxTechnique": "AIC",
+      "puzzleId": "hard_001_024",
+      "schemaVersion": 1,
+      "score": 3300,
+      "solutionBoard": "146827539938156472527439618659741283472398156813265794365912847791684325284573961",
+      "techniques": [
+        "AIC",
+        "CLAIMING",
+        "HIDDEN_SINGLE",
+        "NAKED_PAIR",
+        "NAKED_SINGLE",
+        "NAKED_TRIPLE",
+        "POINTING",
+        "SIMPLE_COLORING",
+        "SKYSCRAPER",
+        "XYZ_WING",
+        "XY_WING",
+        "X_CHAIN"
+      ]
+    }
+  ],
+  "generatedAt": "2026-12-22T15:15:00Z",
+  "schemaVersion": 1
+}

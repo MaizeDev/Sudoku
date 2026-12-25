@@ -1,0 +1,180 @@
+//
+//  HintPanelView.swift
+//  SudokuGame / UI
+//
+//  分步讲解卡：看区域 → 看关键格 → 看结论 → 应用。棋盘高亮随步骤同步变化。
+//
+
+import SwiftUI
+
+public struct HintPanelView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.palette) private var palette
+    private let hint: HintResult
+    private let onClose: () -> Void
+
+    public init(hint: HintResult, onClose: @escaping () -> Void) {
+        self.hint = hint
+        self.onClose = onClose
+    }
+
+    private let stageTitles = ["看区域", "看关键格", "看结论"]
+    private var stage: Int { min(max(model.hintStage, 0), 2) }
+
+    /// 一步讲解：一句话配一个棋盘画面。
+    private struct Beat {
+        let stage: Int
+        let links: Int
+        let caption: String
+    }
+
+    @State private var index = 0
+    @State private var autoPlay = true
+    @State private var showDetail = false
+
+    private var beats: [Beat] {
+        let step = hint.step
+        let d = step.digit.map { "\($0)" }
+        let chain = step.chain ?? []
+        var list = [Beat(stage: 0, links: 0, caption: "先看框出的\(unitText)。")]
+        list.append(Beat(stage: 1, links: 0, caption: chain.count >= 2 && d != nil
+                         ? "盯住数字 \(d!)，关键是框出的这几格。" : "再看框出的关键格。"))
+        let pairs = Array(zip(chain, chain.dropFirst()))
+        if pairs.count > 6 {
+            list.append(Beat(stage: 1, links: pairs.count, caption: "沿着连线看：实线表示至少一个成立，虚线表示不能同时成立。"))
+        } else {
+            for (i, (a, b)) in pairs.enumerated() {
+                let rule = a.linkToNext == .strong ? "至少有一个成立" : "不能同时成立"
+                list.append(Beat(stage: 1, links: i + 1,
+                                 caption: "\(short(a.cell)) 的 \(a.digit) 和 \(short(b.cell)) 的 \(b.digit)：\(rule)。"))
+            }
+        }
+        let end = step.placements.isEmpty
+            ? "所以红框里的候选不可能成立，可以删掉。"
+            : "所以" + step.placements.map { "\(short($0.cell)) 填 \($0.digit)" }.joined(separator: "，") + "。"
+        list.append(Beat(stage: 2, links: pairs.count, caption: end))
+        return list
+    }
+
+    private func short(_ cell: Int) -> String { "\(cell / 9 + 1)行\(cell % 9 + 1)列" }
+
+    private func show(_ i: Int) {
+        let all = beats
+        index = min(max(i, 0), all.count - 1)
+        withAnimation(model.animationsActive ? .easeInOut(duration: 0.4) : nil) {
+            model.hintStage = all[index].stage
+            model.hintLinks = all[index].links
+        }
+    }
+
+    public var body: some View {
+        let all = beats
+        let i = min(index, all.count - 1)
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            HStack(spacing: 5) {
+                ForEach(all.indices, id: \.self) { n in
+                    Capsule()
+                        .fill(n <= i ? palette.hint : palette.textSecondary.opacity(0.22))
+                        .frame(height: 4)
+                }
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(all[i].caption)
+                        .font(.title3.weight(.semibold))
+                        .id(i)
+                        .transition(.opacity)
+                    if all[i].stage == 2 {
+                        ForEach(actionLines, id: \.self) { line in
+                            Label(line, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.bold))
+                        }
+                    }
+                    if i > 0 && !hint.reasoning.isEmpty {
+                        DisclosureGroup("文字详解", isExpanded: $showDetail) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(Array(hint.reasoning.enumerated()), id: \.offset) { _, line in
+                                    Text(line).font(.footnote)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .font(.footnote)
+                    }
+                }
+                .foregroundStyle(palette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 10) {
+                if i > 0 {
+                    Button("上一步") { autoPlay = false; show(i - 1) }.buttonStyle(.glass)
+                }
+                Spacer()
+                if i < all.count - 1 {
+                    Button("下一步") { autoPlay = false; show(i + 1) }.buttonStyle(.glassProminent).accessibilityIdentifier("hint_next")
+                } else if hint.level == .result {
+                    Button("知道了", action: onClose).buttonStyle(.glassProminent)
+                } else {
+                    Button("应用这一步") { model.applyActiveHint() }.buttonStyle(.glassProminent).accessibilityIdentifier("hint_apply")
+                }
+            }
+            .controlSize(.large)
+        }
+        .padding(14)
+        .glassSurface(radius: 26)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("hint_panel")
+        .onAppear { show(0) }
+        .onChange(of: hint) { autoPlay = true; showDetail = false; show(0) }
+        // 自动播放；手动翻页或展开详解后停止。
+        .task(id: index) {
+            guard autoPlay, !showDetail, model.animationsActive, index < beats.count - 1 else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled && autoPlay && !showDetail { show(index + 1) }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "lightbulb.max.fill")
+                .foregroundStyle(palette.hint)
+                .symbolEffect(.bounce, value: index)
+            Text(index == 0 ? "观察一下" : (hint.title.isEmpty ? hint.level.title : hint.title))
+                .font(.headline)
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(2).accessibilityIdentifier("hint_title")
+            Spacer(minLength: 4)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("关闭提示").accessibilityIdentifier("hint_close")
+        }
+    }
+
+    private var unitText: String {
+        let names = hint.step.pattern.units.compactMap { label -> String? in
+            guard let first = label.first, let n = Int(label.dropFirst()) else { return nil }
+            switch first {
+            case "R": return "第 \(n) 行"
+            case "C": return "第 \(n) 列"
+            case "B": return "第 \(n) 宫"
+            default: return nil
+            }
+        }
+        return names.isEmpty ? "区域" : names.joined(separator: "、")
+    }
+
+    private var actionLines: [String] {
+        func name(_ cell: Int) -> String { "第 \(cell / 9 + 1) 行第 \(cell % 9 + 1) 列" }
+        let fills = hint.step.placements.map { "\(name($0.cell))填 \($0.digit)" }
+        let removals = hint.step.eliminations.map { e in
+            "\(name(e.cell))删去候选 \(e.digits.map(String.init).joined(separator: "、"))"
+        }
+        return fills + removals
+    }
+}
