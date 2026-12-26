@@ -357,7 +357,7 @@ public struct GameView: View {
             toolButton("擦除", "eraser", enabled: true, id: "tool_erase") { model.eraseSelected() }
             toolButton(model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
-            toolButton("提示", "lightbulb", enabled: s.canRequestHint, id: "tool_hint") { model.requestHint(.technique) }
+            toolButton("提示 \(s.remainingHints)", "lightbulb", enabled: s.canRequestHint, id: "tool_hint") { model.requestHint(.technique) }
             toolButton("一键笔记", "square.grid.3x3", enabled: true, id: "tool_autonotes") {
                 AdGate.run(.oneTapNotes) { model.requestAutoNotes() }
             }

@@ -22,8 +22,8 @@ public enum ReleaseStage: String, Codable, Sendable {
 
 /// 提示策略的唯一事实来源（Single Source of Truth）。
 public enum HintPolicy {
-    /// 当前发布阶段。正式发布时把 `.testing` 改为 `.release`。
-    public static let stage: ReleaseStage = .testing
+    /// 应用始终使用正式策略；测试可显式注入其他阶段。
+    public static let stage: ReleaseStage = .release
 
     /// 正式发布时每局允许的提示次数。
     public static let releaseLimit = 3

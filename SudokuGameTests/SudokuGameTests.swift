@@ -453,14 +453,14 @@ final class SudokuGameTests: XCTestCase {
         let h2 = s.requestHint(level: .technique)
         XCTAssertNotNil(h2)
         XCTAssertEqual(h2?.step.technique, .nakedSingle)
-        // 当前发布阶段为 .testing：提示不限次数；hintLimit 仅为旧字段兼容，不再作为门禁。
+        // 正式版每局 3 次；hintLimit 仅为旧字段兼容，不再作为门禁。
         let h3 = s.requestHint(level: .result)
         XCTAssertNotNil(h3)
         XCTAssertEqual(h3?.level, .result)
         XCTAssertEqual(s.hintsUsed, 3)
         XCTAssertTrue(s.usedRevealHint)
         // 正式发布阶段每局 3 次，第 4 次被拒绝。
-        XCTAssertNil(s.requestHint(level: .area, stage: .release))
+        XCTAssertNil(s.requestHint(level: .area))
     }
 
     func testRevealHintMarksCheatAndDoesNotSetBest() {

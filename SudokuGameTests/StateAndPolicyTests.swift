@@ -44,11 +44,11 @@ final class StateAndPolicyTests: XCTestCase {
 
     // MARK: - 1. HintPolicy 阶段策略
 
-    func testHintPolicyCurrentStageIsTestingUnlimited() {
-        XCTAssertEqual(HintPolicy.stage, .testing)
+    func testHintPolicyDefaultsToRelease() {
+        XCTAssertEqual(HintPolicy.stage, .release)
         XCTAssertEqual(HintPolicy.releaseLimit, 3)
-        XCTAssertNil(HintPolicy.perGameLimit)
-        XCTAssertTrue(HintPolicy.isUnlimited)
+        XCTAssertEqual(HintPolicy.perGameLimit, 3)
+        XCTAssertFalse(HintPolicy.isUnlimited)
         XCTAssertNil(HintPolicy.limit(for: .testing))
     }
 
@@ -74,7 +74,7 @@ final class StateAndPolicyTests: XCTestCase {
         var s = GameSession(puzzle: samplePuzzle(), hintLimit: 2)
         XCTAssertTrue(s.prepareSolutionSteps())
         var got = 0
-        for _ in 0..<8 where s.requestHint(level: .technique) != nil { got += 1 }
+        for _ in 0..<8 where s.requestHint(level: .technique, stage: .testing) != nil { got += 1 }
         XCTAssertEqual(got, 8, "测试阶段应不限次数（受 steps 数量限制但不应被 hintLimit=2 拦截）")
         XCTAssertEqual(s.hintsUsed, 8)
 
@@ -82,8 +82,8 @@ final class StateAndPolicyTests: XCTestCase {
         var save = s.toSave()
         save.hintsUsed = 7
         var restored = GameSession(puzzle: samplePuzzle(), save: save, hintLimit: 3)
-        XCTAssertTrue(restored.canRequestHint)
-        XCTAssertNotNil(restored.requestHint(level: .area))
+        XCTAssertTrue(restored.canRequestHint(for: .testing))
+        XCTAssertNotNil(restored.requestHint(level: .area, stage: .testing))
     }
 
     func testReleaseStageBlocksFourthHintAndDoesNotCountRejected() {
@@ -476,16 +476,26 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
-    func testHintRequestIsUnlimitedInTestingStageThroughModel() {
-        let model = makeModel(startTimer: false)
-        model.startNewGame(difficulty: .easy)
-        // 旧模型在 hintsUsed >= hintsLimit 时用 toast 阻止；测试阶段不再因次数阻止。
-        model.settings.hintLimit = 1 // 旧字段，不再影响门禁
-        for _ in 0..<5 {
+    func testHintBudgetSurvivesRelaunchInBothModes() {
+        for daily in [false, true] {
+            let model = makeModel(startTimer: false)
+            model.settings.hintLimit = 1
+            if daily { model.startDailyGame(dateKey: model.todayKey, difficulty: .easy) }
+            else { model.startNewGame(difficulty: .easy) }
             model.requestHint(.area)
+            model.requestHint(.technique)
+            model.handleBackground()
+            let restored = AppModel(repository: model.repository, bank: model.bank, startTimer: false)
+            restored.resume()
+            XCTAssertEqual(restored.session?.remainingHints, 1)
+            restored.requestHint(.area)
+            let before = restored.session
+            restored.requestHint(.result)
+            XCTAssertEqual(restored.session, before)
+            XCTAssertEqual(restored.activeSave?.hintsUsed, 3)
+            XCTAssertEqual(restored.session?.remainingHints, 0)
+            XCTAssertTrue(restored.toastMessage?.contains("提示次数已用完") == true)
         }
-        XCTAssertGreaterThanOrEqual(model.session?.hintsUsed ?? 0, 5, "测试阶段不应被旧 hintLimit=1 拦截")
-        XCTAssertFalse(model.toastMessage?.contains("提示次数已用完") ?? false, "测试阶段不得再出现次数用尽提示")
     }
 
     // MARK: - 填数与笔记
@@ -566,7 +576,7 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(loaded, settings)
     }
 
-    func testLegacySaveDataWithHighHintsUsedLoadsAndStillUnlimited() throws {
+    func testLegacySaveDataWithHighHintsUsedLoadsButBlocksRequests() throws {
         var s = GameSession(puzzle: samplePuzzle(), hintLimit: 3)
         var save = s.toSave()
         save.hintsUsed = 9 // 旧存档已超过旧上限
@@ -577,9 +587,10 @@ final class StateAndPolicyTests: XCTestCase {
         let decoded = try JSONDecoder().decode(SaveData.self, from: data)
         XCTAssertEqual(decoded.hintsUsed, 9)
         var restored = GameSession(puzzle: samplePuzzle(), save: decoded, hintLimit: 3)
-        XCTAssertTrue(restored.canRequestHint, "测试阶段旧存档 hintsUsed 很大也应照常允许")
-        XCTAssertNotNil(restored.requestHint(level: .area))
-        XCTAssertEqual(restored.hintsUsed, 10, "实际展示次数继续累加")
+        XCTAssertFalse(restored.canRequestHint)
+        XCTAssertNil(restored.requestHint(level: .area))
+        XCTAssertEqual(restored.hintsUsed, 9)
+        XCTAssertEqual(restored.remainingHints, 0)
         // 旧提示游标从存档重开后从头开始（不会漏掉前几步）。
         XCTAssertEqual(restored.hintCursor, 0)
     }
@@ -591,7 +602,7 @@ final class StateAndPolicyTests: XCTestCase {
         model.setHintLimit(1) // 旧调用仍编译；仅改旧存档字段
         XCTAssertEqual(model.settings.hintLimit, 1)
         XCTAssertEqual(model.session?.hintsLimit, 3, "旧 setHintLimit 不得改会话设计门禁（门禁由 HintPolicy 决定）")
-        XCTAssertTrue(HintPolicy.isUnlimited)
+        XCTAssertFalse(HintPolicy.isUnlimited)
         // persistSettings 触发的存档不会用 hintLimit 覆盖会话。
         model.session?.hintsLimit = 7
         model.settings.soundEnabled = false
