@@ -17,7 +17,8 @@ public struct SolveResult: Sendable {
 public enum BruteSolver {
 
     /// 统计解的个数（最多到 limit）。values 非法或矛盾时返回 0 解。
-    public static func countSolutions(_ board: Board, limit: Int = 2, nodeLimit: Int = 5_000_000) -> SolveResult {
+    public static func countSolutions(_ board: Board, limit: Int = 2, nodeLimit: Int = 5_000_000,
+                                      deadline: ContinuousClock.Instant? = nil) -> SolveResult {
         guard board.isValid else { return SolveResult(solution: nil, solutionCount: 0, nodes: 0) }
         var grid = board.values
         var rowUsed = [CellMask](repeating: 0, count: 9)
@@ -39,7 +40,10 @@ public enum BruteSolver {
         func dfs() {
             if aborted || solutions.count >= limit { return }
             nodes += 1
-            if nodes > nodeLimit { aborted = true; return }
+            if nodes > nodeLimit || (nodes.isMultiple(of: 128) && (Task.isCancelled || deadline.map { .now >= $0 } == true)) {
+                aborted = true
+                return
+            }
             // MRV：选择候选最少的空格
             var bestCell = -1
             var bestMask: CellMask = 0
@@ -77,6 +81,8 @@ public enum BruteSolver {
             }
         }
         dfs()
+        // 未穷尽搜索时，即使已找到一个解，也不能认定唯一。
+        if aborted { return SolveResult(solution: nil, solutionCount: 0, nodes: nodes) }
         let sol = solutions.first.map { Board(values: $0) }
         return SolveResult(solution: sol, solutionCount: solutions.count, nodes: nodes)
     }
@@ -88,8 +94,8 @@ public enum BruteSolver {
         return sol
     }
 
-    public static func hasUniqueSolution(_ board: Board) -> Bool {
-        let r = countSolutions(board, limit: 2)
+    public static func hasUniqueSolution(_ board: Board, deadline: ContinuousClock.Instant? = nil) -> Bool {
+        let r = countSolutions(board, limit: 2, deadline: deadline)
         return r.solutionCount == 1 && !(r.solution?.values.contains(0) ?? true)
     }
 

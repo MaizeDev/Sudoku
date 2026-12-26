@@ -1,0 +1,50 @@
+import Foundation
+
+/// 同一时间最多一项生成请求。截止任务不等待求解器退出，迟到的结果由请求 ID 丢弃。
+@MainActor
+final class PuzzleGeneration {
+    private var worker: Task<Void, Never>?
+    private var watchdog: Task<Void, Never>?
+    private var requestID: UUID?
+    private(set) var opensGame = false
+    private(set) var samples: [(milliseconds: Double, usedFallback: Bool)] = []
+    var isRunning: Bool { requestID != nil }
+
+    func cancel() {
+        requestID = nil
+        opensGame = false
+        worker?.cancel()
+        watchdog?.cancel()
+        worker = nil
+        watchdog = nil
+    }
+
+    func start(_ difficulty: Difficulty, opensGame: Bool,
+               budget: Double = PuzzleFactory.generationBudget,
+               completion: @escaping @MainActor (Puzzle?) -> Void) {
+        cancel()
+        let id = UUID()
+        requestID = id
+        self.opensGame = opensGame
+        let start = ContinuousClock.now
+        let deadline = start + .seconds(budget)
+        let finish: @MainActor @Sendable (Puzzle?) -> Void = { [weak self] puzzle in
+            guard let self, self.requestID == id else { return }
+            self.cancel()
+            let now = ContinuousClock.now
+            let result = now < deadline ? puzzle : nil
+            let elapsed = start.duration(to: now).components
+            self.samples.append((Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15, result == nil))
+            if self.samples.count > 1000 { self.samples.removeFirst() }
+            completion(result)
+        }
+        watchdog = Task {
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            if !Task.isCancelled { finish(nil) }
+        }
+        worker = Task.detached(priority: opensGame ? .userInitiated : .utility) {
+            let puzzle = PuzzleFactory.generate(difficulty: difficulty, seed: .random(in: .min ... .max), timeout: budget)
+            if !Task.isCancelled { await finish(puzzle) }
+        }
+    }
+}

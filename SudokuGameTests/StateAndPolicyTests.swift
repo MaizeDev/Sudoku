@@ -566,6 +566,28 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(restored.dailyStatus(for: date), .notStarted)
     }
 
+    @MainActor
+    func testGenerationDeadlineAndResetDiscardLateResults() async {
+        let generation = PuzzleGeneration()
+        let expired = expectation(description: "Deadline returns no puzzle")
+        generation.start(.expert, opensGame: true, budget: 0) { puzzle in
+            XCTAssertNil(puzzle)
+            expired.fulfill()
+        }
+        await fulfillment(of: [expired], timeout: 1)
+        XCTAssertFalse(generation.isRunning)
+        XCTAssertEqual(generation.samples.count, 1)
+        XCTAssertTrue(generation.samples[0].usedFallback)
+        let model = makeModel(startTimer: false)
+        model.beginGeneratedGame(difficulty: .easy)
+        model.resetRuntimeState()
+        await Task.yield()
+        XCTAssertFalse(model.isGeneratingPuzzle)
+        XCTAssertNil(model.session)
+        XCTAssertTrue(model.generatedPuzzles.isEmpty)
+        XCTAssertNil(PuzzleFactory.generate(difficulty: .extreme, seed: 42, timeout: 0))
+    }
+
     // MARK: - 填数与笔记
 
     func testManualPlacementClearsOnlyMatchingPeerNotesEvenWithLegacyOptOut() throws {

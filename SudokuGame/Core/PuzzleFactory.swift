@@ -64,23 +64,32 @@ public enum PuzzleVariantEngine {
 
 /// 后台离线真·生成一道新题（唯一解 + 纯逻辑可解 + 最高技巧落在目标档）。
 public enum PuzzleFactory {
-    /// 同步生成入口（耗时从毫秒到数十秒不等，请放到后台任务调用）。
+    public static let generationBudget: TimeInterval = 2
+
+    /// 仅在后台调用；所有候选评估共享同一个单调时钟预算。
     /// 思路：在随机终盘上贪心挖洞得到「逻辑上最难」的最小盘，再用不同的「线索恢复顺序」批量试探，
     /// 一次终盘就能覆盖多档难度（比纯随机挖洞命中高一个数量级）。
     nonisolated public static func generate(difficulty: Difficulty, seed: UInt64, timeout: TimeInterval) -> Puzzle? {
-        let start = Date()
+        guard timeout.isFinite, timeout > 0 else { return nil }
+        let deadline = ContinuousClock.now + .seconds(timeout)
+        func expired() -> Bool { Task.isCancelled || ContinuousClock.now >= deadline }
         var rng = SudokuGenerator.RNG(seed: seed)
-        while Date().timeIntervalSince(start) < timeout {
+        while !expired() {
             let solved = SudokuGenerator.generateSolved(seed: rng.next())
             var order = Array(0..<81); rng.shuffle(&order)
             var minimal = solved
             for c in order {
+                guard !expired() else { return nil }
                 let backup = minimal.values[c]; minimal.values[c] = 0
-                if !BruteSolver.hasUniqueSolution(minimal) { minimal.values[c] = backup }
+                if !BruteSolver.hasUniqueSolution(minimal, deadline: deadline) { minimal.values[c] = backup }
             }
             // 恢复线索的候选顺序：先评最小盘，再按多个随机顺序加回 1..10 个线索
             func evaluate(_ q: Board) -> Puzzle? {
-                let hs = HumanSolver.solveFast(q, timeout: 0.2)
+                let remaining = ContinuousClock.now.duration(to: deadline).components
+                let seconds = Double(remaining.seconds) + Double(remaining.attoseconds) / 1e18
+                guard seconds > 0, !Task.isCancelled else { return nil }
+                let hs = HumanSolver.solveFast(q, timeout: min(0.2, seconds))
+                guard !expired() else { return nil }
                 guard hs.solved, let h = hs.highestTechnique, hs.finalBoard == solved else { return nil }
                 guard Difficulty.band(forTechnique: h) == difficulty else { return nil }
                 let techs = Array(Set(hs.steps.map { $0.technique.rawValue })).sorted()
@@ -94,10 +103,11 @@ public enum PuzzleFactory {
             if difficulty == .expert || difficulty == .extreme {
                 let clues = (0..<81).filter { minimal.values[$0] != 0 }
                 for _ in 0..<8 {
+                    guard !expired() else { return nil }
                     let c = clues[rng.int(clues.count)]
                     var q = minimal
                     q.values[c] = 0
-                    guard BruteSolver.hasUniqueSolution(q) else { continue }
+                    guard BruteSolver.hasUniqueSolution(q, deadline: deadline) else { continue }
                     if let p = evaluate(q) { return p }
                 }
             }
@@ -108,6 +118,7 @@ public enum PuzzleFactory {
                 rng.shuffle(&seq)
                 var q = minimal
                 for add in 1...restores {
+                    guard !expired() else { return nil }
                     let c = seq[add - 1]; q.values[c] = solved.values[c]
                     if let p = evaluate(q) { return p }
                 }

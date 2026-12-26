@@ -36,7 +36,7 @@ public extension HumanSolver {
         var band = -1
         var loops = 0
         while !grid.unsolvedCells().isEmpty {
-            if DispatchTime.now().uptimeNanoseconds > deadline { timedOut = true; break }
+            if Task.isCancelled || DispatchTime.now().uptimeNanoseconds > deadline { timedOut = true; break }
             loops += 1
             if loops > 3000 { break }
             var move: RawMove?

@@ -107,7 +107,7 @@ public final class LocalRepository {
         encode(Array(ids.suffix(40)), StoreKeys.recentPuzzleIds)
     }
 
-    // MARK: 变体去重（生成题的规范化签名，防止重复出现）
+    // MARK: 最近 300 个原始题面（保留旧存储键）
     public func loadSeenVariantKeys() -> [String] {
         decode([String].self, StoreKeys.seenVariantKeys) ?? []
     }
