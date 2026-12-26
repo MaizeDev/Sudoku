@@ -31,12 +31,34 @@ struct SudokuGameApp: App {
         _model = StateObject(wrappedValue: AppModel.shared)
     }
 
-    var body: some Scene {
-        WindowGroup {
+    @ViewBuilder
+    private var root: some View {
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        if env["SUDOKU_UITEST"] == "1", let spec = env["SUDOKU_TEST_VIEWPORT"] {
+            let values = spec.split(separator: "x").compactMap { Int($0) }
+            let sizes: [DynamicTypeSize] = [.large, .accessibility1, .accessibility2, .accessibility3, .accessibility4, .accessibility5]
+            if values.count == 3, sizes.indices.contains(values[2]) {
+                ContentView()
+                    .dynamicTypeSize(sizes[values[2]])
+                    .frame(width: CGFloat(values[0]), height: CGFloat(values[1]))
+                    .clipped()
+            }
+        } else {
             ContentView()
-                .environmentObject(model)
         }
+        #else
+        ContentView()
+        #endif
+    }
+
+    var body: some Scene {
         #if os(macOS)
+        // 全局仅维护一局，不允许恢复多个共用同一计时器的窗口。
+        Window("数独", id: "game") {
+            root.environmentObject(model)
+        }
+        .defaultLaunchBehavior(.presented)
         .defaultSize(width: 1080, height: 800)
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -47,6 +69,10 @@ struct SudokuGameApp: App {
                 Button("撤回") { model.undo() }.keyboardShortcut("z", modifiers: [.command])
                 Button("重做") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
             }
+        }
+        #else
+        WindowGroup {
+            root.environmentObject(model)
         }
         #endif
     }

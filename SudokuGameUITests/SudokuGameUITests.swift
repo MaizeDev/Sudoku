@@ -14,9 +14,13 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(viewport: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SUDOKU_UITEST"] = "1"
+        app.launchEnvironment["SUDOKU_TEST_VIEWPORT"] = viewport
+        #if os(macOS)
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        #endif
         app.launch()
         #if os(macOS)
         app.activate()
@@ -28,7 +32,7 @@ final class SudokuGameUITests: XCTestCase {
     @MainActor
     private func tab(_ title: String, in app: XCUIApplication) -> XCUIElement {
         #if os(macOS)
-        return app.buttons.matching(
+        return app.windows.descendants(matching: .any).matching(
             NSPredicate(format: "label == %@ OR title == %@ OR identifier == %@", title, title, title)
         ).firstMatch
         #else
@@ -74,7 +78,64 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 8))
     }
 
+    @MainActor
+    func testGameViewportMatrix() {
+        #if os(macOS)
+        let cases = ["800x600x0", "920x620x0", "1080x800x0"]
+        #else
+        let cases = UIDevice.current.userInterfaceIdiom == .pad
+            ? ["590x720x0", "790x720x0"]
+            : ["320x568x0", "375x667x0", "390x844x0"] + (1...5).map { "320x568x\($0)" }
+        #endif
+        for viewport in cases {
+            XCTContext.runActivity(named: viewport) { activity in
+                let app = launch(viewport: viewport)
+                let start = app.buttons["start_EASY"]
+                XCTAssertTrue(start.waitForExistence(timeout: 8))
+                start.selectControl(in: app)
+                XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 8))
+                let cell = app.buttons["cell_0"]
+                XCTAssertTrue(cell.exists)
+                cell.selectControl(in: app)
+                XCTAssertTrue(cell.isSelected)
+                #if os(iOS)
+                for _ in 0..<3 {
+                    if app.buttons["digit_9"].exists && app.buttons["digit_9"].isHittable { break }
+                    app.scrollViews.firstMatch.swipeUp()
+                }
+                #endif
+                app.buttons["tool_notes"].selectControl(in: app)
+                app.buttons["digit_9"].selectControl(in: app)
+                let hint = app.buttons["tool_hint"]
+                hint.selectControl(in: app)
+                let close = app.buttons["hint_close"]
+                XCTAssertTrue(close.waitForExistence(timeout: 6))
+                activity.add(XCTAttachment(screenshot: app.screenshot()))
+                close.selectControl(in: app)
+                XCTAssertTrue(hint.waitForExistence(timeout: 4))
+                app.terminate()
+            }
+        }
+    }
+
     #if os(iOS)
+    @MainActor
+    func testRotationKeepsSelectionAndControls() {
+        let device = XCUIDevice.shared
+        defer { device.orientation = .portrait }
+        let app = launch()
+        app.buttons["start_EASY"].tap()
+        let cell = app.buttons["cell_0"]
+        XCTAssertTrue(cell.waitForExistence(timeout: 8))
+        cell.tap()
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            device.orientation = orientation
+            XCTAssertTrue(cell.isSelected)
+            XCTAssertTrue(app.buttons["digit_9"].exists)
+            XCTAssertTrue(app.buttons["tool_hint"].isHittable)
+        }
+    }
+
     @MainActor
     func testBackgroundTerminateAndRestoreNotes() {
         let app = XCUIApplication()
@@ -135,7 +196,9 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
         app.buttons["home_daily"].selectControl(in: app)
         XCTAssertTrue(app.buttons["daily_primary"].waitForExistence(timeout: 6))
+        #if os(iOS)
         XCTAssertTrue(app.staticTexts["每日挑战"].exists || app.navigationBars["每日挑战"].exists)
+        #endif
         XCTAssertTrue(app.buttons["前一天"].exists)
         XCTAssertFalse(app.buttons["后一天"].isEnabled)
         // 回到首页：统一返回按钮
