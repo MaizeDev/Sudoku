@@ -53,6 +53,12 @@ public struct DailyRecordsFile: Codable, Equatable, Sendable {
     public init(dailyRecords: [String: DailyRecord] = [:]) {
         self.dailyRecords = dailyRecords
     }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        dailyRecords = try c.decode([String: DailyRecord].self, forKey: .dailyRecords)
+    }
 }
 
 /// 本地仓库：负责 JSON 编解码与版本迁移。
@@ -70,8 +76,9 @@ public final class LocalRepository {
 
     private struct Header: Decodable {
         let schemaVersion: Int?
-        let puzzle: PuzzleHeader?
-        struct PuzzleHeader: Decodable { let schemaVersion: Int? }
+    }
+    private struct SaveHeader: Decodable {
+        let puzzle: Header?
     }
     private(set) var recoveryMessages: [String] = []
     private var protectedKeys: Set<String> = []
@@ -141,8 +148,11 @@ public final class LocalRepository {
     // 缺版本的旧对象按 v1 的缺省字段迁移；两份字符串列表由 v1 键名标记版本。
     private func isProtected(_ key: String) -> Bool {
         if protectedKeys.contains(key) { return true }
-        guard let data = store.data(forKey: key), let header = try? decoder.decode(Header.self, from: data),
-              (header.schemaVersion ?? 1) > 1 || (header.puzzle?.schemaVersion ?? 1) > 1 else { return false }
+        guard let data = store.data(forKey: key) else { return false }
+        // 新版本可能改变 puzzle 的类型，顶层版本探测不能依赖嵌套对象仍可解码。
+        let version = try? decoder.decode(Header.self, from: data).schemaVersion
+        let puzzleVersion = key == StoreKeys.save ? try? decoder.decode(SaveHeader.self, from: data).puzzle?.schemaVersion : nil
+        guard (version ?? 1) > 1 || (puzzleVersion ?? 1) > 1 else { return false }
         protectedKeys.insert(key)
         recoveryMessages.append("\(name(key))来自更新版本，原数据已保留，本次更改不会写入该项。")
         return true

@@ -33,6 +33,8 @@ public enum StatsEngine {
                                        canRecordBest: Bool = true) {
         var s = stats.stats(for: difficulty)
         s.completed += 1
+        // 统计单独损坏或丢失后，恢复的对局仍可能完成。
+        s.started = max(s.started, s.completed)
         s.totalSeconds += max(0, seconds)
         s.lastSeconds = max(0, seconds)
         if !usedRevealHint && canRecordBest {

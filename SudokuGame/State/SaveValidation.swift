@@ -53,7 +53,7 @@ extension StatsData {
         return safe.contains(dailyStreak.current) && safe.contains(dailyStreak.longest)
             && recentCompleted.allSatisfy { safe.contains($0.seconds) }
             && byDifficulty.values.allSatisfy { s in
-                [s.started, s.completed, s.totalSeconds, s.bestSeconds ?? 0, s.lastSeconds ?? 0].allSatisfy(safe.contains)
+                s.completed <= s.started && [s.started, s.completed, s.totalSeconds, s.bestSeconds ?? 0, s.lastSeconds ?? 0].allSatisfy(safe.contains)
             }
     }
 }
