@@ -317,7 +317,31 @@ public static let stage: ReleaseStage = .testing
 
 ---
 
-### P1-6：数据迁移与损坏存档保护不完整
+### P1-6：Release 仍使用永远成功的 Stub 广告 provider
+
+**证据：**
+
+- `Services.swift` 定义 `StubRewardedAdProvider`，`show` 永远返回 `true`。
+- Release 下 `AdGate.isTesting == false`，但默认 provider 仍是 `StubRewardedAdProvider()`。
+- 因此 Release 路径会跳过 Debug 直通分支，却仍然无条件发放激励奖励。
+
+**实际影响：**
+
+- 如果“续命/增加失误/关闭失误限制/一键笔记”等激励入口在 Release 可达，用户无需真正观看广告即可领取奖励。
+- 这会造成产品规则、商业模式和用户看到的行为不一致。
+- 即使首发不接广告 SDK，也不应保留一个对正式用户永远成功的奖励 provider。
+
+**发布要求：**
+
+- 首发不做广告：隐藏或禁用所有需要广告的激励入口，并给出明确文案。
+- 首发做广告：接入真实 provider，处理加载失败、取消、网络失败、重复点击和“未完整观看不得发奖”。
+- 增加 Release provider 注入测试，验证未完成广告不会执行 reward。
+
+**状态：P1。**
+
+---
+
+### P1-7：数据迁移与损坏存档保护不完整
 
 **证据：**
 
@@ -348,7 +372,7 @@ public static let stage: ReleaseStage = .testing
 
 ---
 
-### P1-7：最低系统版本 27.2 未完成产品确认和 Archive 验证
+### P1-8：最低系统版本 27.2 未完成产品确认和 Archive 验证
 
 工程中 iOS/macOS/visionOS deployment target 均设为 `27.2`。
 
@@ -365,7 +389,7 @@ public static let stage: ReleaseStage = .testing
 
 ---
 
-### P1-8：签名、归档、隐私和商店资料尚未形成可重复发布链路
+### P1-9：签名、归档、隐私和商店资料尚未形成可重复发布链路
 
 当前能确认：
 
