@@ -5,7 +5,7 @@
 //  求解器逻辑健全性回归：
 //  - 所有 SolveStep 的落子必须等于唯一解，删减不得删掉唯一解所在候选；
 //  - 每一步实际应用后必须产生进展，且最终 CandidateGrid 不得丢掉真解候选；
-//  - 覆盖 100 道内置题、截图盘面、构造样例以及确定性 fuzz 的 20 种技巧。
+//  - 覆盖全部内置题、截图盘面、构造样例以及确定性 fuzz 的 20 种技巧。
 //
 
 import XCTest
@@ -108,15 +108,31 @@ final class SolverSoundnessTests: XCTestCase {
 
     // MARK: - 内置题库
 
+    func testDailyCycleUsesEveryPuzzleBeforeRepeating() throws {
+        let bank = PuzzleBank(puzzles: try loadPuzzles())
+        for d in Difficulty.allCases {
+            let count = bank.pool(for: d).count
+            let ids = (0..<count).compactMap { day in
+                bank.dailyPuzzle(dateKey: DateKey.adding(days: day, to: "2026-12-27", timeZone: .gmt), difficulty: d)?.puzzleId
+            }
+            XCTAssertEqual(Set(ids).count, count)
+        }
+    }
+
     func testBundledBankEveryMoveIsSound() throws {
         let puzzles = try loadPuzzles()
-        XCTAssertEqual(puzzles.count, 100, "内置题库数量应与当前发布资源一致")
+        XCTAssertEqual(puzzles.count, 175)
+        XCTAssertEqual(Set(puzzles.map(\.puzzleId)).count, puzzles.count)
+        XCTAssertEqual(Set(puzzles.map(\.initialBoard)).count, puzzles.count)
         var solvedFast = 0
         var solvedProgressive = 0
         for p in puzzles {
             let board = Board(string: p.initialBoard)
             let solution = Board(string: p.solutionBoard)
             XCTAssertTrue(board.isValid, "\(p.puzzleId) 初始盘面非法")
+            let proof = BruteSolver.countSolutions(board)
+            XCTAssertEqual(proof.solutionCount, 1)
+            XCTAssertEqual(proof.solution, solution)
             XCTAssertTrue(solution.isComplete, "\(p.puzzleId) 答案盘面不完整")
             let fast = assertSolutionPreserved(board, solution: solution, fast: true)
             let slow = assertSolutionPreserved(board, solution: solution, fast: false)

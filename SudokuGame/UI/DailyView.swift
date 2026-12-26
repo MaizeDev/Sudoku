@@ -34,7 +34,7 @@ public struct DailyView: View {
         .alert("规则", isPresented: $showRules) {
             Button("知道了", role: .cancel) {}
         } message: {
-            Text("每天每个难度各一道题，同难度所有玩家同题。填过数后当天难度锁定。任一难度完成即点亮当天。过期日可用主力难度补做，不计连胜。")
+            Text("每天每个难度各一道题，题库按难度循环。填数、记笔记或使用提示后，当天难度锁定。任一难度完成即点亮当天。过期日可用主力难度补做，不计连胜。")
         }
         #if os(iOS)
         .navigationTitle("每日挑战")

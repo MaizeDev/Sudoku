@@ -26,14 +26,16 @@ public enum DateKey {
 
     public static func adding(days: Int, to key: String, timeZone: TimeZone = .current) -> String {
         guard let d = date(from: key, timeZone: timeZone) else { return key }
-        let cal = Calendar(identifier: .gregorian)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
         let next = cal.date(byAdding: .day, value: days, to: d) ?? d
         return self.key(for: next, timeZone: timeZone)
     }
 
     public static func dayDistance(from a: String, to b: String, timeZone: TimeZone = .current) -> Int? {
         guard let da = date(from: a, timeZone: timeZone), let db = date(from: b, timeZone: timeZone) else { return nil }
-        let cal = Calendar(identifier: .gregorian)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
         return cal.dateComponents([.day], from: cal.startOfDay(for: da), to: cal.startOfDay(for: db)).day
     }
 }
@@ -64,8 +66,16 @@ public enum DailyChallenge {
 
     /// 从题库为某日某难度选取题目（同难度所有玩家同一题）。
     public static func puzzle(for dateKey: String, difficulty: Difficulty, in bank: [Puzzle]) -> Puzzle? {
-        let pool = bank.filter { $0.difficulty == difficulty }.sorted { $0.puzzleId < $1.puzzleId }
+        // 旧日期保留原题。新日程以固定起点轮换，每轮遍历全部题面才重复。
+        let epoch = "2026-12-27"
+        let pool = bank.filter {
+            $0.difficulty == difficulty && (dateKey >= epoch || !$0.puzzleId.contains("_002_"))
+        }.sorted { $0.puzzleId < $1.puzzleId }
         guard !pool.isEmpty else { return nil }
+        if dateKey >= epoch, let day = DateKey.dayDistance(from: epoch, to: dateKey, timeZone: .gmt) {
+            let offset = pickIndex(dateKey: epoch, difficulty: difficulty, count: pool.count)
+            return pool[(offset + day) % pool.count]
+        }
         let index = pickIndex(dateKey: dateKey, difficulty: difficulty, count: pool.count)
         return pool[index]
     }
