@@ -100,36 +100,3 @@ public enum StatsEngine {
         return 0
     }
 }
-
-public enum DailyEngine {
-    /// 某日的显示状态：已完成 / 进行中（存在当日未完成的每日对局）/ 未玩。
-    public static func status(for dateKey: String, records: [String: DailyRecord], activeSave: SaveData?,
-                              session: GameSession?) -> DailyStatus {
-        if records[dateKey]?.status == .completed { return .completed }
-        if let s = session, s.mode == .daily, s.dailyDate == dateKey, !s.isCompleted { return .inProgress }
-        if let a = activeSave, a.mode == GameMode.daily.rawValue, a.dailyDate == dateKey, a.status != "COMPLETED" {
-            return .inProgress
-        }
-        return .notStarted
-    }
-
-    /// 当日（今天或过去）可选难度：若已开始（填过数）则锁定；过去日期补做只能用主力难度；已完成不可再玩。
-    public static func selectableDifficulties(dateKey: String, todayKey: String, mainDifficulty: Difficulty,
-                                              records: [String: DailyRecord], activeSave: SaveData?,
-                                              session: GameSession?) -> [Difficulty] {
-        if records[dateKey]?.status == .completed { return [] }
-        if let s = session, s.mode == .daily, s.dailyDate == dateKey, !s.isCompleted {
-            let progressed = s.board.string != s.initialBoard.string
-            return progressed ? [s.puzzle.difficulty] : Difficulty.allCases
-        }
-        if let a = activeSave, a.mode == GameMode.daily.rawValue, a.dailyDate == dateKey {
-            let base = Board(string: a.filled)
-            // 与初始盘面比较需要题库；这里保守：只要存档存在且与初始不同则锁定
-            if let ch = base.values.firstIndex(where: { $0 != 0 }) {
-                _ = ch
-            }
-        }
-        if dateKey == todayKey { return Difficulty.allCases }
-        return [mainDifficulty] // 补做过期日
-    }
-}

@@ -405,6 +405,7 @@ public enum ThemePalette: String, Codable, CaseIterable, Sendable {
 }
 
 public struct AppSettings: Codable, Equatable, Sendable {
+    public var schemaVersion: Int = 1
     public var oneClickNoteBehavior: NoteBehavior = .fillMissing
     public var errorCheck: ErrorCheckMode = .realtime
     /// 错误次数上限（默认开启，3 次）。
@@ -423,7 +424,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case oneClickNoteBehavior, errorCheck, hintLimit, soundEnabled, hapticsEnabled,
+        case schemaVersion, oneClickNoteBehavior, errorCheck, hintLimit, soundEnabled, hapticsEnabled,
              animationsEnabled, reduceMotionFollowsSystem, themeMode, palette, mistakeLimitEnabled,
              homeDifficultyStyle, lastPickedDifficulty
     }
@@ -434,6 +435,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         mistakeLimitEnabled = try c.decodeIfPresent(Bool.self, forKey: .mistakeLimitEnabled) ?? true
         oneClickNoteBehavior = try c.decodeIfPresent(NoteBehavior.self, forKey: .oneClickNoteBehavior) ?? .fillMissing
         errorCheck = try c.decodeIfPresent(ErrorCheckMode.self, forKey: .errorCheck) ?? .realtime

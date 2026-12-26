@@ -48,6 +48,7 @@ public final class AppModel: ObservableObject {
     @Published public var showResetConfirm: Bool = false
     @Published public var showAbandonConfirm: Bool = false
     @Published public var pendingNewGameDifficulty: Difficulty? = nil
+    @Published var recoveryNotice: String?
     @Published public var toastMessage: String? = nil
     @Published public var dailySelectedDate: String = DateKey.key(for: Date())
     @Published public var dailyCalendarMonth: Date = Date()
@@ -97,7 +98,7 @@ public final class AppModel: ObservableObject {
         self.stats = self.repository.loadStats()
         self.dailyRecords = self.repository.loadDailyRecords()
         self.recentPuzzleIds = self.repository.loadRecentPuzzleIds()
-        let save = self.repository.loadSave()
+        let save = self.repository.loadSave(bank: self.bank)
         self.activeSave = save
         self.hasEverStarted = save != nil
         // 恢复上次对局（若存在且题库还有该题；已完成的存档不再恢复）
@@ -113,6 +114,9 @@ public final class AppModel: ObservableObject {
         }
         self.dailySelectedDifficulty = StatsEngine.mainDifficulty(stats: self.stats)
         self.seenVariantKeys = self.repository.loadSeenVariantKeys()
+        if !self.repository.recoveryMessages.isEmpty {
+            self.recoveryNotice = self.repository.recoveryMessages.joined(separator: "\n")
+        }
         self.lastPersistAt = .distantPast
         if startTimer { scheduleTimer() }
     }
@@ -1006,6 +1010,8 @@ public final class AppModel: ObservableObject {
 extension AppModel {
     /// 清空运行时状态（设置页重置数据后调用）。
     public func resetRuntimeState() {
+        repository.reset()
+        recoveryNotice = nil
         settings = AppSettings()
         stats = StatsData()
         dailyRecords = [:]

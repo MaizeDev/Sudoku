@@ -42,6 +42,7 @@ public enum StoreKeys {
     public static let dailyRecords = "sudoku.v1.dailyRecords"
     public static let recentPuzzleIds = "sudoku.v1.recentPuzzleIds"
     public static let seenVariantKeys = "sudoku.v1.seenVariantKeys"
+    static let all = [settings, save, stats, dailyRecords, recentPuzzleIds, seenVariantKeys, syncUpdatedAt, "sudoku.v1.bonusMistakes"]
     public static let syncUpdatedAt = "sudoku.v1.syncUpdatedAt"
 }
 
@@ -67,6 +68,23 @@ public final class LocalRepository {
         decoder = JSONDecoder()
     }
 
+    private struct Header: Decodable {
+        let schemaVersion: Int?
+        let puzzle: PuzzleHeader?
+        struct PuzzleHeader: Decodable { let schemaVersion: Int? }
+    }
+    private(set) var recoveryMessages: [String] = []
+    private var protectedKeys: Set<String> = []
+
+    func reset() {
+        for key in StoreKeys.all {
+            store.removeObject(forKey: key)
+            store.removeObject(forKey: key + ".damaged")
+        }
+        protectedKeys.removeAll()
+        recoveryMessages.removeAll()
+    }
+
     // MARK: 设置
     public func loadSettings() -> AppSettings {
         decode(AppSettings.self, StoreKeys.settings) ?? AppSettings()
@@ -74,26 +92,31 @@ public final class LocalRepository {
     public func saveSettings(_ settings: AppSettings) { encode(settings, StoreKeys.settings) }
 
     // MARK: 存档
-    public func loadSave() -> SaveData? {
-        decode(SaveData.self, StoreKeys.save)
+    public func loadSave(bank: PuzzleBank = .empty) -> SaveData? {
+        decode(SaveData.self, StoreKeys.save) { save in
+            guard let source = save.puzzle ?? bank.puzzle(id: save.puzzleId) else { return false }
+            return save.isValid(for: source)
+        }
     }
     public func saveGame(_ save: SaveData?) {
-        if let save { encode(save, StoreKeys.save) } else { store.removeObject(forKey: StoreKeys.save) }
+        if let save { encode(save, StoreKeys.save) }
+        else if !isProtected(StoreKeys.save) { store.removeObject(forKey: StoreKeys.save) }
     }
 
     // MARK: 统计（按 schemaVersion 迁移；未知更高版本只读不覆盖）
     public func loadStats() -> StatsData {
-        decode(StatsData.self, StoreKeys.stats) ?? StatsData()
+        decode(StatsData.self, StoreKeys.stats, valid: { $0.hasValidCounters }) ?? StatsData()
     }
     public func saveStats(_ stats: StatsData) {
-        // 未来版本保护：若磁盘上是更高版本则跳过覆盖
-        if let existing = decode(StatsData.self, StoreKeys.stats), existing.schemaVersion > stats.schemaVersion { return }
         encode(stats, StoreKeys.stats)
     }
 
     // MARK: 每日记录
     public func loadDailyRecords() -> [String: DailyRecord] {
-        decode(DailyRecordsFile.self, StoreKeys.dailyRecords)?.dailyRecords ?? [:]
+        let file = decode(DailyRecordsFile.self, StoreKeys.dailyRecords) { file in
+            file.dailyRecords.allSatisfy { DateKey.isValid($0.key) && $0.value.seconds >= 0 && $0.value.mistakes >= 0 }
+        }
+        return file?.dailyRecords ?? [:]
     }
     public func saveDailyRecords(_ records: [String: DailyRecord]) {
         encode(DailyRecordsFile(dailyRecords: records), StoreKeys.dailyRecords)
@@ -101,7 +124,7 @@ public final class LocalRepository {
 
     // MARK: 最近题目（去重）
     public func loadRecentPuzzleIds() -> [String] {
-        decode([String].self, StoreKeys.recentPuzzleIds) ?? []
+        decode([String].self, StoreKeys.recentPuzzleIds, valid: { $0.count <= 40 && !$0.contains("") }) ?? []
     }
     public func saveRecentPuzzleIds(_ ids: [String]) {
         encode(Array(ids.suffix(40)), StoreKeys.recentPuzzleIds)
@@ -109,17 +132,56 @@ public final class LocalRepository {
 
     // MARK: 最近 300 个原始题面（保留旧存储键）
     public func loadSeenVariantKeys() -> [String] {
-        decode([String].self, StoreKeys.seenVariantKeys) ?? []
+        decode([String].self, StoreKeys.seenVariantKeys, valid: { $0.count <= 300 && $0.allSatisfy(SaveData.isBoard) }) ?? []
     }
     public func saveSeenVariantKeys(_ keys: [String]) {
         encode(Array(keys.suffix(300)), StoreKeys.seenVariantKeys)
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, _ key: String) -> T? {
-        guard let data = store.data(forKey: key) else { return nil }
-        return try? decoder.decode(type, from: data)
+    // 缺版本的旧对象按 v1 的缺省字段迁移；两份字符串列表由 v1 键名标记版本。
+    private func isProtected(_ key: String) -> Bool {
+        if protectedKeys.contains(key) { return true }
+        guard let data = store.data(forKey: key), let header = try? decoder.decode(Header.self, from: data),
+              (header.schemaVersion ?? 1) > 1 || (header.puzzle?.schemaVersion ?? 1) > 1 else { return false }
+        protectedKeys.insert(key)
+        recoveryMessages.append("\(name(key))来自更新版本，原数据已保留，本次更改不会写入该项。")
+        return true
     }
+
+    private func name(_ key: String) -> String {
+        switch key {
+        case StoreKeys.save: return "对局存档"
+        case StoreKeys.stats: return "统计"
+        case StoreKeys.dailyRecords: return "每日记录"
+        case StoreKeys.settings: return "设置"
+        default: return "近期题目记录"
+        }
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ key: String, valid: (T) -> Bool = { _ in true }) -> T? {
+        guard let data = store.data(forKey: key) else { return nil }
+        if isProtected(key) {
+            // 兼容原有只读统计接口，不允许覆盖未来版本。
+            guard key == StoreKeys.stats, let value = try? decoder.decode(type, from: data), valid(value) else { return nil }
+            return value
+        }
+        do {
+            let value = try decoder.decode(type, from: data)
+            guard valid(value), (try? decoder.decode(Header.self, from: data).schemaVersion) ?? 1 == 1 else {
+                throw CocoaError(.coderInvalidValue)
+            }
+            return value
+        } catch {
+            store.set(data, forKey: key + ".damaged")
+            store.removeObject(forKey: key)
+            recoveryMessages.append("\(name(key))无法恢复，已在本机保留损坏副本，仅重置这一项。")
+            return nil
+        }
+    }
+
     private func encode<T: Encodable>(_ value: T, _ key: String) {
-        store.set(try? encoder.encode(value), forKey: key)
+        guard !isProtected(key) else { return }
+        do { store.set(try encoder.encode(value), forKey: key) }
+        catch { recoveryMessages.append("\(name(key))写入失败，原数据未更改。") }
     }
 }

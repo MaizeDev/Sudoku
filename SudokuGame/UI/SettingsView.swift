@@ -74,13 +74,7 @@ public struct SettingsView: View {
     }
 
     private func resetAll() {
-        let store = model.repository.store
-        StoreKeys.all.forEach { store.removeObject(forKey: $0) }
         model.flashToast("已重置，正在重新载入…")
         model.resetRuntimeState()
     }
-}
-
-private extension StoreKeys {
-    static let all = [settings, save, stats, dailyRecords, recentPuzzleIds, seenVariantKeys, syncUpdatedAt]
 }

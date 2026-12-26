@@ -24,6 +24,12 @@ struct ContentView: View {
             }
             .animation(.easeInOut(duration: 0.2), value: model.toastMessage)
             .overlay { ReplaceGameCard() }
+            .alert("本机数据恢复提醒", isPresented: Binding(
+                get: { model.recoveryNotice != nil },
+                set: { if !$0 { model.recoveryNotice = nil } }
+            )) {
+                Button("知道了", role: .cancel) {}
+            } message: { Text(model.recoveryNotice ?? "") }
             .onAppear { setupLifecycle() }
         }
     }

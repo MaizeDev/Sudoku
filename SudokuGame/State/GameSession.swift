@@ -55,7 +55,7 @@ public struct GameSession: Equatable, Sendable {
         self.initialBoard = Board(string: puzzle.initialBoard)
         self.solution = Board(string: puzzle.solutionBoard)
         self.board = savedBoard.map { Board(string: $0) } ?? self.initialBoard
-        self.notes = savedNotes ?? Array(repeating: 0, count: 81)
+        self.notes = savedNotes.flatMap { $0.count == 81 ? $0 : nil } ?? Array(repeating: 0, count: 81)
         self.elapsedSeconds = savedElapsed
         self.mistakes = 0
         self.hintsUsed = 0
@@ -72,6 +72,10 @@ public struct GameSession: Equatable, Sendable {
 
     /// 从存档恢复。
     public init(puzzle: Puzzle, save: SaveData, hintLimit: Int = 3) {
+        guard save.isValid(for: puzzle) else {
+            self.init(puzzle: puzzle, hintLimit: hintLimit)
+            return
+        }
         self.init(puzzle: puzzle,
                   mode: GameMode(rawValue: save.mode) ?? .normal,
                   dailyDate: save.dailyDate,
