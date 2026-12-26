@@ -73,6 +73,35 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 8))
     }
 
+    #if os(iOS)
+    @MainActor
+    func testAccessibleBoardNotesHistoryAndHint() throws {
+        let app = launch()
+        let start = app.buttons["start_EASY"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        let cell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'" )).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 6))
+        let target = app.buttons[cell.identifier]
+        target.tap()
+        XCTAssertTrue(target.isSelected)
+        app.buttons["tool_notes"].tap()
+        app.buttons["digit_1"].tap()
+        XCTAssertTrue(target.label.contains("笔记 1"))
+        app.buttons["tool_undo"].tap()
+        XCTAssertTrue(target.label.contains("空"))
+        app.buttons["tool_redo"].tap()
+        XCTAssertTrue(target.label.contains("笔记 1"))
+        app.buttons["tool_erase"].tap()
+        XCTAssertTrue(target.label.contains("空"))
+        app.buttons["tool_notes"].tap()
+        app.buttons["tool_hint"].tap()
+        XCTAssertTrue(app.buttons["hint_close"].waitForExistence(timeout: 5))
+        app.buttons["hint_close"].tap()
+        XCTAssertTrue(app.buttons["tool_hint"].label.contains("剩余 2 次"))
+    }
+    #endif
+
     @MainActor
     func testDailyAndStatsAndSettingsNavigation() {
         let app = launch()
@@ -80,11 +109,18 @@ final class SudokuGameUITests: XCTestCase {
         app.buttons["home_daily"].selectControl(in: app)
         XCTAssertTrue(app.buttons["daily_primary"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["每日挑战"].exists || app.navigationBars["每日挑战"].exists)
+        XCTAssertTrue(app.buttons["前一天"].exists)
+        XCTAssertFalse(app.buttons["后一天"].isEnabled)
         // 回到首页：统一返回按钮
         XCTAssertTrue(app.buttons["nav_home"].waitForExistence(timeout: 5))
         app.buttons["nav_home"].selectControl(in: app)
         tab("统计", in: app).selectControl(in: app)
         XCTAssertTrue(app.buttons["stats_tab_ALL"].waitForExistence(timeout: 6))
+        #if os(iOS)
+        XCTAssertTrue(app.buttons["stats_tab_ALL"].isSelected)
+        app.buttons["stats_tab_EASY"].tap()
+        XCTAssertTrue(app.buttons["stats_tab_EASY"].isSelected)
+        #endif
         tab("设置", in: app).selectControl(in: app)
         let settings = app.descendants(matching: .any)
         XCTAssertTrue(settings["settings_sound"].waitForExistence(timeout: 6))

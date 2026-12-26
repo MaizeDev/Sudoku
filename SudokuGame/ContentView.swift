@@ -16,6 +16,7 @@ struct ContentView: View {
             ZStack(alignment: .bottom) {
                 routedView
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityHidden(model.pendingDaily != nil || model.showAbandonConfirm)
                 if let toast = model.toastMessage {
                     ToastView(text: toast)
                         .transition(.move(edge: .bottom).combined(with: .opacity))

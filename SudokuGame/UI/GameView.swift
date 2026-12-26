@@ -294,6 +294,7 @@ public struct GameView: View {
             toolButton(model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
             toolButton("提示 \(s.remainingHints)", "lightbulb", enabled: s.canRequestHint, id: "tool_hint") { model.requestHint(.technique) }
+                .accessibilityLabel("提示，剩余 \(s.remainingHints) 次")
         }
     }
 

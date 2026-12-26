@@ -10,6 +10,7 @@ import SwiftUI
 public struct BoardGridView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.colorSchemeContrast) private var contrast
     let session: GameSession
     let selectedCell: Int?
     let selectedDigit: Int?
@@ -111,13 +112,16 @@ public struct BoardGridView: View {
                     HintWalkthroughOverlay(walk: walk, frame: walk.frame(model.hintLinks),
                                        cellSize: cellSize, side: side, animate: model.animationsActive)
                         .id(hint?.step.pattern.cells)
+                        .accessibilityHidden(true)
                 } else if let h = hint {
                     HintOverlay(hint: h, stage: hintStage, cellSize: cellSize, side: side,
                                 animate: model.animationsActive, links: model.hintLinks)
+                        .accessibilityHidden(true)
                 }
                 if model.animationsActive {
                     CelebrationLayer(latest: model.celebration, values: session.board.values, cellSize: cellSize)
                         .frame(width: side, height: side)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(width: side, height: side)
@@ -156,7 +160,7 @@ public struct BoardGridView: View {
             Rectangle()
                 .fill(background(peer: peer, sameDigit: sameDigit, unit: hintUnit, error: isError,
                                  soft: lit != nil))
-            // 选中格：实心色块抬起，不画边框。
+            // 反白选区叠加内框，不只靠色相区分。
             if isSelected {
                 Rectangle()
                     .fill(isError ? palette.wrong : palette.accent)
@@ -171,6 +175,23 @@ public struct BoardGridView: View {
             } else if notesMask != 0 || !elims.isEmpty {
                 NoteGridView(mask: notesMask, size: size, highlight: highlightDigit, eliminations: elims,
                              palette: palette, inverted: isSelected)
+            }
+        }
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 4).strokeBorder(digitColor, lineWidth: 1.5).padding(2)
+            } else if isPlacement || !elims.isEmpty {
+                Rectangle().strokeBorder(palette.textPrimary, style: StrokeStyle(lineWidth: 2, dash: [4, 2])).padding(2)
+            } else if sameDigit {
+                Circle().strokeBorder(palette.textPrimary, lineWidth: 1).padding(3)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if isError {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.system(size: size * 0.28, weight: .bold))
+                    .foregroundStyle(isSelected ? .white : palette.wrong)
+                    .padding(2)
             }
         }
         // 选中不做过渡，点到哪亮到哪；只有填数 / 擦除有极短的缩放
@@ -190,7 +211,20 @@ public struct BoardGridView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(cell: cell, value: value, given: given, mask: notesMask,
                                                 placement: isPlacement, eliminations: elims))
+        .accessibilityAddTraits(interactive ? .isButton : [])
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityValue(cellState(error: isError, conflict: conflicts.contains(cell), hintUnit: hintUnit))
+        .accessibilityAction { if interactive { model.selectCell(cell) } }
         .accessibilityIdentifier("cell_\(cell)")
+    }
+
+    private func cellState(error: Bool, conflict: Bool, hintUnit: Bool) -> String {
+        var states: [String] = []
+        if error { states.append(conflict ? "数字冲突" : "填错") }
+        if hintUnit { states.append("提示区域") }
+        if let locked = model.lockedDigit { states.append("已锁定数字 \(locked)") }
+        if model.inputMode == .notes { states.append("笔记模式") }
+        return states.joined(separator: "，")
     }
 
     private func background(peer: Bool, sameDigit: Bool, unit: Bool, error: Bool, soft: Bool) -> Color {
@@ -215,12 +249,12 @@ public struct BoardGridView: View {
                 var path = Path()
                 path.move(to: CGPoint(x: pos, y: 0))
                 path.addLine(to: CGPoint(x: pos, y: side))
-                context.stroke(path, with: .color(strong ? palette.gridStrong : palette.gridLine),
+                context.stroke(path, with: .color(strong || contrast == .increased ? palette.gridStrong : palette.gridLine),
                                lineWidth: strong ? 1.6 : 0.6)
                 path = Path()
                 path.move(to: CGPoint(x: 0, y: pos))
                 path.addLine(to: CGPoint(x: side, y: pos))
-                context.stroke(path, with: .color(strong ? palette.gridStrong : palette.gridLine),
+                context.stroke(path, with: .color(strong || contrast == .increased ? palette.gridStrong : palette.gridLine),
                                lineWidth: strong ? 1.6 : 0.6)
             }
         }
@@ -233,7 +267,7 @@ public struct BoardGridView: View {
         let r = cell / 9 + 1, c = cell % 9 + 1
         let suffix: String
         if value != 0 {
-            suffix = "\(value)" + (given ? "，给定" : "")
+            suffix = given ? "给定数字 \(value)" : "已填数字 \(value)"
         } else if mask != 0 {
             suffix = "笔记 " + SudokuConstants.digits(mask).map(String.init).joined(separator: " ")
         } else {

@@ -58,7 +58,11 @@ struct DigitKeyButton: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityValue(isLocked ? "已锁定" : (isSelected ? "已选中" : ""))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityAction { onTap() }
+            .accessibilityAction(named: Text(isLocked ? "解除锁定" : "锁定数字")) {
+                if isLocked { onTap() } else { onLongPress() }
+            }
             .onDisappear { cancelPending() }
     }
 

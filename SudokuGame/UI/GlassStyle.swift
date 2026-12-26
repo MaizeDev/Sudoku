@@ -25,7 +25,26 @@ struct AmbientBackground: View {
 extension View {
     /// 圆角玻璃表面。tint 用于强调态；interactive 仅给可点击控件。
     func glassSurface(radius: CGFloat = 22, tint: Color? = nil, interactive: Bool = false) -> some View {
-        glassEffect(Glass.regular.tint(tint).interactive(interactive),
-                    in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        modifier(AdaptiveGlass(radius: radius, tint: tint, interactive: interactive))
+    }
+}
+
+private struct AdaptiveGlass: ViewModifier {
+    @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+    let radius: CGFloat
+    let tint: Color?
+    let interactive: Bool
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if opaque || contrast == .increased {
+            content.background(tint ?? palette.surface, in: shape)
+                .background(palette.surface, in: shape)
+                .overlay(shape.strokeBorder(palette.gridStrong, lineWidth: 1).allowsHitTesting(false))
+        } else {
+            content.glassEffect(Glass.regular.tint(tint).interactive(interactive), in: shape)
+        }
     }
 }
