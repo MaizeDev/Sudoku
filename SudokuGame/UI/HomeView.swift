@@ -11,12 +11,13 @@ import SwiftUI
 public struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init() {}
 
     public var body: some View {
         GeometryReader { geo in
-            let wide = geo.size.width > geo.size.height
+            let wide = geo.size.width >= 690 && geo.size.width > geo.size.height && !typeSize.isAccessibilitySize
             // 页面至少占满可视高度；内容放不下时滚动。
             ScrollView {
                 page(wide: wide)
@@ -24,7 +25,6 @@ public struct HomeView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .background(AmbientBackground())
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)

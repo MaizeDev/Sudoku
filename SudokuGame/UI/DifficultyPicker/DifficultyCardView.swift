@@ -10,6 +10,7 @@ import SwiftUI
 struct DifficultyCardView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var selected: Difficulty { model.settings.lastPickedDifficulty }
@@ -22,11 +23,11 @@ struct DifficultyCardView: View {
         .padding(12)
         .glassSurface(radius: 26)
         .contentShape(Rectangle())
-        .gesture(swipe)
+        .simultaneousGesture(swipe)
     }
 
     private var selector: some View {
-        HStack(spacing: 4) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: typeSize >= .xxLarge ? 2 : 5)) {
             ForEach(Difficulty.allCases, id: \.self) { d in
                 let on = d == selected
                 Button { select(d) } label: {

@@ -10,6 +10,9 @@ import SwiftUI
 public struct HintPanelView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AccessibilityFocusState private var focused: Bool
     private let hint: HintResult
     private let onClose: () -> Void
 
@@ -92,36 +95,36 @@ public struct HintPanelView: View {
                         .frame(height: 4)
                 }
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(all[i].caption)
-                        .font(.title3.weight(.semibold))
-                        .id(i)
-                        .transition(.opacity)
-                    if let walk, walk.isNakedSingle {
-                        HintDigitBar(walk: walk, frame: walk.frame(i), animate: model.animationsActive)
-                    }
-                    if all[i].stage == 2 && (walk == nil || !hint.step.eliminations.isEmpty) {
-                        ForEach(actionLines, id: \.self) { line in
-                            Label(line, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.bold))
-                        }
-                    }
-                    if (walk == nil ? i > 0 : i == all.count - 1) && !hint.reasoning.isEmpty {
-                        DisclosureGroup("文字详解", isExpanded: $showDetail) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                ForEach(Array(hint.reasoning.enumerated()), id: \.offset) { _, line in
-                                    Text(line).font(.footnote)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .font(.footnote)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(all[i].caption)
+                    .font(.title3.weight(.semibold))
+                    .accessibilityFocused($focused)
+                    .id(i)
+                    .transition(.opacity)
+                if let walk, walk.isNakedSingle {
+                    HintDigitBar(walk: walk, frame: walk.frame(i), animate: model.animationsActive)
+                }
+                if all[i].stage == 2 && (walk == nil || !hint.step.eliminations.isEmpty) {
+                    ForEach(actionLines, id: \.self) { line in
+                        Label(line, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.bold))
                     }
                 }
-                .foregroundStyle(palette.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                if (walk == nil ? i > 0 : i == all.count - 1) && !hint.reasoning.isEmpty {
+                    DisclosureGroup("文字详解", isExpanded: $showDetail) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(Array(hint.reasoning.enumerated()), id: \.offset) { _, line in
+                                Text(line).font(.footnote)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .font(.footnote)
+                }
             }
-            HStack(spacing: 10) {
+            .foregroundStyle(palette.textPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 if i > 0 {
                     Button("上一步") { autoPlay = false; show(i - 1) }.buttonStyle(.glass)
                 }
@@ -143,11 +146,12 @@ public struct HintPanelView: View {
         .glassSurface(radius: 26)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("hint_panel")
-        .onAppear { show(0) }
+        .onAppear { show(0); focused = true }
+        .onChange(of: index) { focused = true }
         .onChange(of: hint) { autoPlay = true; showDetail = false; show(0) }
         // 自动播放；手动翻页或展开详解后停止。
         .task(id: index) {
-            guard autoPlay, !showDetail, model.animationsActive, index < beats.count - 1 else { return }
+            guard !voiceOver, autoPlay, !showDetail, model.animationsActive, index < beats.count - 1 else { return }
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled && autoPlay && !showDetail { show(index + 1) }
         }
@@ -163,13 +167,13 @@ public struct HintPanelView: View {
                  : index == 0 ? "观察一下" : (hint.title.isEmpty ? hint.level.title : hint.title))
                 .font(.headline)
                 .foregroundStyle(palette.textPrimary)
-                .lineLimit(2).accessibilityIdentifier("hint_title")
+                .accessibilityIdentifier("hint_title")
             Spacer(minLength: 4)
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(palette.textSecondary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

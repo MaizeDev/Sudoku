@@ -10,6 +10,7 @@ import SwiftUI
 struct DifficultySheetContent: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     let onPick: (Difficulty) -> Void
 
@@ -37,7 +38,6 @@ struct DifficultySheetContent: View {
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .presentationDetents([.height(440), .large])
         .presentationDragIndicator(.visible)
         #if os(macOS)
@@ -55,10 +55,10 @@ struct DifficultySheetContent: View {
                         .font(.caption).foregroundStyle(palette.textSecondary)
                 }
                 Spacer()
-                DifficultyDots(difficulty: d)
+                if !typeSize.isAccessibilitySize { DifficultyDots(difficulty: d) }
             }
             .padding(.horizontal, 14)
-            .frame(height: 58)
+            .frame(minHeight: 58)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(d.tint.opacity(0.12)))
             .contentShape(Rectangle())
         }

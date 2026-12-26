@@ -22,14 +22,17 @@ public struct CompletionSheet: View {
     public var body: some View {
         ZStack {
             AmbientBackground()
-            if animate { FireworksView().ignoresSafeArea() }
+            if animate { FireworksView().ignoresSafeArea().accessibilityHidden(true) }
+            ScrollView {
                 VStack(spacing: 18) {
                     Spacer(minLength: 0)
                     medal
                     Text(summary.mode == .daily ? "每日挑战完成" : "恭喜完成")
                         .font(.largeTitle.weight(.heavy))
                         .foregroundStyle(palette.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
                     scoreCard
+                    if summary.usedRevealHint { Text("已使用结果提示，本局不刷新最佳时间。").font(.footnote) }
                     if summary.isNewBest {
                         Label("刷新最佳时间", systemImage: "trophy.fill")
                             .font(.subheadline.weight(.semibold))
@@ -45,6 +48,9 @@ public struct CompletionSheet: View {
                     buttons
                 }
                 .padding(22)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.center, for: .alignment)
         }
         .interactiveDismissDisabled(true)
         .task { await reveal() }
@@ -66,6 +72,7 @@ public struct CompletionSheet: View {
             Text("\(shownScore)")
                 .font(.system(size: 52, weight: .black, design: .rounded).monospacedDigit())
                 .foregroundStyle(palette.accent)
+                .accessibilityLabel("得分 \(summary.score)")
                 .contentTransition(.numericText(value: Double(shownScore)))
             ForEach(Array(summary.scoreLines.enumerated()), id: \.element.id) { index, line in
                 HStack {

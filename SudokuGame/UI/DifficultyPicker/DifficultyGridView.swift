@@ -10,12 +10,17 @@ import SwiftUI
 struct DifficultyGridView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GlassEffectContainer(spacing: 4) {
             VStack(spacing: 10) {
-                HStack(spacing: 10) { tile(.easy); tile(.medium) }
-                HStack(spacing: 10) { tile(.hard); tile(.expert) }
+                if typeSize.isAccessibilitySize {
+                    tile(.easy); tile(.medium); tile(.hard); tile(.expert)
+                } else {
+                    HStack(spacing: 10) { tile(.easy); tile(.medium) }
+                    HStack(spacing: 10) { tile(.hard); tile(.expert) }
+                }
                 tile(.extreme)
             }
         }
@@ -35,8 +40,7 @@ struct DifficultyGridView: View {
                 Text(d.subtitle)
                     .font(.caption2)
                     .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)

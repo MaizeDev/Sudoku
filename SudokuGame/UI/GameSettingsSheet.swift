@@ -10,6 +10,7 @@ import SwiftUI
 struct GameSettingsSheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -44,7 +45,6 @@ struct GameSettingsSheet: View {
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .presentationDetents([.height(430), .large])
         .presentationDragIndicator(.visible)
         #if os(macOS)
@@ -55,9 +55,11 @@ struct GameSettingsSheet: View {
     private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(palette.textSecondary)
-            content()
-                .pickerStyle(.segmented)
-                .labelsHidden()
+            if typeSize.isAccessibilitySize {
+                content().pickerStyle(.menu)
+            } else {
+                content().pickerStyle(.segmented).labelsHidden()
+            }
         }
         .padding(14)
         .background(card)

@@ -10,6 +10,7 @@ import SwiftUI
 struct MonthCalendarView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var month = Date()
 
     private var calendar: Calendar { Calendar(identifier: .gregorian) }
@@ -19,7 +20,7 @@ struct MonthCalendarView: View {
             header
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
                 ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { w in
-                    Text(w).font(.caption2).foregroundStyle(palette.textSecondary)
+                    Text(w).font(.caption2).dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(palette.textSecondary)
                 }
                 ForEach(0..<leadingBlanks, id: \.self) { i in
                     Color.clear.frame(height: 34).id("blank\(i)")
@@ -33,20 +34,27 @@ struct MonthCalendarView: View {
 
     private var header: some View {
         let c = calendar.dateComponents([.year, .month], from: month)
-        return HStack(spacing: 8) {
-            Text("\(c.month ?? 0) 月")
-                .font(.system(.title2, design: .rounded).weight(.bold))
-                .foregroundStyle(palette.textPrimary)
-            Text(String(c.year ?? 0))
-                .font(.subheadline)
-                .foregroundStyle(palette.textSecondary)
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            HStack(spacing: 6) {
+                Text("\(c.month ?? 0) 月")
+                    .font(.system(.title2, design: .rounded).weight(.bold))
+                    .foregroundStyle(palette.textPrimary)
+                Text(String(c.year ?? 0))
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary)
+            }
             Spacer()
-            Image(systemName: "flame.fill").foregroundStyle(palette.hint)
-            Text("\(model.currentStreak) 天")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(palette.textPrimary)
-            arrow("chevron.left", "上个月", enabled: true) { shift(-1) }
-            arrow("chevron.right", "下个月", enabled: !isCurrentMonth) { shift(1) }
+            HStack(spacing: 6) {
+                Image(systemName: "flame.fill").foregroundStyle(palette.hint)
+                Text("\(model.currentStreak) 天")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.textPrimary)
+            }
+            HStack(spacing: 8) {
+                arrow("chevron.left", "上个月", enabled: true) { shift(-1) }
+                arrow("chevron.right", "下个月", enabled: !isCurrentMonth) { shift(1) }
+            }
         }
     }
 
@@ -106,6 +114,7 @@ struct MonthCalendarView: View {
                     .foregroundStyle(status == .completed ? palette.onAccent
                                      : (isFuture ? palette.textSecondary.opacity(0.4) : palette.textPrimary))
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .frame(width: 34, height: 34)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())

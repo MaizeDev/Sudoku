@@ -11,7 +11,8 @@ import SwiftUI
 public struct GameView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var largeText: Bool { typeSize.isAccessibilitySize }
     /// 结算页稍后弹出，让最后一步的棋盘动画先播完。
     @State private var completionReady = false
     @State private var showSettings = false
@@ -21,10 +22,11 @@ public struct GameView: View {
 
     public var body: some View {
         GeometryReader { geo in
-            let wide = isWideLayout(size: geo.size)
             ZStack {
                 if let s = model.session {
-                    content(s, size: geo.size, wide: wide)
+                    content(s, size: geo.size)
+                        .accessibilityHidden(s.status == .paused || model.isOutOfMistakes)
+                        .allowsHitTesting(s.status == .playing && !model.isOutOfMistakes)
                     if model.isOutOfMistakes {
                         mistakeOverlay
                     } else if s.status == .paused && !s.isCompleted {
@@ -62,123 +64,58 @@ public struct GameView: View {
 
     // MARK: 布局
 
-    /// 宽屏（macOS 窗口 / iPad 横屏）用左右双栏；其余按宽高比走竖屏或横屏紧凑布局。
-    private func isWideLayout(size: CGSize) -> Bool {
-        #if os(macOS)
-        return size.width >= 920 && size.height >= 620
-        #else
-        return size.width >= 900 && size.height >= 700 && size.width / max(size.height, 1) < 1.25
-        #endif
-    }
-
     @ViewBuilder
-    private func content(_ s: GameSession, size: CGSize, wide: Bool) -> some View {
-        if wide {
-            wideContent(s)
-        } else if size.width > size.height {
-            landscapeContent(s, size: size)
-        } else {
-            portraitContent(s, size: size)
-        }
-    }
-
-    /// 手机竖屏：信息栏 → 棋盘（尽量占满宽度）→ 底部拇指区（工具 + 数字键）。
-    private func portraitContent(_ s: GameSession, size: CGSize) -> some View {
-        let hasHint = model.activeHint != nil
-        // 底部预留约一个 TabView 的高度（另有系统安全区），其余高度均分给各区间距。
-        let bottomReserve: CGFloat = 56
-        let blocks: CGFloat = 6 + 44 + 42 + 58 + 60 + bottomReserve
-        let reserved = hasHint ? 96 + min(390, size.height * 0.48) : blocks + 44
-        let side = min(max(0, size.width - 16), max(160, size.height - reserved))
-        // 份数：标题-统计 1，统计-棋盘 0.6，棋盘-工具 1，工具-数字 1。
-        let gap = min(36, max(10, (size.height - blocks - side) / 3.6))
-        return VStack(spacing: 0) {
-            topBar(s, spacing: hasHint ? 8 : gap)
-                .padding(.horizontal, 14)
-            board(s)
-                .frame(width: side, height: side)
-                .padding(.top, hasHint ? 8 : gap * 0.6)
-            if hasHint {
-                hintArea
-                    .padding(.top, 8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else {
-                lockSlot
-                    .frame(height: gap)
-                    .padding(.horizontal, 12)
-                toolRow(s)
-                    .padding(.horizontal, 10)
-                numPad(s, compact: true)
-                    .padding(.horizontal, 8)
-                    .padding(.top, gap)
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.top, 6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(duration: 0.35, bounce: 0.15), value: hasHint)
-    }
-
-    /// 手机横屏 / 矮窗口：左侧棋盘，右侧工具、键盘与提示面板，避免棋盘按宽度撑出屏幕。
-    private func landscapeContent(_ s: GameSession, size: CGSize) -> some View {
-        let side = min(max(160, size.height - (8 + 96 + 6 + 8)),
-                       max(160, size.width * 0.48))
-        return HStack(alignment: .top, spacing: 14) {
-            VStack(spacing: 6) {
-                topBar(s)
-                board(s)
-                    .frame(width: side, height: side)
-                Spacer(minLength: 0)
-            }
-            .frame(width: side)
-            VStack(spacing: 8) {
-                toolRow(s)
-                lockSlot
-                numPad(s, compact: true)
-                hintArea
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    /// macOS / iPad 宽屏：左侧棋盘，右侧侧栏（逻辑信息 + 提示面板 + 工具 + 数字网格）。
-    private func wideContent(_ s: GameSession) -> some View {
-        HStack(alignment: .top, spacing: 28) {
-            VStack(spacing: 14) {
-                topBar(s)
-                board(s)
-            }
-            .frame(maxWidth: 620)
-            VStack(spacing: 14) {
-                if model.activeHint == nil { sidePanel(s) }
-                if let hint = model.activeHint {
-                    HintPanelView(hint: hint, onClose: { model.dismissHint() })
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private func content(_ s: GameSession, size: CGSize) -> some View {
+        if size.width >= (largeText ? 860 : 580), size.width > size.height || size.width >= 900 {
+            let wide = size.width >= 900 && size.height >= 580
+            let side = min(620, size.width * 0.53, max(268, size.height - 144))
+            HStack(alignment: .top, spacing: wide ? 26 : 12) {
+                ScrollView {
+                    VStack(spacing: 10) {
+                        topBar(s)
+                        board(s).frame(width: side, height: side)
+                    }
+                    .padding(.vertical, 10)
                 }
-                toolRow(s)
-                lockSlot
-                numPad(s, compact: false)
+                .frame(width: side)
+                ScrollView {
+                    VStack(spacing: 12) {
+                        if wide && model.activeHint == nil { sidePanel(s) }
+                        controls(s, compact: false)
+                    }
+                    .padding(.vertical, 12)
+                }
+                .frame(maxWidth: 400)
             }
-            .frame(maxWidth: 360)
-            .padding(.top, 46)
+            .padding(.horizontal, 12)
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            let side = min(660, max(0, size.width - 16))
+            let gap = min(32, max(8, (size.height - side - 260) / 4))
+            ScrollView {
+                VStack(spacing: gap) {
+                    topBar(s, spacing: gap).padding(.horizontal, 6)
+                    board(s).frame(width: side, height: side)
+                    controls(s, compact: !largeText && size.width >= 375)
+                }
+                .frame(maxWidth: 660)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(.horizontal, 26).padding(.vertical, 18)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// 提示面板：只在有 activeHint 时出现，并占满下方剩余空间（面板内部 ScrollView 负责滚动）。
     @ViewBuilder
-    private var hintArea: some View {
+    private func controls(_ s: GameSession, compact: Bool) -> some View {
         if let hint = model.activeHint {
-            HintPanelView(hint: hint, onClose: { model.dismissHint() })
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 4)
+            HintPanelView(hint: hint, onClose: model.dismissHint)
+                .padding(.horizontal, 4)
         } else {
-            Spacer(minLength: 0)
+            lockSlot
+            toolRow(s)
+            numPad(s, compact: compact)
         }
     }
 
@@ -199,46 +136,48 @@ public struct GameView: View {
 
     private func topBar(_ s: GameSession, spacing: CGFloat = 8) -> some View {
         VStack(spacing: spacing) {
-        HStack(spacing: 10) {
-            Button { model.returnHome() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.headline)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("game_back")
+            HStack(spacing: 10) {
+                Button { model.returnHome() } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.headline)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                        .glassEffect(.regular.interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("game_back")
+                .accessibilityLabel("返回首页")
 
-            HStack(spacing: 6) {
-                Image(systemName: s.puzzle.difficulty.symbolName).foregroundStyle(palette.accent)
-                Text(s.mode == .daily ? "每日挑战 · \(s.dailyDate ?? "")" : s.puzzle.difficulty.displayName)
-                    .foregroundStyle(palette.textPrimary)
+                if !largeText { gameTitle(s) }
+                Spacer(minLength: 4)
+                Button { model.pause() } label: {
+                    Image(systemName: "pause.fill")
+                        .font(.headline)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                        .glassEffect(.regular.interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("game_pause")
+                .accessibilityLabel("暂停")
+                moreMenu
             }
-            .font(.headline)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            Spacer(minLength: 4)
-            Button { model.pause() } label: {
-                Image(systemName: "pause.fill")
-                    .font(.headline)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("game_pause")
-            .accessibilityLabel("暂停")
-            moreMenu
-        }
-        statsBar(s)
+            if largeText { gameTitle(s) }
+            statsBar(s)
         }
     }
 
-    /// 用时 / 错误 / 得分三栏等宽，文字变长也不会换行挤乱顶栏。
+    private func gameTitle(_ s: GameSession) -> some View {
+        Label(s.mode == .daily ? "每日挑战 · \(s.dailyDate ?? "")" : s.puzzle.difficulty.displayName,
+              systemImage: s.puzzle.difficulty.symbolName)
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func statsBar(_ s: GameSession) -> some View {
         let realtime = model.settings.errorCheck == .realtime
-        return HStack(spacing: 0) {
+        let layout = largeText ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             stat("用时", TimeText.format(s.elapsedSeconds), id: "game_timer")
             stat("错误", !realtime ? "--" : model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)",
                  color: realtime && s.mistakes > 0 ? palette.wrong : palette.textPrimary, id: "game_mistakes")
@@ -248,15 +187,14 @@ public struct GameView: View {
     }
 
     private func stat(_ title: String, _ value: String, color: Color? = nil, id: String) -> some View {
-        VStack(spacing: 1) {
+        let layout = largeText ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(spacing: 1))
+        return layout {
             Text(title).font(.caption).foregroundStyle(palette.textSecondary)
             Text(value)
                 .font(.headline.monospacedDigit())
                 .foregroundStyle(color ?? palette.textPrimary)
                 .contentTransition(.numericText())
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
@@ -268,20 +206,26 @@ public struct GameView: View {
     private var mistakeOverlay: some View {
         ZStack {
             palette.background.opacity(0.92).ignoresSafeArea()
-            VStack(spacing: 14) {
-                Image(systemName: "heart.slash.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(palette.wrong)
-                Text("错误次数用完了").font(.title2.weight(.bold)).foregroundStyle(palette.textPrimary)
-                Button { model.restartCurrentGame(); model.resume() } label: {
-                    Text("重新开始").frame(maxWidth: .infinity)
+            ScrollView {
+                VStack(spacing: 14) {
+                    Image(systemName: "heart.slash.fill")
+                        .font(.system(size: 44))
+                        .foregroundStyle(palette.wrong)
+                    Text("错误次数用完了").font(.title2.weight(.bold)).foregroundStyle(palette.textPrimary)
+                    Button { model.restartCurrentGame(); model.resume() } label: {
+                        Text("重新开始").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass)
+                    Button("放弃本局", role: .destructive) { model.abandonCurrentGame() }
                 }
-                .buttonStyle(.glass)
-                Button("放弃本局", role: .destructive) { model.abandonCurrentGame() }
+                .controlSize(.large)
+                .padding(28)
+                .frame(maxWidth: 360)
+                .frame(maxWidth: .infinity)
             }
-            .controlSize(.large)
-            .padding(28)
-            .frame(maxWidth: 360)
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.center, for: .alignment)
+            .accessibilityAddTraits(.isModal)
         }
         .onAppear { model.pause() }
     }
@@ -315,9 +259,11 @@ public struct GameView: View {
                 Label("本题为动态生成 / 同构变体，不限库存", systemImage: "sparkles")
                     .font(.caption2).foregroundStyle(palette.accent)
             }
-            ProgressView(value: Double(81 - s.board.values.filter { $0 == 0 }.count), total: 81)
+            let total = s.initialBoard.values.filter { $0 == 0 }.count
+            let filled = total - s.board.values.filter { $0 == 0 }.count
+            ProgressView(value: Double(filled), total: Double(max(1, total)))
                 .tint(palette.accent)
-            Text("已填 \(81 - s.board.values.filter { $0 == 0 }.count - (81 - s.initialBoard.values.filter { $0 == 0 }.count)) / \(81 - s.initialBoard.values.filter { $0 == 0 }.count) 格")
+            Text("已填 \(filled) / \(total) 格")
                 .font(.caption2).foregroundStyle(palette.textSecondary)
             Divider()
             Text("键盘：方向键/WASD 选格 · 1-9 填数 · N 笔记 · 空格擦除 · ⌘Z 撤销 · ⇧⌘Z 重做")
@@ -340,15 +286,14 @@ public struct GameView: View {
     }
 
     private func toolRow(_ s: GameSession) -> some View {
-        GlassEffectContainer(spacing: 4) {
-        HStack(spacing: 8) {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: largeText ? 2 : 5)
+        return LazyVGrid(columns: columns, spacing: 8) {
             toolButton("撤回", "arrow.uturn.backward", enabled: s.canUndo, id: "tool_undo") { model.undo() }
             toolButton("重做", "arrow.uturn.forward", enabled: s.canRedo, id: "tool_redo") { model.redo() }
             toolButton("擦除", "eraser", enabled: true, id: "tool_erase") { model.eraseSelected() }
             toolButton(model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
             toolButton("提示 \(s.remainingHints)", "lightbulb", enabled: s.canRequestHint, id: "tool_hint") { model.requestHint(.technique) }
-        }
         }
     }
 
@@ -358,12 +303,11 @@ public struct GameView: View {
             VStack(spacing: 3) {
                 Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
                     .frame(height: 22)
-                Text(title).font(.system(size: 11, weight: .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                Text(title).font(.caption.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 58)
+            .frame(minHeight: 58)
             .foregroundStyle(active ? palette.onAccent : (enabled ? palette.accent : palette.textSecondary.opacity(0.5)))
             .contentShape(Rectangle())
             .background(active ? palette.accent : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -372,6 +316,7 @@ public struct GameView: View {
         .disabled(!enabled)
         .accessibilityIdentifier(id)
         .accessibilityLabel(title)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     // MARK: 数字键盘
@@ -382,7 +327,7 @@ public struct GameView: View {
             if let d = activeLockedDigit { lockStatusRow(d) }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 24)
+        .frame(minHeight: 20)
     }
 
     /// 锁定状态行：非视觉提示 + 再次点按解锁说明（不抢键盘高度，仅在锁定期间出现）。
@@ -447,55 +392,61 @@ public struct GameView: View {
     private func pausedOverlay(_ s: GameSession) -> some View {
         ZStack {
             palette.background.opacity(0.97).ignoresSafeArea()
-            VStack(spacing: 18) {
-                Image(systemName: "pause.circle.fill")
-                    .font(.system(size: 64)).foregroundStyle(palette.accent)
-                Text("已暂停").font(.title.weight(.bold)).foregroundStyle(palette.textPrimary)
-                Text("用时 \(TimeText.format(s.elapsedSeconds)) · 计时已停止")
-                    .font(.subheadline).foregroundStyle(palette.textSecondary)
-                VStack(spacing: 10) {
-                    Button {
-                        model.resume()
-                    } label: {
-                        Label("继续游戏", systemImage: "play.fill")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-                            .glassSurface(radius: 20, tint: palette.accent, interactive: true)
-                            .foregroundStyle(palette.onAccent)
+            ScrollView {
+                VStack(spacing: 18) {
+                    Image(systemName: "pause.circle.fill")
+                        .font(.system(size: 64)).foregroundStyle(palette.accent)
+                    Text("已暂停").font(.title.weight(.bold)).foregroundStyle(palette.textPrimary)
+                    Text("用时 \(TimeText.format(s.elapsedSeconds)) · 计时已停止")
+                        .font(.subheadline).foregroundStyle(palette.textSecondary)
+                    VStack(spacing: 10) {
+                        Button {
+                            model.resume()
+                        } label: {
+                            Label("继续游戏", systemImage: "play.fill")
+                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .glassSurface(radius: 20, tint: palette.accent, interactive: true)
+                                .foregroundStyle(palette.onAccent)
+                        }
+                        .accessibilityIdentifier("paused_resume")
+                        Button {
+                            model.returnHome()
+                        } label: {
+                            Label("返回首页", systemImage: "house.fill")
+                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .glassSurface(radius: 20, interactive: true)
+                                .foregroundStyle(palette.textPrimary)
+                        }
+                        .accessibilityIdentifier("paused_home")
+                        Button {
+                            model.restartCurrentGame()
+                        } label: {
+                            Label("重开本题", systemImage: "arrow.counterclockwise")
+                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .glassSurface(radius: 20, interactive: true)
+                                .foregroundStyle(palette.textPrimary)
+                        }
+                        .accessibilityIdentifier("paused_restart")
+                        Button {
+                            model.abandonCurrentGame()
+                        } label: {
+                            Label("放弃本局", systemImage: "xmark")
+                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .glassSurface(radius: 20, tint: palette.wrong.opacity(0.18), interactive: true)
+                                .foregroundStyle(palette.wrong)
+                        }
+                        .accessibilityIdentifier("paused_abandon")
                     }
-                    .accessibilityIdentifier("paused_resume")
-                    Button {
-                        model.returnHome()
-                    } label: {
-                        Label("返回首页", systemImage: "house.fill")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-                            .glassSurface(radius: 20, interactive: true)
-                            .foregroundStyle(palette.textPrimary)
-                    }
-                    .accessibilityIdentifier("paused_home")
-                    Button {
-                        model.restartCurrentGame()
-                    } label: {
-                        Label("重开本题", systemImage: "arrow.counterclockwise")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-                            .glassSurface(radius: 20, interactive: true)
-                            .foregroundStyle(palette.textPrimary)
-                    }
-                    .accessibilityIdentifier("paused_restart")
-                    Button {
-                        model.abandonCurrentGame()
-                    } label: {
-                        Label("放弃本局", systemImage: "xmark")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-                            .glassSurface(radius: 20, tint: palette.wrong.opacity(0.18), interactive: true)
-                            .foregroundStyle(palette.wrong)
-                    }
-                    .accessibilityIdentifier("paused_abandon")
+                    .frame(maxWidth: 280)
+                    Text("返回首页会保存进度，随时可以继续。")
+                        .font(.caption).foregroundStyle(palette.textSecondary)
                 }
-                .frame(maxWidth: 280)
-                Text("返回首页会保存进度，随时可以继续。")
-                    .font(.caption).foregroundStyle(palette.textSecondary)
+                .padding(28)
+                .frame(maxWidth: .infinity)
             }
-            .padding(28)
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.center, for: .alignment)
+            .accessibilityAddTraits(.isModal)
         }
         .transition(.opacity)
     }

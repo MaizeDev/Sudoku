@@ -9,12 +9,13 @@ import SwiftUI
 
 struct HintDigitBar: View {
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     let walk: HintWalkthrough
     let frame: HintWalkthrough.Frame
     let animate: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: typeSize.isAccessibilitySize ? 3 : 9), spacing: 4) {
             ForEach(1...9, id: \.self) { n in
                 let order = frame.struck.firstIndex(of: n)
                 let out = order != nil

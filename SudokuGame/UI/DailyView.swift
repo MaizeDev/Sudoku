@@ -10,6 +10,7 @@ import SwiftUI
 public struct DailyView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init() {}
 
@@ -46,29 +47,32 @@ public struct DailyView: View {
     private var dateHeader: some View {
         let date = model.dailySelectedDate
         let isToday = date == model.todayKey
-        return HStack(spacing: 10) {
+        let layout = typeSize >= .xLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(isToday ? "今天" : "补做")
                     .font(.caption.weight(.semibold)).foregroundStyle(palette.hint)
                 Text(date).font(.system(.title2, design: .rounded).weight(.bold)).foregroundStyle(palette.textPrimary)
             }
             Spacer()
-            dayNavButton("chevron.left", enabled: true) {
-                model.dailySelectedDate = DateKey.adding(days: -1, to: model.dailySelectedDate)
-                model.refreshDailySelectionForDate()
+            HStack(spacing: 6) {
+                dayNavButton("chevron.left", enabled: true) {
+                    model.dailySelectedDate = DateKey.adding(days: -1, to: model.dailySelectedDate)
+                    model.refreshDailySelectionForDate()
+                }
+                Button("回到今天") {
+                    model.dailySelectedDate = model.todayKey
+                    model.refreshDailySelectionForDate()
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .disabled(isToday)
+                dayNavButton("chevron.right", enabled: date < model.todayKey) {
+                    model.dailySelectedDate = DateKey.adding(days: 1, to: model.dailySelectedDate)
+                    model.refreshDailySelectionForDate()
+                }
+                .opacity(date < model.todayKey ? 1 : 0.3)
             }
-            Button("回到今天") {
-                model.dailySelectedDate = model.todayKey
-                model.refreshDailySelectionForDate()
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(palette.accent)
-            .disabled(isToday)
-            dayNavButton("chevron.right", enabled: date < model.todayKey) {
-                model.dailySelectedDate = DateKey.adding(days: 1, to: model.dailySelectedDate)
-                model.refreshDailySelectionForDate()
-            }
-            .opacity(date < model.todayKey ? 1 : 0.3)
         }
         .card()
     }
@@ -82,13 +86,15 @@ public struct DailyView: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .accessibilityLabel(symbol == "chevron.left" ? "前一天" : "后一天")
     }
 
     private var statusCard: some View {
         let status = model.dailyStatus(for: model.dailySelectedDate)
         let rec = model.dailyRecords[model.dailySelectedDate]
         let streak = model.currentStreak
-        return HStack(spacing: 16) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
             VStack(alignment: .leading, spacing: 6) {
                 Text(statusText(status)).font(.headline).foregroundStyle(palette.textPrimary)
                 if let rec {
@@ -125,7 +131,9 @@ public struct DailyView: View {
             HStack {
                 Text("选择难度").font(.headline).foregroundStyle(palette.textPrimary)
                 Spacer()
-                if isPast && locked == nil {
+                if model.dailyStatus(for: date) == .completed {
+                    Text("挑战已完成").font(.caption)
+                } else if isPast && locked == nil {
                     Text("过期日仅主力难度：\(main.displayName)").font(.caption).foregroundStyle(palette.textSecondary)
                 } else if locked != nil {
                     Text("已开始，难度已锁定").font(.caption).foregroundStyle(palette.hint)
@@ -133,7 +141,7 @@ public struct DailyView: View {
                     Text("默认主力难度：\(main.displayName)").font(.caption).foregroundStyle(palette.textSecondary)
                 }
             }
-            HStack(spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: typeSize >= .xxLarge ? 2 : 5)) {
                 ForEach(Difficulty.allCases, id: \.self) { d in
                     let selected = model.dailySelectedDifficulty == d
                     let allowed = locked == nil && (date == model.todayKey || d == main)

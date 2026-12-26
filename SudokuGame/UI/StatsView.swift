@@ -10,6 +10,7 @@ import SwiftUI
 public struct StatsView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selected: Difficulty? = nil // nil = 全部
 
     public init() {}
@@ -43,6 +44,10 @@ public struct StatsView: View {
         #endif
     }
 
+    private var rowLayout: AnyLayout {
+        typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+    }
+
     private var picker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -67,6 +72,7 @@ public struct StatsView: View {
                 .background(Capsule().fill(active ? palette.accent : palette.surface))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("stats_tab_\(d?.rawValue ?? "ALL")")
     }
 
@@ -86,13 +92,13 @@ public struct StatsView: View {
                         .background(Capsule().fill(palette.accent.opacity(0.12)))
                 }
             }
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
                 metric("最佳时间", s.bestSeconds.map(TimeText.format) ?? "--:--", "trophy.fill", palette.hint, "best")
                 metric("平均时间", s.averageSeconds.map(TimeText.format) ?? "--:--", "clock.fill", palette.accent, "average")
                 metric("完成 / 开始", "\(s.completed) / \(s.started)", "checkmark.circle.fill", palette.accent, "completed")
                 metric("最近一次", s.lastSeconds.map(TimeText.format) ?? "--:--", "arrow.clockwise.circle.fill", palette.textSecondary, "last")
             }
-            Text("平均时间仅统计完成局，不含暂停时间；使用 3 级提示的局不刷新最佳。")
+            Text("平均时间仅统计完成局，不含暂停时间；应用提示结果的对局不刷新最佳。")
                 .font(.caption2).foregroundStyle(palette.textSecondary)
         }
         .card()
@@ -118,13 +124,13 @@ public struct StatsView: View {
             if selected == nil {
                 ForEach(Difficulty.allCases, id: \.self) { d in
                     let st = model.stats.stats(for: d)
-                    HStack {
+                    rowLayout {
                         Image(systemName: d.symbolName).foregroundStyle(palette.accent).frame(width: 22)
                         Text(d.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(palette.textPrimary)
                         Spacer()
                         Text("完成 \(st.completed) / \(st.started)").font(.caption).foregroundStyle(palette.textSecondary)
                         Text(st.bestSeconds.map(TimeText.format) ?? "--:--")
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(palette.textPrimary).frame(width: 62, alignment: .trailing)
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(palette.textPrimary)
                     }
                     .padding(.vertical, 1)
                     if d != Difficulty.allCases.last { Divider() }
@@ -142,7 +148,7 @@ public struct StatsView: View {
     }
 
     private func row(_ title: String, _ value: String) -> some View {
-        HStack {
+        rowLayout {
             Text(title).font(.subheadline).foregroundStyle(palette.textSecondary)
             Spacer()
             Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(palette.textPrimary)
@@ -158,13 +164,12 @@ public struct StatsView: View {
                 Text("还没有完成记录，开始第一局吧。").font(.caption).foregroundStyle(palette.textSecondary)
             } else {
                 ForEach(Array(recent.enumerated()), id: \.offset) { _, r in
-                    HStack {
+                    rowLayout {
                         Image(systemName: r.difficulty.symbolName).font(.caption).foregroundStyle(palette.accent)
                         Text(r.difficulty.displayName).font(.subheadline).foregroundStyle(palette.textPrimary)
                         Spacer()
                         Text(r.date).font(.caption.monospacedDigit()).foregroundStyle(palette.textSecondary)
                         Text(TimeText.format(r.seconds)).font(.subheadline.monospacedDigit()).foregroundStyle(palette.textPrimary)
-                            .frame(width: 58, alignment: .trailing)
                     }
                 }
             }

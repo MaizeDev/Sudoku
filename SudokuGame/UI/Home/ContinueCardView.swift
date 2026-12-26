@@ -10,11 +10,13 @@ import SwiftUI
 struct ContinueCardView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     let session: GameSession
 
     var body: some View {
         Button { model.continueGame() } label: {
-            HStack(spacing: 14) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
+            layout {
                 MiniBoardView(values: session.board.values.map { Int($0) },
                               givens: session.initialBoard.values.map { Int($0) })
                     .frame(width: 54, height: 54)
@@ -23,8 +25,7 @@ struct ContinueCardView: View {
                     Text(subtitle)
                         .font(.subheadline)
                         .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(palette.onAccent)
                 Spacer(minLength: 4)

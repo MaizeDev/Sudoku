@@ -20,7 +20,10 @@ struct ReplaceGameCard: View {
                     .ignoresSafeArea()
                     .onTapGesture(perform: cancel)
                     .transition(.opacity)
-                card
+                ViewThatFits(in: .vertical) {
+                    card.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { card }
+                }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
