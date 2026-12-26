@@ -218,6 +218,29 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(model.session?.elapsedSeconds, completedAt, "完成结算后不得继续累计")
     }
 
+    @MainActor
+    func testFinalSecondBetweenTicksIsSharedByAllCompletionRecords() {
+        for reveal in [false, true] {
+            var now = 100.0
+            var puzzle = samplePuzzle()
+            puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
+            let model = AppModel(repository: LocalRepository(store: MemoryStore()),
+                                 bank: PuzzleBank(puzzles: [puzzle]), monotonicNow: { now })
+            model.startDailyGame(dateKey: model.todayKey, difficulty: .easy)
+            now += 7.05
+            if reveal { model.requestHint(.result) }
+            else { model.selectCell(0); model.selectDigit(4) }
+            XCTAssertEqual(model.session?.elapsedSeconds, 7)
+            XCTAssertEqual(model.completionSummary?.seconds, 7)
+            XCTAssertEqual(model.completionSummary?.hintsUsed, reveal ? 1 : 0)
+            XCTAssertEqual(model.completionSummary?.isNewBest, !reveal)
+            XCTAssertEqual(model.dailyRecords[model.todayKey]?.seconds, 7)
+            XCTAssertEqual(model.stats.all.totalSeconds, 7)
+            XCTAssertEqual(model.stats.all.bestSeconds, reveal ? nil : 7)
+            XCTAssertEqual(model.activeSave?.elapsedSeconds, 7)
+        }
+    }
+
     // MARK: - 3. completedDigits
 
     func testCompletedDigitsOnlyWhenAllNineCorrectPositionsFilled() {

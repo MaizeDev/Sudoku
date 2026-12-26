@@ -71,6 +71,7 @@ public final class AppModel: ObservableObject {
     private var modeBeforeNotes: GameSession.InputMode? = nil
 
     // MARK: 计时内部状态（单调时钟 anchor + 已累计秒数，Timer 只负责刷新）
+    private let monotonicNow: () -> TimeInterval
     private var timer: Timer?
     /// 当前计时锚点（单调时钟，不受系统时间调整影响）；nil = 计时器未在走。
     private var timerAnchor: TimeInterval? = nil
@@ -88,7 +89,9 @@ public final class AppModel: ObservableObject {
     private var lastPersistAt: Date = .distantPast
 
     // 依赖注入初始化（单测 / 预览）
-    public init(repository: LocalRepository? = nil, bank: PuzzleBank? = nil, startTimer: Bool = true) {
+    public init(repository: LocalRepository? = nil, bank: PuzzleBank? = nil, startTimer: Bool = true,
+                monotonicNow: @escaping () -> TimeInterval = { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }) {
+        self.monotonicNow = monotonicNow
         self.repository = repository ?? LocalRepository(store: UserDefaultsStore())
         self.bank = bank ?? PuzzleBank.load()
         // 先写入基础值，期间 @Published didSet 触发的 scheduleTimer 会因 session == nil 安全空转。
@@ -136,11 +139,6 @@ public final class AppModel: ObservableObject {
         timerLoopAllowed && session != nil && session?.status == .playing && !(session?.isCompleted ?? true)
     }
 
-    /// 单调时钟（秒，带亚秒精度）。不受系统时间被修改 / 时区切换影响。
-    private func monotonicNow() -> TimeInterval {
-        TimeInterval(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
-    }
-
     /// 幂等调度：
     /// - 应运行且没有计时器/锚点 → 以当前 session.elapsedSeconds 为基线启动；
     /// - 已在运行 → 不重启、不重置锚点（避免每个 tick 丢秒）；
@@ -183,8 +181,7 @@ public final class AppModel: ObservableObject {
         timer = nil
         isTimerRunning = false
         guard let anchor, var s = session, s.elapsedSeconds == timerLastPublished else { return }
-        // 已完成的对局：用时以完赛瞬间的 elapsedSeconds 为准，不再补秒（保证结算 summary.seconds 与盘面一致）。
-        guard !s.isCompleted, s.status != .completed else { return }
+        // 完赛赋值也会触发 didSet；在销毁锚点的同一轮结算最后一次 tick 之后的整秒。
         let elapsed = base + max(0, Int(monotonicNow() - anchor))
         if s.elapsedSeconds != elapsed {
             s.elapsedSeconds = max(s.elapsedSeconds, elapsed)
@@ -836,8 +833,6 @@ public final class AppModel: ObservableObject {
 
     private func handleCompletion() {
         guard let s = session, s.isCompleted else { return }
-        let wasCompletedBefore = completionSummary?.mode == s.mode && completionSummary?.dailyDate == s.dailyDate
-        _ = wasCompletedBefore
         let beforeBest = stats.stats(for: s.puzzle.difficulty).bestSeconds
         var summary = CompletionSummary(difficulty: s.puzzle.difficulty, seconds: s.elapsedSeconds,
                                         mistakes: s.mistakes, hintsUsed: s.hintsUsed,
