@@ -181,7 +181,7 @@ final class SudokuGameTests: XCTestCase {
         // 评分 = Σ 步权重 + 最高权重（快解器按它实际使用的技巧计分）
         let sum = hs.steps.reduce(0) { $0 + $1.technique.weight }
         XCTAssertEqual(hs.maxWeight, hs.highestTechnique?.weight ?? 0)
-        XCTAssertEqual(hs.score, sum)
+        XCTAssertEqual(hs.score, sum + hs.maxWeight)
         // 渐进式求解也应可解（可能使用更高技巧，但不得出错）
         let slow = HumanSolver.solve(p, timeout: 3)
         XCTAssertTrue(slow.solved)
@@ -636,10 +636,10 @@ final class SudokuGameTests: XCTestCase {
         let repo = LocalRepository(store: store)
         var settings = AppSettings()
         settings.hintLimit = 5
-        settings.palette = .midnight
+        settings.soundEnabled = false
         repo.saveSettings(settings)
         XCTAssertEqual(repo.loadSettings().hintLimit, 5)
-        XCTAssertEqual(repo.loadSettings().palette, .midnight)
+        XCTAssertFalse(repo.loadSettings().soundEnabled)
 
         var stats = StatsData()
         StatsEngine.recordStarted(difficulty: .medium, stats: &stats)

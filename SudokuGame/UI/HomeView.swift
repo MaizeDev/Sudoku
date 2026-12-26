@@ -2,7 +2,7 @@
 //  HomeView.swift
 //  SudokuGame / UI
 //
-//  首页：一屏铺满。标题 → 继续 / 每日 → 难度列表（入口与战绩在底部标签栏里）。
+//  首页：整月日历 → 继续游戏 → 难度选择（样式可在设置中切换）。
 //  竖屏单列，横屏双列。
 //
 
@@ -17,10 +17,10 @@ public struct HomeView: View {
     public var body: some View {
         GeometryReader { geo in
             let wide = geo.size.width > geo.size.height
-            // 页面高度锁定为可视高度，难度行自动撑满；仅极矮窗口才需要滚动。
+            // 页面至少占满可视高度；内容放不下时滚动。
             ScrollView {
                 page(wide: wide)
-                    .frame(height: max(geo.size.height, wide ? 340 : 540))
+                    .frame(minHeight: geo.size.height, alignment: .top)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -31,20 +31,19 @@ public struct HomeView: View {
         #endif
     }
 
+    /// 竖屏：整月日历在上，继续与开新局靠下。
     private func page(wide: Bool) -> some View {
-        VStack(spacing: 14) {
-            header
+        VStack(spacing: 12) {
             if wide {
                 HStack(alignment: .top, spacing: 16) {
-                    VStack(spacing: 12) {
-                        entryCards
-                        Spacer(minLength: 0)
-                    }
-                    startSection
+                    MonthCalendarView()
+                    actions
                 }
+                Spacer(minLength: 0)
             } else {
-                entryCards
-                startSection
+                MonthCalendarView()
+                Spacer(minLength: 0)
+                actions
             }
         }
         .padding(.horizontal, 18)
@@ -54,156 +53,20 @@ public struct HomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    // MARK: 标题
-
-    private var header: some View {
-        HStack(spacing: 10) {
-            Text("数独")
-                .font(.system(size: 38, weight: .heavy, design: .rounded))
-                .foregroundStyle(palette.textPrimary)
-            Spacer()
-            HStack(spacing: 5) {
-                Image(systemName: "flame.fill").foregroundStyle(palette.hint)
-                Text("连胜 \(model.currentStreak) 天")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .glassEffect(.regular, in: Capsule())
-        }
-    }
-
-    // MARK: 继续 / 每日
-
-    private var entryCards: some View {
-        VStack(spacing: 10) {
+    private var actions: some View {
+        VStack(spacing: 12) {
             if let s = model.session, !s.isCompleted {
-                entryRow(title: "继续游戏", subtitle: continueSubtitle(s), symbol: "play.fill",
-                         highlighted: true, badge: nil) { model.continueGame() }
-                    .accessibilityIdentifier("home_continue")
+                ContinueCardView(session: s)
             }
-            entryRow(title: "每日挑战", subtitle: "主力难度：\(model.mainDifficulty.displayName)", symbol: "calendar",
-                     highlighted: false, badge: dailyStatusText) { model.openDaily() }
-                .accessibilityIdentifier("home_daily")
-        }
-    }
-
-    private func entryRow(title: String, subtitle: String, symbol: String, highlighted: Bool,
-                          badge: String?, action: @escaping () -> Void) -> some View {
-        let foreground = highlighted ? palette.onAccent : palette.textPrimary
-        return Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(highlighted ? palette.onAccent : palette.hint)
-                    .frame(width: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(foreground)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(highlighted ? palette.onAccent.opacity(0.85) : palette.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+            if model.isGeneratingPuzzle {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("生成题目中…").font(.caption).foregroundStyle(palette.textSecondary)
                 }
-                Spacer(minLength: 4)
-                if let badge {
-                    Text(badge).font(.caption.weight(.semibold)).foregroundStyle(palette.textSecondary)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(highlighted ? palette.onAccent : palette.textSecondary)
+                .accessibilityIdentifier("home_generating")
             }
-            .padding(.horizontal, 14)
-            .frame(height: 72)
-            .contentShape(Rectangle())
-            .glassSurface(radius: 24, tint: highlighted ? palette.accent : nil, interactive: true)
+            DifficultyPickerView()
         }
-        .buttonStyle(.plain)
-    }
-
-    private var dailyStatusText: String {
-        switch model.dailyStatus(for: model.todayKey) {
-        case .completed: return "已完成"
-        case .inProgress: return "进行中"
-        case .notStarted: return "未开始"
-        }
-    }
-
-    private func continueSubtitle(_ s: GameSession) -> String {
-        let givens = s.initialBoard.values.filter { $0 != 0 }.count
-        let filled = s.board.values.filter { $0 != 0 }.count - givens
-        let mode = s.mode == .daily ? "每日 · \(s.dailyDate ?? "")" : s.puzzle.difficulty.displayName
-        return "\(mode) · 已填 \(filled) 格 · \(TimeText.format(s.elapsedSeconds))"
-    }
-
-    // MARK: 开始新局
-
-    private var startSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text("开始新局").font(.headline).foregroundStyle(palette.textPrimary)
-                Spacer()
-                if model.isGeneratingPuzzle {
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
-                        Text("生成题目中…").font(.caption).foregroundStyle(palette.textSecondary)
-                    }
-                    .accessibilityIdentifier("home_generating")
-                } else if let sug = model.suggestedDifficulty {
-                    Text("试试「\(sug.displayName)」")
-                        .font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
-                }
-            }
-            DifficultyButtonsView()
-        }
-    }
-}
-
-/// 首页「开始新局」的五难度列表：均分剩余高度。
-public struct DifficultyButtonsView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.palette) private var palette
-
-    public init() {}
-
-    public var body: some View {
-        GlassEffectContainer(spacing: 4) {
-            VStack(spacing: 10) {
-                ForEach(Difficulty.allCases, id: \.self) { row($0) }
-            }
-        }
-    }
-
-    private func row(_ d: Difficulty) -> some View {
-        Button {
-            SessionStarter.start(difficulty: d, model: model)
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: d.symbolName)
-                    .font(.headline)
-                    .foregroundStyle(palette.accent)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(palette.accentSoft))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(d.displayName).font(.headline).foregroundStyle(palette.textPrimary)
-                    Text(d.subtitle)
-                        .font(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.textSecondary)
-            }
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 88)
-            .contentShape(Rectangle())
-            .glassSurface(radius: 22, interactive: true)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("start_\(d.rawValue)")
     }
 }
 

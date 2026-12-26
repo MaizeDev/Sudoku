@@ -396,49 +396,36 @@ public enum ThemeMode: String, Codable, CaseIterable, Sendable {
 
 public enum ThemePalette: String, Codable, CaseIterable, Sendable {
     case ocean = "OCEAN"
-    case paper = "PAPER"
-    case midnight = "MIDNIGHT"
-    case nord = "NORD"
-    case rose = "ROSE"
-    case mocha = "MOCHA"
-    case gruvbox = "GRUVBOX"
 
     public var displayName: String {
         switch self {
-        case .ocean: return "深海蓝"
-        case .paper: return "纸墨"
-        case .midnight: return "午夜紫"
-        case .nord: return "极地"
-        case .rose: return "玫瑰松"
-        case .mocha: return "摩卡"
-        case .gruvbox: return "复古暖"
+        case .ocean: return "默认配色"
         }
     }
 }
 
 public struct AppSettings: Codable, Equatable, Sendable {
     public var oneClickNoteBehavior: NoteBehavior = .fillMissing
-    public var autoClearNotes: Bool = true
     public var errorCheck: ErrorCheckMode = .realtime
     /// 错误次数上限（默认开启，3 次）。
     public var mistakeLimitEnabled: Bool = true
     public var hintLimit: Int = 3
     public var soundEnabled: Bool = true
-    public var soundVolume: Double = 0.7
     public var hapticsEnabled: Bool = true
     public var animationsEnabled: Bool = true
     public var reduceMotionFollowsSystem: Bool = true
     public var themeMode: ThemeMode = .system
     public var palette: ThemePalette = .ocean
-    /// iOS 底部数字键盘偏好（macOS 忽略）。
-    public var showBottomKeypad: Bool = true
+    public var homeDifficultyStyle: HomeDifficultyStyle = .card
+    /// 难度卡记住的上次选择。
+    public var lastPickedDifficulty: Difficulty = .easy
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case oneClickNoteBehavior, autoClearNotes, errorCheck, hintLimit, soundEnabled, soundVolume,
-             hapticsEnabled, animationsEnabled, reduceMotionFollowsSystem, themeMode, palette,
-             showBottomKeypad, mistakeLimitEnabled
+        case oneClickNoteBehavior, errorCheck, hintLimit, soundEnabled, hapticsEnabled,
+             animationsEnabled, reduceMotionFollowsSystem, themeMode, palette, mistakeLimitEnabled,
+             homeDifficultyStyle, lastPickedDifficulty
     }
 
     private enum LegacyKeys: String, CodingKey {
@@ -449,11 +436,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         mistakeLimitEnabled = try c.decodeIfPresent(Bool.self, forKey: .mistakeLimitEnabled) ?? true
         oneClickNoteBehavior = try c.decodeIfPresent(NoteBehavior.self, forKey: .oneClickNoteBehavior) ?? .fillMissing
-        autoClearNotes = try c.decodeIfPresent(Bool.self, forKey: .autoClearNotes) ?? true
         errorCheck = try c.decodeIfPresent(ErrorCheckMode.self, forKey: .errorCheck) ?? .realtime
         hintLimit = try c.decodeIfPresent(Int.self, forKey: .hintLimit) ?? 3
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true
-        soundVolume = try c.decodeIfPresent(Double.self, forKey: .soundVolume) ?? 0.7
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
         animationsEnabled = try c.decodeIfPresent(Bool.self, forKey: .animationsEnabled) ?? true
         reduceMotionFollowsSystem = try c.decodeIfPresent(Bool.self, forKey: .reduceMotionFollowsSystem) ?? true
@@ -463,6 +448,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         palette = (try? c.decode(ThemePalette.self, forKey: .palette))
             ?? (try? legacy.decode(ThemePalette.self, forKey: .lastStandardPalette))
             ?? .ocean
-        showBottomKeypad = try c.decodeIfPresent(Bool.self, forKey: .showBottomKeypad) ?? true
+        homeDifficultyStyle = (try? c.decode(HomeDifficultyStyle.self, forKey: .homeDifficultyStyle)) ?? .card
+        lastPickedDifficulty = (try? c.decode(Difficulty.self, forKey: .lastPickedDifficulty)) ?? .easy
     }
 }

@@ -59,6 +59,8 @@ public final class AppModel: ObservableObject {
     @Published public var isGeneratingPuzzle: Bool = false
     /// 当前对局是否由新生成/变体而来（结算页不显示「再来一局」时用）。
     public var generationTask: Task<Void, Never>? = nil
+    private var generationTaskID = UUID()
+    private var pendingGenerationDifficulties: [Difficulty] = []
     private var seenVariantSet: Set<String> = []
 
     /// 开每日题会覆盖未完成对局时，先暂存请求等用户确认。
@@ -263,6 +265,8 @@ public final class AppModel: ObservableObject {
         if let made = generatedPuzzles[difficulty]?.popLast() {
             loadGame(puzzle: made, mode: .normal, dailyDate: nil)
             route = .game
+            // 消费一题后立即在后台补充，所有难度都能持续获得新题。
+            queueFreshPuzzle(difficulty: difficulty)
             return
         }
         // 再看是否有未做过的库存题；没有则先给立即可玩的变体，再后台生成全新题备好。
@@ -272,8 +276,8 @@ public final class AppModel: ObservableObject {
         if let puzzle = starting, !allSeen {
             loadGame(puzzle: puzzle, mode: .normal, dailyDate: nil)
             route = .game
-            // 专家/极限题库题量少：开局后顺手在后台补一道全新题（不阻塞对局）
-            if difficulty == .expert || difficulty == .extreme { queueFreshPuzzle(difficulty: difficulty) }
+            // 开局后顺手在后台补一道全新题（不阻塞对局）
+            queueFreshPuzzle(difficulty: difficulty)
             return
         }
         // 库存该难度已全部做过（或为空）：用同构变体/新生成题继续无限可玩
@@ -281,7 +285,7 @@ public final class AppModel: ObservableObject {
             let variant = makeVariant(from: base, difficulty: difficulty) ?? base
             loadGame(puzzle: variant, mode: .normal, dailyDate: nil)
             route = .game
-            if difficulty == .expert || difficulty == .extreme { queueFreshPuzzle(difficulty: difficulty) }
+            queueFreshPuzzle(difficulty: difficulty)
             return
         }
         // 题库为空：直接后台生成一题
@@ -330,21 +334,40 @@ public final class AppModel: ObservableObject {
     /// 后台离线真·生成一道新题（唯一解+纯逻辑可解+最高技巧落在该档），更慢但每次都是全新题面；
     /// 完成后供下次开始同难度时优先使用，或在当前无对局时直接开始。
     public func queueFreshPuzzle(difficulty: Difficulty) {
-        guard generationTask == nil else { return }
+        guard generatedPuzzles[difficulty, default: []].isEmpty else { return }
+        if generationTask != nil {
+            if !pendingGenerationDifficulties.contains(difficulty), generatedPuzzles[difficulty, default: []].isEmpty {
+                pendingGenerationDifficulties.append(difficulty)
+            }
+            return
+        }
+        startBackgroundGeneration(difficulty: difficulty)
+    }
+
+    private func startBackgroundGeneration(difficulty: Difficulty) {
+        let taskID = UUID()
+        generationTaskID = taskID
         isGeneratingPuzzle = true
         let seed = UInt64.random(in: 0...UInt64.max)
         generationTask = Task.detached(priority: .utility) { [weak self] in
             let generated = PuzzleFactory.generate(difficulty: difficulty, seed: seed, timeout: 30)
             await MainActor.run { [weak self] in
-                guard let self else { return }
+                guard let self, self.generationTaskID == taskID else { return }
                 self.isGeneratingPuzzle = false
                 self.generationTask = nil
                 if let g = generated {
                     self.recordSeenVariant(g)
-                    self.generatedPuzzles[difficulty, default: []].append(g)
+                    // 只保留一道待玩新题，避免切换难度或长时间运行造成缓存无限增长。
+                    self.generatedPuzzles[difficulty] = [g]
                     self.flashToast("已备好一道全新「\(difficulty.displayName)」题，下次开局优先出题")
                 }
-                // 失败时静默：不影响游戏；下次点击「开始」仍会立即给同构变体
+                while !self.pendingGenerationDifficulties.isEmpty {
+                    let next = self.pendingGenerationDifficulties.removeFirst()
+                    if self.generatedPuzzles[next, default: []].isEmpty {
+                        self.startBackgroundGeneration(difficulty: next)
+                        break
+                    }
+                }
             }
         }
     }
@@ -355,15 +378,20 @@ public final class AppModel: ObservableObject {
         flashToast("正在生成全新「\(difficulty.displayName)」题目…")
         let seed = UInt64.random(in: 0...UInt64.max)
         generationTask?.cancel()
+        generationTaskID = UUID()
+        pendingGenerationDifficulties = []
+        let taskID = UUID()
+        generationTaskID = taskID
         generationTask = Task.detached(priority: .userInitiated) { [weak self] in
             let generated = PuzzleFactory.generate(difficulty: difficulty, seed: seed, timeout: 90)
             await MainActor.run { [weak self] in
-                guard let self else { return }
+                guard let self, self.generationTaskID == taskID else { return }
                 self.isGeneratingPuzzle = false
                 self.generationTask = nil
                 if let g = generated {
                     self.loadGame(puzzle: g, mode: .normal, dailyDate: nil)
                     self.route = .game
+                    self.queueFreshPuzzle(difficulty: difficulty)
                 } else {
                     self.flashToast("题目生成超时，请重试")
                 }
@@ -768,7 +796,7 @@ public final class AppModel: ObservableObject {
             return
         }
         if level == .result {
-            _ = s.applyHintResult(result, clearPeerNotes: settings.autoClearNotes)
+            _ = s.applyHintResult(result)
         }
         session = s
         SoundEffect.shared.play(.hint, settings: settings)
@@ -813,7 +841,7 @@ public final class AppModel: ObservableObject {
     /// 提示卡「应用这一步」。
     public func applyActiveHint() {
         guard let hint = activeHint, var s = session, s.status == .playing, !s.isCompleted else { return }
-        s.applyRevealedHint(hint, clearPeerNotes: settings.autoClearNotes)
+        s.applyRevealedHint(hint)
         session = s
         sessionDidMutate(clearHint: true)
         if let p = hint.step.placements.first {
@@ -1120,6 +1148,11 @@ extension AppModel {
         seenVariantKeys = []
         seenVariantSet = []
         generatedPuzzles = [:]
+        generationTask?.cancel()
+        generationTaskID = UUID()
+        generationTask = nil
+        pendingGenerationDifficulties = []
+        isGeneratingPuzzle = false
         pendingDaily = nil
         activeSave = nil
         session = nil

@@ -480,8 +480,8 @@ final class HintPresentationTests: XCTestCase {
         // 用资源里的题库挑一盘可被人类逻辑解出的题，逐步 nextStep 并用真实盘面 present，直到解完或无可推进。
         let obj = try loadResource("puzzles")
         let entries = try XCTUnwrap(obj["entries"] as? [[String: Any]], "puzzles.json 缺少 entries")
-        // 确认加载的是打包的题库而非空/残缺资源（当前产品题库 85 题）。
-        XCTAssertGreaterThanOrEqual(entries.count, 85, "puzzles.json 应加载到完整题库（至少 85 题），实际 \(entries.count)")
+        // 确认加载的是打包的题库而非空/残缺资源（当前产品题库 100 题）。
+        XCTAssertGreaterThanOrEqual(entries.count, 100, "puzzles.json 应加载到完整题库（至少 100 题），实际 \(entries.count)")
         XCTAssertTrue(entries.allSatisfy { ($0["initialBoard"] as? String)?.count == 81 }, "每条题库记录都应带 81 位初始盘面")
         var walkedSteps = 0
         var techniquesSeen: Set<Technique> = []

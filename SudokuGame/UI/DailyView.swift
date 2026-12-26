@@ -2,7 +2,7 @@
 //  DailyView.swift
 //  SudokuGame / UI
 //
-//  每日挑战页：默认主力难度、可切换难度、每日状态；入口到日历。
+//  每日挑战页：默认主力难度、可切换难度、每日状态。
 //
 
 import SwiftUI
@@ -22,7 +22,6 @@ public struct DailyView: View {
                 statusCard
                 difficultySection
                 actionButton
-                calendarLink
             }
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 12)
             .frame(maxWidth: 620).frame(maxWidth: .infinity)
@@ -183,18 +182,5 @@ public struct DailyView: View {
         .buttonStyle(.plain)
         .disabled(status == .completed)
         .accessibilityIdentifier("daily_primary")
-    }
-
-    private var calendarLink: some View {
-        Button { model.route = .calendar } label: {
-            HStack {
-                Label("查看日历与完成度", systemImage: "calendar")
-                Spacer()
-                Image(systemName: "chevron.right")
-            }
-            .card()
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(palette.accent)
     }
 }

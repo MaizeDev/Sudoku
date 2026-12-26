@@ -11,7 +11,7 @@ struct RootTabView: View {
     @EnvironmentObject private var model: AppModel
 
     private enum Page: Hashable {
-        case home, calendar, stats, settings
+        case home, stats, settings
     }
 
     /// 标签选中项由路由推导；每日挑战页归属「首页」。
@@ -19,16 +19,14 @@ struct RootTabView: View {
         Binding(
             get: {
                 switch model.route {
-                case .calendar: return .calendar
                 case .stats: return .stats
                 case .settings: return .settings
-                case .home, .daily, .game: return .home
+                case .home, .calendar, .daily, .game: return .home
                 }
             },
             set: { page in
                 switch page {
                 case .home: model.route = .home
-                case .calendar: model.route = .calendar
                 case .stats: model.route = .stats
                 case .settings: model.route = .settings
                 }
@@ -46,9 +44,6 @@ struct RootTabView: View {
                         HomeView()
                     }
                 }
-            }
-            Tab("日历", systemImage: "calendar", value: Page.calendar) {
-                NavigationStack { CalendarView() }
             }
             Tab("统计", systemImage: "chart.bar.fill", value: Page.stats) {
                 NavigationStack { StatsView() }

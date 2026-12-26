@@ -219,26 +219,7 @@ public struct GameSession: Equatable, Sendable {
         case .cellFirst, .digitFirst:
             if board.values[cell] == UInt8(digit) { return .ignored } // 重复点同一数字不闪错
             var changes: [CellChange] = []
-            let prevValue = board.values[cell]
-            let prevNotes = notes[cell]
-            var newNotes = prevNotes
-            if prevValue == 0 {
-                // 清除该格自己的笔记（填入数字后）
-                newNotes = 0
-            }
-            changes.append(CellChange(kind: .setValue, cell: cell, previousValue: prevValue, newValue: UInt8(digit),
-                                      previousNotes: prevNotes, newNotes: newNotes))
-            board.values[cell] = UInt8(digit)
-            notes[cell] = 0
-            // 自动清除同行/列/宫的对应笔记
-            if settings.autoClearNotes {
-                let bit = SudokuConstants.bit(digit)
-                for p in SudokuConstants.peers[cell] where board.values[p] == 0 && notes[p] & bit != 0 {
-                    changes.append(CellChange(kind: .toggleNote, cell: p, previousValue: 0, newValue: 0,
-                                              previousNotes: notes[p], newNotes: notes[p] & ~bit))
-                    notes[p] &= ~bit
-                }
-            }
+            place(digit: digit, at: cell, changes: &changes)
             push(Operation(changes: changes, placedDigit: digit))
             let wrong = UInt8(digit) != solution.values[cell]
             if wrong {
@@ -249,6 +230,22 @@ public struct GameSession: Equatable, Sendable {
             }
             checkCompletion()
             return wrong ? .placedWrong : .placedCorrect
+        }
+    }
+
+    /// 填数与清除同行、列、宫的同数字笔记记为同一次操作。
+    private mutating func place(digit: Int, at cell: Int, changes: inout [CellChange]) {
+        changes.append(CellChange(kind: .setValue, cell: cell, previousValue: board.values[cell], newValue: UInt8(digit),
+                                  previousNotes: notes[cell], newNotes: 0))
+        board.values[cell] = UInt8(digit)
+        notes[cell] = 0
+
+        let bit = SudokuConstants.bit(digit)
+        for peer in SudokuConstants.peers[cell] where board.values[peer] == 0 && notes[peer] & bit != 0 {
+            let previous = notes[peer]
+            notes[peer] &= ~bit
+            changes.append(CellChange(kind: .toggleNote, cell: peer, previousValue: 0, newValue: 0,
+                                      previousNotes: previous, newNotes: notes[peer]))
         }
     }
 
@@ -329,7 +326,9 @@ public struct GameSession: Equatable, Sendable {
     }
 
     private mutating func apply(_ op: Operation, reverse: Bool) {
-        for c in op.changes.reversed() {
+        // 同一步可能多次修改同一格，撤销逆序、重做正序。
+        for index in op.changes.indices {
+            let c = op.changes[reverse ? op.changes.count - 1 - index : index]
             board.values[c.cell] = c.kind == .setValue || c.kind == .eraseValue
                 ? (reverse ? c.previousValue : c.newValue)
                 : c.previousValue
@@ -338,9 +337,6 @@ public struct GameSession: Equatable, Sendable {
             } else {
                 notes[c.cell] = reverse ? c.previousNotes : c.newNotes
             }
-        }
-        if !op.changes.isEmpty {
-            // 若前端记录的操作带有原值为 0 的填数，redo 时确保值与笔记一致
         }
         flashCells = []
     }
@@ -448,9 +444,9 @@ public struct GameSession: Equatable, Sendable {
 
     /// 用户在提示卡里确认「应用这一步」：视为使用了结果级提示。
     @discardableResult
-    public mutating func applyRevealedHint(_ hint: HintResult, clearPeerNotes: Bool = true) -> Bool {
+    public mutating func applyRevealedHint(_ hint: HintResult) -> Bool {
         usedRevealHint = true
-        return applyHintResult(hint, clearPeerNotes: clearPeerNotes)
+        return applyHintResult(hint)
     }
 
     /// 步骤是否已经在盘面上体现（填数已等于目标值 / 待删候选均已不存在）。
@@ -507,29 +503,14 @@ public struct GameSession: Equatable, Sendable {
 
     /// 应用 3 级提示给出的结果（填入数字或删除候选）。
     @discardableResult
-    public mutating func applyHintResult(_ result: HintResult, clearPeerNotes: Bool = true) -> Bool {
+    public mutating func applyHintResult(_ result: HintResult) -> Bool {
         guard status == .playing, !isCompleted else { return false }
         let step = result.step
         var changes: [CellChange] = []
         var progressed = false
-        if !step.placements.isEmpty {
-            for p in step.placements {
-                if board.values[p.cell] == 0 && initialBoard.values[p.cell] == 0 {
-                    let prevN = notes[p.cell]
-                    changes.append(CellChange(kind: .setValue, cell: p.cell, previousValue: 0, newValue: UInt8(p.digit),
-                                              previousNotes: prevN, newNotes: 0))
-                    board.values[p.cell] = UInt8(p.digit)
-                    notes[p.cell] = 0
-                    progressed = true
-                    // 和手动填数一致：清掉同行、列、宫里的同数字笔记
-                    let bit = SudokuConstants.bit(p.digit)
-                    for q in SudokuConstants.peers[p.cell] where clearPeerNotes && board.values[q] == 0 && notes[q] & bit != 0 {
-                        changes.append(CellChange(kind: .toggleNote, cell: q, previousValue: 0, newValue: 0,
-                                                  previousNotes: notes[q], newNotes: notes[q] & ~bit))
-                        notes[q] &= ~bit
-                    }
-                }
-            }
+        for p in step.placements where board.values[p.cell] == 0 && initialBoard.values[p.cell] == 0 {
+            place(digit: p.digit, at: p.cell, changes: &changes)
+            progressed = true
         }
         let candidates = board.candidates(addGivenDigit: false)
         for e in step.eliminations where board.values[e.cell] == 0 {

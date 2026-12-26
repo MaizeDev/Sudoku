@@ -13,10 +13,16 @@ public struct Celebration: Equatable, Sendable {
     public var wave: [Int: Double] = [:]
     public var wrongCell: Int? = nil
 
-    /// 落子格所在的行 / 列 / 宫中，刚好全部填对的单元；没有则返回 nil。
+    /// 落子后刚好全部填对的行 / 列 / 宫，以及刚好填齐的数字；没有则返回 nil。
     static func completion(at cell: Int, board: Board, solution: Board) -> Celebration? {
         var wave: [Int: Double] = [:]
-        for unit in SudokuConstants.units where unit.contains(cell) {
+        var groups = SudokuConstants.units.filter { $0.contains(cell) }
+        // 同一个数字的 9 个位置全部填对时，一起播放
+        let digit = solution.values[cell]
+        if board.values[cell] == digit {
+            groups.append((0..<81).filter { solution.values[$0] == digit })
+        }
+        for unit in groups {
             guard unit.allSatisfy({ board.values[$0] == solution.values[$0] }) else { continue }
             for c in unit {
                 let distance = max(abs(c / 9 - cell / 9), abs(c % 9 - cell % 9))

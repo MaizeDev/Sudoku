@@ -306,8 +306,8 @@ enum TechniqueFinder {
         return nil
     }
 
-    static func hiddenSingle(_ g: CandidateGrid) -> RawMove? {
-        for u in 0..<27 {
+    static func hiddenSingle(_ g: CandidateGrid, unitOrder: [Int] = Array(0..<27)) -> RawMove? {
+        for u in unitOrder {
             for d in 1...9 {
                 let pos = g.positions(of: d, in: u)
                 guard pos.count == 1 else { continue }

@@ -32,7 +32,19 @@ public struct HintPanelView: View {
     @State private var autoPlay = true
     @State private var showDetail = false
 
+    /// 逐步拆解；与盘面对不上时为 nil。
+    private var walk: HintWalkthrough? {
+        guard let s = model.session else { return nil }
+        return HintWalkthrough(step: hint.step, board: s.board, notes: s.notes)
+    }
+
     private var beats: [Beat] {
+        // 拆解模式下 hintLinks 复用为帧序号
+        if let walk {
+            return walk.frames.enumerated().map { n, f in
+                Beat(stage: f.reveals ? 2 : 1, links: n, caption: f.caption)
+            }
+        }
         let step = hint.step
         let d = step.digit.map { "\($0)" }
         let chain = step.chain ?? []
@@ -70,6 +82,7 @@ public struct HintPanelView: View {
     public var body: some View {
         let all = beats
         let i = min(index, all.count - 1)
+        let walk = self.walk
         VStack(alignment: .leading, spacing: 12) {
             header
             HStack(spacing: 5) {
@@ -85,12 +98,15 @@ public struct HintPanelView: View {
                         .font(.title3.weight(.semibold))
                         .id(i)
                         .transition(.opacity)
-                    if all[i].stage == 2 {
+                    if let walk, walk.isNakedSingle {
+                        HintDigitBar(walk: walk, frame: walk.frame(i), animate: model.animationsActive)
+                    }
+                    if all[i].stage == 2 && (walk == nil || !hint.step.eliminations.isEmpty) {
                         ForEach(actionLines, id: \.self) { line in
                             Label(line, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.bold))
                         }
                     }
-                    if i > 0 && !hint.reasoning.isEmpty {
+                    if (walk == nil ? i > 0 : i == all.count - 1) && !hint.reasoning.isEmpty {
                         DisclosureGroup("文字详解", isExpanded: $showDetail) {
                             VStack(alignment: .leading, spacing: 8) {
                                 ForEach(Array(hint.reasoning.enumerated()), id: \.offset) { _, line in
@@ -111,7 +127,10 @@ public struct HintPanelView: View {
                 }
                 Spacer()
                 if i < all.count - 1 {
-                    Button("下一步") { autoPlay = false; show(i + 1) }.buttonStyle(.glassProminent).accessibilityIdentifier("hint_next")
+                    Button { autoPlay = false; show(i + 1) } label: {
+                        Text("下一步").foregroundStyle(palette.onAccent)
+                    }
+                    .buttonStyle(.glassProminent).accessibilityIdentifier("hint_next")
                 } else if hint.level == .result {
                     Button("知道了", action: onClose).buttonStyle(.glassProminent)
                 } else {
@@ -139,7 +158,9 @@ public struct HintPanelView: View {
             Image(systemName: "lightbulb.max.fill")
                 .foregroundStyle(palette.hint)
                 .symbolEffect(.bounce, value: index)
-            Text(index == 0 ? "观察一下" : (hint.title.isEmpty ? hint.level.title : hint.title))
+            // 拆解模式标题只写技巧名，避免提前说出答案
+            Text(walk != nil ? hint.step.technique.displayName
+                 : index == 0 ? "观察一下" : (hint.title.isEmpty ? hint.level.title : hint.title))
                 .font(.headline)
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(2).accessibilityIdentifier("hint_title")

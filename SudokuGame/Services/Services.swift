@@ -32,7 +32,7 @@ public final class SoundEffect {
     private init() {}
 
     public func play(_ cue: SoundCue, settings: AppSettings) {
-        guard settings.soundEnabled, settings.soundVolume > 0.001 else { return }
+        guard settings.soundEnabled else { return }
         // 防止每秒重复音效叠放
         if let last = lastPlayed[cue], Date().timeIntervalSince(last) < 0.03 { return }
         lastPlayed[cue] = Date()
@@ -48,13 +48,11 @@ public final class SoundEffect {
         #endif
         guard let data = wavData(for: cue) else { return }
         if let player = players[cue] {
-            player.volume = Float(settings.soundVolume)
             player.currentTime = 0
             player.play()
             return
         }
         if let player = try? AVAudioPlayer(data: data) {
-            player.volume = Float(settings.soundVolume)
             player.prepareToPlay()
             players[cue] = player
             player.play()

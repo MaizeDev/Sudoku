@@ -5,7 +5,7 @@
 //  求解器逻辑健全性回归：
 //  - 所有 SolveStep 的落子必须等于唯一解，删减不得删掉唯一解所在候选；
 //  - 每一步实际应用后必须产生进展，且最终 CandidateGrid 不得丢掉真解候选；
-//  - 覆盖 85 道内置题、截图盘面、构造样例以及确定性 fuzz 的 20 种技巧。
+//  - 覆盖 100 道内置题、截图盘面、构造样例以及确定性 fuzz 的 20 种技巧。
 //
 
 import XCTest
@@ -106,11 +106,11 @@ final class SolverSoundnessTests: XCTestCase {
                        "截图盘面此前的错误 SKYSCRAPER 不应再出现")
     }
 
-    // MARK: - 内置 85 题
+    // MARK: - 内置题库
 
     func testBundledBankEveryMoveIsSound() throws {
         let puzzles = try loadPuzzles()
-        XCTAssertGreaterThanOrEqual(puzzles.count, 85, "内置题库数量应不少于发布基线")
+        XCTAssertEqual(puzzles.count, 100, "内置题库数量应与当前发布资源一致")
         var solvedFast = 0
         var solvedProgressive = 0
         for p in puzzles {
@@ -127,6 +127,31 @@ final class SolverSoundnessTests: XCTestCase {
         // 也不允许以猜测或删真解的方式假装完成。
         XCTAssertGreaterThanOrEqual(solvedFast, puzzles.count - 2)
         XCTAssertGreaterThanOrEqual(solvedProgressive, puzzles.count - 2)
+    }
+
+    func testBundledPuzzleMetadataMatchesHumanSolver() throws {
+        let puzzles = try loadPuzzles()
+        XCTAssertFalse(puzzles.isEmpty, "内置题库不能为空")
+
+        for puzzle in puzzles {
+            let result = HumanSolver.solveFast(Board(string: puzzle.initialBoard), timeout: 5)
+            let context = "\(puzzle.puzzleId)"
+
+            XCTAssertFalse(result.timedOut, "\(context) 元数据校验时求解超时")
+            XCTAssertTrue(result.solved, "\(context) 应能由 HumanSolver 完整解出")
+            XCTAssertEqual(puzzle.difficulty, result.difficulty,
+                           "\(context) difficulty 与 HumanSolver 评级不一致")
+            XCTAssertEqual(puzzle.maxTechnique, result.highestTechnique?.rawValue,
+                           "\(context) maxTechnique 与 HumanSolver 实际最高技巧不一致")
+
+            XCTAssertEqual(puzzle.score, result.score,
+                           "\(context) score 与 HumanSolver 实际评分不一致")
+
+            let recordedTechniques = try XCTUnwrap(puzzle.techniques,
+                                                   "\(context) 缺少 techniques 元数据")
+            XCTAssertEqual(Set(recordedTechniques), Set(result.techniqueCounts.keys),
+                           "\(context) techniques 与 HumanSolver 实际使用技巧不一致")
+        }
     }
 
     func testKnownFormerBadSkyscraperBankBoardIsSound() throws {

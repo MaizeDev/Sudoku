@@ -488,19 +488,73 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertFalse(model.toastMessage?.contains("提示次数已用完") ?? false, "测试阶段不得再出现次数用尽提示")
     }
 
+    // MARK: - 填数与笔记
+
+    func testManualPlacementClearsOnlyMatchingPeerNotesEvenWithLegacyOptOut() throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"autoClearNotes":false}"#.utf8))
+        var session = GameSession(puzzle: samplePuzzle())
+        let other = SudokuConstants.bit(5)
+        let both = SudokuConstants.bit(4) | other
+        // 以 0 为目标，3、27、10 分别只同行、同列、同宫，31 不相关。
+        for cell in [0, 3, 27, 10, 31] { session.notes[cell] = both }
+        let before = session.notes
+        XCTAssertEqual(session.input(digit: 4, at: 0, settings: settings), .placedCorrect)
+        XCTAssertEqual(session.notes[0], 0)
+        for peer in [3, 27, 10] { XCTAssertEqual(session.notes[peer], other) }
+        XCTAssertEqual(session.notes[31], both)
+        XCTAssertTrue(session.undo())
+        XCTAssertEqual(session.board, session.initialBoard)
+        XCTAssertEqual(session.notes, before)
+    }
+
+    func testHintPlacementsClearPeerNotesAndUndoAndRedoAsOneStep() {
+        let step = SolveStep(technique: .nakedSingle, digit: nil, pattern: SolvePattern(cells: [0, 3]),
+                             eliminations: [], placements: [Placement(cell: 0, digit: 4), Placement(cell: 3, digit: 3)],
+                             chain: nil, chainClosed: nil, chainType: nil, score: 0)
+        let hint = HintResult(level: .result, step: step, text: "", highlightUnits: [], highlightCells: [0, 3])
+        for reveal in [false, true] {
+            var session = GameSession(puzzle: samplePuzzle())
+            let other = SudokuConstants.bit(5)
+            let both = SudokuConstants.bit(4) | other
+            for cell in [0, 3, 27, 10, 31] { session.notes[cell] = both }
+            session.notes[4] = both | SudokuConstants.bit(3) // 两次填数都影响这一格。
+            let before = session.notes
+            let applied = reveal ? session.applyRevealedHint(hint) : session.applyHintResult(hint)
+            XCTAssertTrue(applied)
+            XCTAssertEqual(session.board.values[0], 4)
+            XCTAssertEqual(session.board.values[3], 3)
+            XCTAssertEqual(session.notes[0], 0)
+            XCTAssertEqual(session.notes[3], 0)
+            for peer in [4, 27, 10] { XCTAssertEqual(session.notes[peer], other) }
+            XCTAssertEqual(session.notes[31], both)
+            let after = session.notes
+            let filled = session.board
+            XCTAssertTrue(session.undo())
+            XCTAssertEqual(session.board, session.initialBoard)
+            XCTAssertEqual(session.notes, before)
+            XCTAssertTrue(session.redo())
+            XCTAssertEqual(session.board, filled)
+            XCTAssertEqual(session.notes, after)
+        }
+    }
+
     // MARK: - 6. 旧存档 / 旧设置兼容
 
     func testLegacySettingsJSONStillDecodesAndHintLimitKeptForCompat() throws {
         // 旧版完整设置 JSON（含 hintLimit）。
         let legacy = """
-        {"oneClickNoteBehavior":"FILL_MISSING","autoClearNotes":true,"errorCheck":"REALTIME","hintLimit":9,"soundEnabled":false,"soundVolume":0.3,"hapticsEnabled":false,"animationsEnabled":true,"reduceMotionFollowsSystem":true,"themeMode":"DARK","palette":"MIDNIGHT","showBottomKeypad":false}
+        {"oneClickNoteBehavior":"FILL_MISSING","autoClearNotes":false,"soundVolume":0.3,"showBottomKeypad":false,"errorCheck":"REALTIME","hintLimit":9,"soundEnabled":false,"hapticsEnabled":false,"animationsEnabled":true,"reduceMotionFollowsSystem":true,"themeMode":"DARK","palette":"PAPER"}
         """
         let settings = try JSONDecoder().decode(AppSettings.self, from: Data(legacy.utf8))
         XCTAssertEqual(settings.hintLimit, 9, "旧存档 hintLimit 保留兼容")
         XCTAssertEqual(settings.themeMode, .dark)
-        XCTAssertEqual(settings.palette, .midnight)
+        XCTAssertEqual(settings.palette, .ocean)
         XCTAssertFalse(settings.soundEnabled)
-        XCTAssertFalse(settings.showBottomKeypad)
+        let data = try JSONEncoder().encode(settings)
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(saved["autoClearNotes"])
+        XCTAssertNil(saved["soundVolume"])
+        XCTAssertNil(saved["showBottomKeypad"])
         // 缺字段的极简 JSON 用默认值。
         let minimal = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         XCTAssertEqual(minimal.hintLimit, 3)
@@ -547,7 +601,8 @@ final class StateAndPolicyTests: XCTestCase {
     // MARK: - 7. 外观设置与旧存档兼容
 
     func testAppearanceOptionsAndDefaults() {
-        XCTAssertEqual(ThemePalette.allCases, [.ocean, .paper, .midnight, .nord, .rose, .mocha, .gruvbox])
+        XCTAssertEqual(ThemePalette.allCases, [.ocean])
+        XCTAssertEqual(ThemePalette.ocean.displayName, "默认配色")
         XCTAssertEqual(ThemeMode.allCases, [.system, .light, .dark])
         let fresh = AppSettings()
         XCTAssertEqual(fresh.palette, .ocean)
@@ -559,7 +614,7 @@ final class StateAndPolicyTests: XCTestCase {
         {"theme":"RETIRED","palette":"RETIRED","lastStandardPalette":"PAPER","themeMode":"DARK","soundEnabled":false}
         """
         let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
-        XCTAssertEqual(settings.palette, .paper)
+        XCTAssertEqual(settings.palette, .ocean)
         XCTAssertEqual(settings.themeMode, .dark)
         XCTAssertFalse(settings.soundEnabled)
         let data = try JSONEncoder().encode(settings)
@@ -581,16 +636,13 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertFalse(decoded.animationsEnabled)
         XCTAssertEqual(decoded.errorCheck, .off)
         XCTAssertEqual(decoded.hintLimit, 7)
-        XCTAssertFalse(decoded.showBottomKeypad)
     }
 
     @MainActor
     func testPalettePersistsThroughModelAndResetReturnsToDefault() {
         let model = makeModel(startTimer: false)
-        for palette in ThemePalette.allCases {
-            model.settings.palette = palette
-            XCTAssertEqual(model.repository.loadSettings().palette, palette)
-        }
+        model.settings.palette = .ocean
+        XCTAssertEqual(model.repository.loadSettings().palette, .ocean)
         model.resetRuntimeState()
         XCTAssertEqual(model.settings.palette, .ocean)
         XCTAssertEqual(model.repository.loadSettings().palette, .ocean)
@@ -599,7 +651,7 @@ final class StateAndPolicyTests: XCTestCase {
     @MainActor
     func testOceanPaletteTokens() {
         XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .light)), "2563EB|2563EB|646B78|CC2F3C|B7791F|F3F4F7|FFFFFF|ECEEF3|E1E1E2|8B8C90|2563EB|EEF3FD|BED0F9|F7DEE0|171A21|646B78|FFFFFF|C05A10")
-        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .dark)), "6EA8FF|6EA8FF|9AA1AE|FF7A85|F2C14E|0F1115|191C22|23272F|31343A|676A6F|6EA8FF|222B3A|3D577F|50333A|F2F4F8|9AA1AE|0F1115|F2A65A")
+        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .dark)), "7DB1FF|8ABAFF|C3CAD8|FF8791|F2C14E|161A22|222835|2D3443|454D5E|929BAE|7DB1FF|2C374B|45648F|573740|E9EDF5|AFB7C6|10141C|F2A65A")
     }
 
     /// 把 Palette 的 18 个入参色按固定顺序导出为 RRGGBB，用于核对色值（sRGB，不透明度=1）。

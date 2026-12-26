@@ -41,7 +41,7 @@ public struct NoteGridView: View {
             if present || eliminated {
                 Text("\(digit)")
                     .font(.system(size: step * (highlighted ? 0.86 : 0.76),
-                                  weight: highlighted ? .black : (eliminated ? .bold : .medium),
+                                  weight: highlighted ? .black : (eliminated ? .bold : .semibold),
                                   design: .rounded))
                     .foregroundStyle(eliminated ? palette.wrong
                                      : (inverted ? palette.onAccent : (highlighted ? palette.accent : palette.note)))

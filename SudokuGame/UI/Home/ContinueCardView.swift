@@ -1,0 +1,78 @@
+//
+//  ContinueCardView.swift
+//  SudokuGame / UI
+//
+//  继续游戏卡片：迷你棋盘 + 进度，整张可点。
+//
+
+import SwiftUI
+
+struct ContinueCardView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.palette) private var palette
+    let session: GameSession
+
+    var body: some View {
+        Button { model.continueGame() } label: {
+            HStack(spacing: 14) {
+                MiniBoardView(values: session.board.values.map { Int($0) },
+                              givens: session.initialBoard.values.map { Int($0) })
+                    .frame(width: 54, height: 54)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("继续游戏").font(.title3.bold())
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(palette.onAccent)
+                Spacer(minLength: 4)
+                Image(systemName: "play.fill").font(.title2).foregroundStyle(palette.onAccent)
+            }
+            .padding(14)
+            .contentShape(Rectangle())
+            .glassSurface(radius: 24, tint: palette.accent, interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home_continue")
+    }
+
+    private var subtitle: String {
+        let givens = session.initialBoard.values.filter { $0 != 0 }.count
+        let filled = session.board.values.filter { $0 != 0 }.count - givens
+        let mode = session.mode == .daily ? "每日" : session.puzzle.difficulty.displayName
+        return "\(mode) · \(TimeText.format(session.elapsedSeconds)) · 已填 \(filled) 格"
+    }
+}
+
+private struct MiniBoardView: View {
+    @Environment(\.palette) private var palette
+    let values: [Int]
+    let givens: [Int]
+
+    var body: some View {
+        Canvas { context, size in
+            let cell = size.width / 9
+            for i in 0..<min(values.count, 81) where values[i] != 0 {
+                // 题目给定深一些，自己填的用主题色
+                let rect = CGRect(x: CGFloat(i % 9) * cell, y: CGFloat(i / 9) * cell,
+                                  width: cell, height: cell).insetBy(dx: 1.2, dy: 1.2)
+                let color = givens[i] != 0 ? palette.textSecondary.opacity(0.55) : palette.accent
+                context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(color))
+            }
+            var lines = Path()
+            for k in [3, 6] {
+                let p = CGFloat(k) * cell
+                lines.move(to: CGPoint(x: p, y: 0))
+                lines.addLine(to: CGPoint(x: p, y: size.height))
+                lines.move(to: CGPoint(x: 0, y: p))
+                lines.addLine(to: CGPoint(x: size.width, y: p))
+            }
+            context.stroke(lines, with: .color(palette.gridStrong), lineWidth: 1)
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(palette.surface))
+        .accessibilityHidden(true)
+    }
+}

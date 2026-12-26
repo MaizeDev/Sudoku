@@ -2,37 +2,55 @@
 //  BoardEffects.swift
 //  SudokuGame / UI
 //
-//  棋盘叠加层：完成波纹、填错闪烁、提示分步高亮。都不拦截触摸。
+//  棋盘叠加层：完成动画、填错闪烁、提示分步高亮。都不拦截触摸。
 //
 
 import SwiftUI
 
-/// 轻量光波：淡色底加一圈扩散的圆环，数字始终清晰可读。
-private struct GlowCell: View {
+/// 色块扫过 + 数字跳动：从落子处依次铺色、放大回弹，再褪去。
+private struct SweepCell: View {
+    private struct Phase {
+        var fill = 0.0
+        var scale = 1.0
+    }
+
     @Environment(\.palette) private var palette
+    let digit: Int
     let delay: Double
     let size: CGFloat
-    @State private var glow = false
-    @State private var ripple = false
+    @State private var play = false
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(palette.accent.opacity(glow ? 0.22 : 0))
-                .padding(1.5)
-            Circle()
-                .stroke(palette.accent, lineWidth: 2)
-                .scaleEffect(ripple ? 1.05 : 0.35)
-                .opacity(ripple || !glow ? 0 : 0.7)
-        }
-        .frame(width: size, height: size)
-        .task {
-            try? await Task.sleep(for: .seconds(delay))
-            withAnimation(.easeOut(duration: 0.3)) { glow = true }
-            withAnimation(.easeOut(duration: 0.7)) { ripple = true }
-            try? await Task.sleep(for: .seconds(0.4))
-            withAnimation(.easeInOut(duration: 0.7)) { glow = false }
-        }
+        let wait = max(delay, 0.001)
+        Color.clear
+            .frame(width: size, height: size)
+            .keyframeAnimator(initialValue: Phase(), trigger: play) { base, phase in
+                base.overlay {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(palette.accent)
+                            .padding(1)
+                        Text("\(digit)")
+                            .font(.system(size: size * 0.62, weight: .bold, design: .rounded))
+                            .foregroundStyle(palette.onAccent)
+                            .scaleEffect(phase.scale)
+                    }
+                    .opacity(phase.fill)
+                }
+            } keyframes: { _ in
+                KeyframeTrack(\.fill) {
+                    LinearKeyframe(0, duration: wait)
+                    CubicKeyframe(1, duration: 0.12)
+                    CubicKeyframe(1, duration: 0.2)
+                    CubicKeyframe(0, duration: 0.3)
+                }
+                KeyframeTrack(\.scale) {
+                    LinearKeyframe(1, duration: wait)
+                    SpringKeyframe(1.22, duration: 0.18)
+                    SpringKeyframe(1, duration: 0.34)
+                }
+            }
+            .onAppear { play = true }
     }
 }
 
@@ -49,7 +67,8 @@ struct CelebrationLayer: View {
             Color.clear
             ForEach(active, id: \.id) { item in
                 ForEach(item.wave.keys.sorted(), id: \.self) { cell in
-                    GlowCell(delay: (item.wave[cell] ?? 0) * 1.6, size: cellSize)
+                    SweepCell(digit: Int(values[cell]), delay: (item.wave[cell] ?? 0) * 1.3,
+                              size: cellSize)
                         .position(BoardGeometry.center(cell, cellSize))
                 }
                 if let wrong = item.wrongCell {

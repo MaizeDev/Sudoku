@@ -86,7 +86,7 @@ public enum HumanSolver {
                 diff = .easy
             }
             return HumanSolution(solved: solved, steps: steps, finalBoard: resultBoard,
-                                 score: score, maxWeight: maxWeight, highestTechnique: highest,
+                                 score: score + maxWeight, maxWeight: maxWeight, highestTechnique: highest,
                                  difficulty: diff, elapsedMilliseconds: msSince(start), timedOut: timedOut)
         }
 

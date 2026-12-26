@@ -14,6 +14,7 @@ public struct GameView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// 结算页稍后弹出，让最后一步的棋盘动画先播完。
     @State private var completionReady = false
+    @State private var showSettings = false
     @FocusState private var focused: Bool
 
     public init() {}
@@ -83,11 +84,10 @@ public struct GameView: View {
 
     /// 手机竖屏：信息栏 → 棋盘（尽量占满宽度）→ 底部拇指区（工具 + 数字键）。
     private func portraitContent(_ s: GameSession, size: CGSize) -> some View {
-        let keypadVisible = model.settings.showBottomKeypad
         let hasHint = model.activeHint != nil
         // 底部预留约一个 TabView 的高度（另有系统安全区），其余高度均分给各区间距。
         let bottomReserve: CGFloat = 56
-        let blocks: CGFloat = 6 + 44 + 42 + 58 + (keypadVisible ? 60 : 0) + bottomReserve
+        let blocks: CGFloat = 6 + 44 + 42 + 58 + 60 + bottomReserve
         let reserved = hasHint ? 96 + min(390, size.height * 0.48) : blocks + 44
         let side = min(max(0, size.width - 16), max(160, size.height - reserved))
         // 份数：标题-统计 1，统计-棋盘 0.6，棋盘-工具 1，工具-数字 1。
@@ -108,11 +108,9 @@ public struct GameView: View {
                     .padding(.horizontal, 12)
                 toolRow(s)
                     .padding(.horizontal, 10)
-                if keypadVisible {
-                    numPad(s, compact: true)
-                        .padding(.horizontal, 8)
-                        .padding(.top, gap)
-                }
+                numPad(s, compact: true)
+                    .padding(.horizontal, 8)
+                    .padding(.top, gap)
                 Spacer(minLength: 0)
             }
             AdBannerSlot()
@@ -137,9 +135,7 @@ public struct GameView: View {
             VStack(spacing: 8) {
                 toolRow(s)
                 lockSlot
-                if model.settings.showBottomKeypad {
-                    numPad(s, compact: true)
-                }
+                numPad(s, compact: true)
                 hintArea
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -269,12 +265,6 @@ public struct GameView: View {
 
     // MARK: 侧面板 / 工具行
 
-    /// macOS 侧栏：技巧信息与当前状态。
-    private func setting<T>(_ key: WritableKeyPath<AppSettings, T>) -> Binding<T> {
-        Binding(get: { model.settings[keyPath: key] },
-                set: { model.settings[keyPath: key] = $0; model.persistSettings() })
-    }
-
     /// 次数用完：看广告续一次、重开或放弃。
     private var mistakeOverlay: some View {
         ZStack {
@@ -307,37 +297,25 @@ public struct GameView: View {
     }
 
     private var moreMenu: some View {
-        Menu {
-            Picker("错误提示", selection: setting(\.errorCheck)) {
-                Text("填错立即标红").tag(ErrorCheckMode.realtime)
-                Text("填满后再检查").tag(ErrorCheckMode.onComplete)
-                Text("关闭").tag(ErrorCheckMode.off)
-            }
-            .pickerStyle(.menu)
-            Toggle("错误次数上限（3 次）", isOn: Binding(
-                get: { model.settings.mistakeLimitEnabled },
-                set: { on in
-                    let apply = { @MainActor in
-                        model.settings.mistakeLimitEnabled = on
-                        model.persistSettings()
-                    }
-                    if on { apply() } else { AdGate.run(.disableMistakeLimit, reward: apply) }
-                }))
-            Toggle("自动清除笔记", isOn: setting(\.autoClearNotes))
-            Toggle("音效", isOn: setting(\.soundEnabled))
-            Toggle("触觉反馈", isOn: setting(\.hapticsEnabled))
-            Toggle("动画", isOn: setting(\.animationsEnabled))
-        } label: {
+        Button { showSettings = true } label: {
             Image(systemName: "ellipsis")
                 .font(.headline)
                 .foregroundStyle(palette.textPrimary)
                 .frame(width: 44, height: 44)
+                .contentShape(Circle())
                 .glassEffect(.regular.interactive(), in: Circle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("更多")
         .accessibilityIdentifier("game_more")
+        .sheet(isPresented: $showSettings) {
+            GameSettingsSheet()
+                .environmentObject(model)
+                .environment(\.palette, palette)
+        }
     }
 
+    /// macOS 侧栏：技巧信息与当前状态。
     private func sidePanel(_ s: GameSession) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("逻辑提示").font(.headline).foregroundStyle(palette.textPrimary)
@@ -499,6 +477,15 @@ public struct GameView: View {
                     }
                     .accessibilityIdentifier("paused_resume")
                     Button {
+                        model.returnHome()
+                    } label: {
+                        Label("返回首页", systemImage: "house.fill")
+                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
+                            .glassSurface(radius: 20, interactive: true)
+                            .foregroundStyle(palette.textPrimary)
+                    }
+                    .accessibilityIdentifier("paused_home")
+                    Button {
                         model.restartCurrentGame()
                     } label: {
                         Label("重开本题", systemImage: "arrow.counterclockwise")
@@ -518,7 +505,7 @@ public struct GameView: View {
                     .accessibilityIdentifier("paused_abandon")
                 }
                 .frame(maxWidth: 280)
-                Text("切到后台会自动暂停，盘面已被遮挡以防偷看。")
+                Text("返回首页会保存进度，随时可以继续。")
                     .font(.caption).foregroundStyle(palette.textSecondary)
             }
             .padding(28)

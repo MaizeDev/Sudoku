@@ -87,7 +87,7 @@ public extension HumanSolver {
         let solved = grid.unsolvedCells().isEmpty
         let diff: Difficulty = highest.map { Difficulty.band(forTechnique: $0) } ?? .easy
         return HumanSolution(solved: solved, steps: steps, finalBoard: Board(values: grid.values),
-                             score: score, maxWeight: maxWeight, highestTechnique: highest,
+                             score: score + maxWeight, maxWeight: maxWeight, highestTechnique: highest,
                              difficulty: diff,
                              elapsedMilliseconds: Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000.0,
                              timedOut: timedOut)

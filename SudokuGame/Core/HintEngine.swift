@@ -98,7 +98,11 @@ public enum HintEngine {
         guard board.isValid else { return nil }
         let g = CandidateGrid(board: board)
         for t in HumanSolver.techniqueOrder {
-            if let m = TechniqueFinder.find(t, in: g) {
+            // 提示优先从「宫」解释隐性唯一（最容易观察）；求解器与评分仍用默认顺序
+            let found = t == .hiddenSingle
+                ? TechniqueFinder.hiddenSingle(g, unitOrder: Array(18..<27) + Array(0..<18))
+                : TechniqueFinder.find(t, in: g)
+            if let m = found {
                 return SolveStep(technique: t, digit: m.digit,
                                  pattern: SolvePattern(cells: m.patternCells,
                                                        units: m.patternUnits.map { UnitLabel.label($0) }),

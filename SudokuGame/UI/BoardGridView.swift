@@ -79,8 +79,15 @@ public struct BoardGridView: View {
         return result
     }
 
+    private var walkthrough: HintWalkthrough? {
+        hint.flatMap { HintWalkthrough(step: $0.step, board: session.board, notes: session.notes) }
+    }
+
     public var body: some View {
-        GeometryReader { geo in
+        let walk = walkthrough
+        // 需要保持明亮的格子：相关区域 + 已点亮的证据
+        let lit = walk.map { $0.lit(model.hintLinks) }
+        return GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             let gap: CGFloat = 0
             let cellSize = (side - gap * 8) / 9
@@ -92,7 +99,7 @@ public struct BoardGridView: View {
                         HStack(spacing: 0) {
                             ForEach(0..<9, id: \.self) { c in
                                 let cell = r * 9 + c
-                                cellView(cell, size: cellSize)
+                                cellView(cell, size: cellSize, lit: lit)
                                     .frame(width: cellSize, height: cellSize)
                             }
                         }
@@ -100,7 +107,11 @@ public struct BoardGridView: View {
                 }
                 // 网格线
                 gridLines(side: side, cellSize: cellSize)
-                if let h = hint {
+                if let walk {
+                    HintWalkthroughOverlay(walk: walk, frame: walk.frame(model.hintLinks),
+                                       cellSize: cellSize, side: side, animate: model.animationsActive)
+                        .id(hint?.step.pattern.cells)
+                } else if let h = hint {
                     HintOverlay(hint: h, stage: hintStage, cellSize: cellSize, side: side,
                                 animate: model.animationsActive, links: model.hintLinks)
                 }
@@ -120,7 +131,7 @@ public struct BoardGridView: View {
     }
 
     @ViewBuilder
-    private func cellView(_ cell: Int, size: CGFloat) -> some View {
+    private func cellView(_ cell: Int, size: CGFloat, lit: Set<Int>?) -> some View {
         let value = Int(session.board.values[cell])
         let given = session.initialBoard.values[cell] != 0
         // 看提示时关掉选中相关高亮，避免和提示颜色混在一起。
@@ -135,7 +146,7 @@ public struct BoardGridView: View {
         let isError = (errorCheck == .realtime && (conflicts.contains(cell) || wrongValue))
             || (errorCheck == .onComplete && isBoardFull && wrongValue)
         let notesMask = session.notes[cell]
-        let hintUnit = hintUnitCells.contains(cell)
+        let hintUnit = lit?.contains(cell) ?? hintUnitCells.contains(cell)
         let isPlacement = hintPlacementCells.contains(cell)
         let elims = hintElimCells[cell] ?? []
         let digitColor: Color = isSelected ? (isError ? .white : palette.onAccent)
@@ -143,28 +154,27 @@ public struct BoardGridView: View {
 
         ZStack {
             Rectangle()
-                .fill(background(peer: peer, sameDigit: sameDigit, unit: hintUnit, error: isError))
+                .fill(background(peer: peer, sameDigit: sameDigit, unit: hintUnit, error: isError,
+                                 soft: lit != nil))
             // 选中格：实心色块抬起，不画边框。
             if isSelected {
                 Rectangle()
                     .fill(isError ? palette.wrong : palette.accent)
-                    .transition(.opacity)
             }
             if value != 0 {
                 Text("\(value)")
-                    .font(.system(size: size * (isSelected ? 0.68 : 0.62), weight: given ? .bold : .medium, design: .rounded))
+                    .font(.system(size: size * 0.62, weight: given ? .bold : .medium, design: .rounded))
                     .foregroundStyle(digitColor)
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
             } else if notesMask != 0 || !elims.isEmpty {
                 NoteGridView(mask: notesMask, size: size, highlight: highlightDigit, eliminations: elims,
                              palette: palette, inverted: isSelected)
             }
         }
-        .animation(model.animationsActive ? .spring(duration: 0.22, bounce: 0.35) : nil, value: isSelected)
-        // 填数 / 擦除时数字弹入弹出
-        .animation(model.animationsActive ? .spring(duration: 0.26, bounce: 0.4) : nil, value: value)
+        // 选中不做过渡，点到哪亮到哪；只有填数 / 擦除有极短的缩放
+        .animation(model.animationsActive ? .easeOut(duration: 0.1) : nil, value: value)
         // 提示时压暗无关格
         .overlay {
             Rectangle().fill(palette.background)
@@ -183,10 +193,10 @@ public struct BoardGridView: View {
         .accessibilityIdentifier("cell_\(cell)")
     }
 
-    private func background(peer: Bool, sameDigit: Bool, unit: Bool, error: Bool) -> Color {
+    private func background(peer: Bool, sameDigit: Bool, unit: Bool, error: Bool, soft: Bool) -> Color {
         if error { return palette.wrongFill }
         if sameDigit { return palette.sameDigitFill }
-        if unit { return palette.hint.opacity(0.30) }
+        if unit { return palette.hint.opacity(soft ? 0.10 : 0.30) }
         if peer { return palette.peerFill }
         return .clear
     }

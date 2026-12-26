@@ -18,18 +18,31 @@ final class SudokuGameUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["SUDOKU_UITEST"] = "1"
         app.launch()
+        #if os(macOS)
+        app.activate()
+        _ = app.wait(for: .runningForeground, timeout: 5)
+        #endif
         return app
+    }
+
+    @MainActor
+    private func tab(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        #if os(macOS)
+        return app.buttons.matching(
+            NSPredicate(format: "label == %@ OR title == %@ OR identifier == %@", title, title, title)
+        ).firstMatch
+        #else
+        return app.tabBars.buttons[title]
+        #endif
     }
 
     @MainActor
     func testHomeShowsAllCoreEntries() {
         let app = launch()
-        XCTAssertTrue(app.staticTexts["数独"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["统计"].exists)
+        XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
+        XCTAssertTrue(tab("统计", in: app).exists)
         XCTAssertTrue(app.buttons["start_EASY"].exists)
-        XCTAssertTrue(app.buttons["start_EXTREME"].exists)
-        XCTAssertTrue(app.buttons["开始新局"].exists || app.staticTexts["开始新局"].exists)
+        XCTAssertTrue(app.buttons["pick_EXTREME"].exists)
     }
 
     @MainActor
@@ -37,25 +50,25 @@ final class SudokuGameUITests: XCTestCase {
         let app = launch()
         let start = app.buttons["start_EASY"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
+        start.selectControl(in: app)
         // 对局页
         XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["digit_1"].exists)
-        // 选中顶栏计时器已出现则说明对局已载入
+        XCTAssertTrue(app.buttons["game_more"].exists)
         // 暂停 / 继续
-        app.buttons["game_pause"].tap()
+        app.buttons["game_pause"].selectControl(in: app)
         XCTAssertTrue(app.buttons["paused_resume"].waitForExistence(timeout: 5))
-        app.buttons["paused_resume"].tap()
+        app.buttons["paused_resume"].selectControl(in: app)
         XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 5))
         // 重开
-        app.buttons["game_pause"].tap()
+        app.buttons["game_pause"].selectControl(in: app)
         XCTAssertTrue(app.buttons["paused_restart"].waitForExistence(timeout: 5))
-        app.buttons["paused_restart"].tap()
+        app.buttons["paused_restart"].selectControl(in: app)
         XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 5))
         // 放弃返回首页
-        app.buttons["game_pause"].tap()
+        app.buttons["game_pause"].selectControl(in: app)
         XCTAssertTrue(app.buttons["paused_abandon"].waitForExistence(timeout: 5))
-        app.buttons["paused_abandon"].tap()
+        app.buttons["paused_abandon"].selectControl(in: app)
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 8))
     }
 
@@ -63,15 +76,34 @@ final class SudokuGameUITests: XCTestCase {
     func testDailyAndStatsAndSettingsNavigation() {
         let app = launch()
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
-        app.buttons["home_daily"].tap()
+        app.buttons["home_daily"].selectControl(in: app)
         XCTAssertTrue(app.buttons["daily_primary"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["每日挑战"].exists || app.navigationBars["每日挑战"].exists)
         // 回到首页：统一返回按钮
         XCTAssertTrue(app.buttons["nav_home"].waitForExistence(timeout: 5))
-        app.buttons["nav_home"].tap()
-        app.tabBars.buttons["统计"].tap()
+        app.buttons["nav_home"].selectControl(in: app)
+        tab("统计", in: app).selectControl(in: app)
         XCTAssertTrue(app.buttons["stats_tab_ALL"].waitForExistence(timeout: 6))
-        app.tabBars.buttons["设置"].tap()
-        XCTAssertTrue(app.buttons["settings_note_behavior"].waitForExistence(timeout: 6) || app.staticTexts["笔记"].exists)
+        tab("设置", in: app).selectControl(in: app)
+        let settings = app.descendants(matching: .any)
+        XCTAssertTrue(settings["settings_sound"].waitForExistence(timeout: 6))
+        XCTAssertTrue(settings["settings_difficulty_style"].exists)
+        // 小屏上「重置」可能在屏幕外，Form 懒加载需先滚动
+        if !settings["settings_reset"].exists { app.swipeUp() }
+        XCTAssertTrue(settings["settings_reset"].waitForExistence(timeout: 3))
+        XCTAssertFalse(settings["settings_note_behavior"].exists)
+    }
+}
+
+@MainActor
+private extension XCUIElement {
+    func selectControl(in app: XCUIApplication) {
+        #if os(macOS)
+        app.activate()
+        _ = app.wait(for: .runningForeground, timeout: 5)
+        click()
+        #else
+        tap()
+        #endif
     }
 }
