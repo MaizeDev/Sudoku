@@ -9,7 +9,6 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var didSetup = false
 
     var body: some View {
         ThemeContainer {
@@ -31,7 +30,19 @@ struct ContentView: View {
             )) {
                 Button("知道了", role: .cancel) {}
             } message: { Text(model.recoveryNotice ?? "") }
-            .onAppear { setupLifecycle() }
+            #if os(iOS)
+            // 短暂失活（如控制中心）不暂停；视图销毁时自动取消订阅。
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                model.handleBackground()
+            }
+            #elseif os(macOS)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+                model.handleBackground()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                model.handleBackground()
+            }
+            #endif
         }
     }
 
@@ -42,26 +53,6 @@ struct ContentView: View {
         } else {
             RootTabView()
         }
-    }
-
-    private func setupLifecycle() {
-        guard !didSetup else { return }
-        didSetup = true
-        let model = self.model
-        #if os(iOS)
-        // 只在进入后台时暂停：截图、下拉控制中心只是短暂失活。
-        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            Task { @MainActor in model.handleBackground() }
-        }
-        #endif
-        #if os(macOS)
-        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
-            Task { @MainActor in model.handleBackground() }
-        }
-        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
-            Task { @MainActor in model.handleBackground() }
-        }
-        #endif
     }
 }
 

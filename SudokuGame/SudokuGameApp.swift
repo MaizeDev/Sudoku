@@ -12,12 +12,23 @@ struct SudokuGameApp: App {
     @StateObject private var model: AppModel
 
     init() {
-        if ProcessInfo.processInfo.environment["SUDOKU_UITEST"] == "1" {
-            // UI 测试使用内存存储 + 内置题库，避免污染真实数据
-            _model = StateObject(wrappedValue: AppModel(repository: LocalRepository(store: MemoryStore())))
-        } else {
-            _model = StateObject(wrappedValue: AppModel.shared)
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        if environment["SUDOKU_UITEST"] == "1" {
+            // 进程重启测试独占测试域，其他 UI 测试使用内存存储。
+            let store: KeyValueStore
+            if let mode = environment["SUDOKU_TEST_RELAUNCH"] {
+                let suite = "com.wheat.SudokuGame.UITests.persistence"
+                if mode == "reset" { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+                store = UserDefaultsStore(suiteName: suite)
+            } else {
+                store = MemoryStore()
+            }
+            _model = StateObject(wrappedValue: AppModel(repository: LocalRepository(store: store)))
+            return
         }
+        #endif
+        _model = StateObject(wrappedValue: AppModel.shared)
     }
 
     var body: some Scene {

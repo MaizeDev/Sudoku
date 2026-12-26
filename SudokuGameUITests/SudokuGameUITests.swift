@@ -32,7 +32,8 @@ final class SudokuGameUITests: XCTestCase {
             NSPredicate(format: "label == %@ OR title == %@ OR identifier == %@", title, title, title)
         ).firstMatch
         #else
-        return app.tabBars.buttons[title]
+        // iPad 的顶部标签按钮不一定有 TabBar 父节点。
+        return app.buttons[title].firstMatch
         #endif
     }
 
@@ -74,6 +75,32 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     #if os(iOS)
+    @MainActor
+    func testBackgroundTerminateAndRestoreNotes() {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["SUDOKU_UITEST": "1", "SUDOKU_TEST_RELAUNCH": "reset"]
+        app.launch()
+        app.buttons["start_EASY"].tap()
+        let cell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 8))
+        let target = app.buttons[cell.identifier]
+        target.tap()
+        app.buttons["tool_notes"].tap()
+        app.buttons["digit_1"].tap()
+        XCTAssertTrue(target.label.contains("笔记 1"))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 6))
+        app.terminate()
+        app.launchEnvironment["SUDOKU_TEST_RELAUNCH"] = "restore"
+        app.launch()
+        XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 8))
+        app.buttons["home_continue"].tap()
+        XCTAssertTrue(target.waitForExistence(timeout: 6))
+        XCTAssertTrue(target.label.contains("笔记 1"))
+        app.buttons["tool_undo"].tap()
+        XCTAssertTrue(target.label.contains("空"))
+    }
+
     @MainActor
     func testAccessibleBoardNotesHistoryAndHint() throws {
         let app = launch()
