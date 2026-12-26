@@ -111,6 +111,10 @@ final class SolverSoundnessTests: XCTestCase {
     func testDailyCycleUsesEveryPuzzleBeforeRepeating() throws {
         let bank = PuzzleBank(puzzles: try loadPuzzles())
         for d in Difficulty.allCases {
+            let legacy = bank.pool(for: d).filter { !$0.puzzleId.hasPrefix("expert_") && !$0.puzzleId.hasPrefix("extreme_") }
+            let oldDate = "2026-12-26"
+            let index = DailyChallenge.pickIndex(dateKey: oldDate, difficulty: d, count: legacy.count)
+            XCTAssertEqual(bank.dailyPuzzle(dateKey: oldDate, difficulty: d), legacy[index])
             let count = bank.pool(for: d).count
             let ids = (0..<count).compactMap { day in
                 bank.dailyPuzzle(dateKey: DateKey.adding(days: day, to: "2026-12-27", timeZone: .gmt), difficulty: d)?.puzzleId

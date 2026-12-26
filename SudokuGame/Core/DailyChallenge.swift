@@ -69,12 +69,15 @@ public enum DailyChallenge {
         // 旧日期保留原题。新日程以固定起点轮换，每轮遍历全部题面才重复。
         let epoch = "2026-12-27"
         let pool = bank.filter {
-            $0.difficulty == difficulty && (dateKey >= epoch || !$0.puzzleId.contains("_002_"))
+            let added = $0.puzzleId.hasPrefix("expert_002_") || $0.puzzleId.hasPrefix("extreme_002_")
+            return $0.difficulty == difficulty && (dateKey >= epoch || !added)
         }.sorted { $0.puzzleId < $1.puzzleId }
         guard !pool.isEmpty else { return nil }
         if dateKey >= epoch, let day = DateKey.dayDistance(from: epoch, to: dateKey, timeZone: .gmt) {
-            let offset = pickIndex(dateKey: epoch, difficulty: difficulty, count: pool.count)
-            return pool[(offset + day) % pool.count]
+            var cycle = pool
+            var rng = SudokuGenerator.RNG(seed: fnv1a("daily-v2|\(difficulty.rawValue)"))
+            rng.shuffle(&cycle)
+            return cycle[day % cycle.count]
         }
         let index = pickIndex(dateKey: dateKey, difficulty: difficulty, count: pool.count)
         return pool[index]
