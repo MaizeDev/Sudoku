@@ -29,13 +29,6 @@ struct GameSettingsSheet: View {
             }
             ScrollView {
                 VStack(spacing: 12) {
-                    group("一键笔记") {
-                        Picker("一键笔记", selection: setting(\.oneClickNoteBehavior)) {
-                            ForEach(NoteBehavior.allCases, id: \.self) { behavior in
-                                Text(behavior.displayName).tag(behavior)
-                            }
-                        }
-                    }
                     group("错误提示") {
                         Picker("错误提示", selection: setting(\.errorCheck)) {
                             Text("立即标红").tag(ErrorCheckMode.realtime)
@@ -72,8 +65,11 @@ struct GameSettingsSheet: View {
 
     private var toggles: some View {
         VStack(spacing: 0) {
-            row("错误上限 3 次", mistakeLimit)
-            Divider()
+            if model.settings.errorCheck == .realtime {
+                Text("立即标红模式下，每局最多出错 3 次。")
+                    .font(.footnote).padding(.vertical, 12)
+                Divider()
+            }
             row("触觉反馈", setting(\.hapticsEnabled))
             Divider()
             row("动画", setting(\.animationsEnabled))
@@ -91,19 +87,6 @@ struct GameSettingsSheet: View {
 
     private var card: some View {
         RoundedRectangle(cornerRadius: 18, style: .continuous).fill(palette.surface)
-    }
-
-    /// 关闭上限需要先过广告门禁。
-    private var mistakeLimit: Binding<Bool> {
-        Binding(
-            get: { model.settings.mistakeLimitEnabled },
-            set: { on in
-                let apply = { @MainActor in
-                    model.settings.mistakeLimitEnabled = on
-                    model.persistSettings()
-                }
-                if on { apply() } else { AdGate.run(.disableMistakeLimit, reward: apply) }
-            })
     }
 
     private func setting<T>(_ key: WritableKeyPath<AppSettings, T>) -> Binding<T> {

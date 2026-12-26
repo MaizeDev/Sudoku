@@ -2,14 +2,14 @@
 //  Services.swift
 //  SudokuGame / Services
 //
-//  音效、触觉、广告位等跨平台服务的集中管理。音效由运行时合成（无外部音频资源）。
+//  音效、触觉等跨平台服务的集中管理。音效由运行时合成（无外部音频资源）。
 //
 
 import Foundation
 import AVFoundation
 #if os(iOS)
 import UIKit
-#else
+#elseif os(macOS)
 import AppKit
 #endif
 
@@ -165,64 +165,5 @@ public final class Haptics {
         #if os(iOS)
         UISelectionFeedbackGenerator().selectionChanged()
         #endif
-    }
-}
-
-// MARK: - 广告预留
-
-/// 广告位预留（目前不接入任何广告 SDK）。
-public protocol AdProvider {
-    var bannerHeight: CGFloat { get }
-    var isAvailable: Bool { get }
-    @MainActor func bannerView() -> AnyView
-}
-
-public struct NoopAdProvider: AdProvider {
-    public let bannerHeight: CGFloat = 0
-    public let isAvailable: Bool = false
-    public init() {}
-    @MainActor public func bannerView() -> AnyView { AnyView(EmptyView()) }
-}
-
-// 占位类型，供协议返回 AnyView 而不强制全局 SwiftUI 依赖到该命名空间。
-import SwiftUI
-
-public struct AdBannerSlot: View {
-    public init() {}
-    public var body: some View {
-        // 未接入 SDK：不占用视觉空间；预留在底部控制区之外。
-        EmptyView()
-    }
-}
-
-// MARK: - 激励广告接口
-
-/// 需要看广告才能换取的功能点。
-enum RewardPlacement { case extraMistake, disableMistakeLimit, oneTapNotes }
-
-/// 接入广告联盟时实现它：广告完整看完返回 true。
-@MainActor protocol RewardedAdProvider {
-    func show(_ placement: RewardPlacement) async -> Bool
-}
-
-/// 尚未接入广告时的占位实现，直接放行。
-struct StubRewardedAdProvider: RewardedAdProvider {
-    func show(_ placement: RewardPlacement) async -> Bool { true }
-}
-
-@MainActor enum AdGate {
-    /// 测试阶段（Debug 构建）直接执行，不出现任何广告提示。
-    #if DEBUG
-    static let isTesting = true
-    #else
-    static let isTesting = false
-    #endif
-    static var provider: any RewardedAdProvider = StubRewardedAdProvider()
-
-    static func run(_ placement: RewardPlacement, reward: @escaping @MainActor () -> Void) {
-        guard !isTesting else { reward(); return }
-        Task { @MainActor in
-            if await provider.show(placement) { reward() }
-        }
     }
 }

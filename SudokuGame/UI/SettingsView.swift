@@ -17,11 +17,6 @@ public struct SettingsView: View {
     public var body: some View {
         Form {
             Section("棋盘") {
-                Picker("一键笔记", selection: $model.settings.oneClickNoteBehavior) {
-                    ForEach(NoteBehavior.allCases, id: \.self) { behavior in
-                        Text(behavior.displayName).tag(behavior)
-                    }
-                }
                 Picker("错误检查", selection: $model.settings.errorCheck) {
                     ForEach(ErrorCheckMode.allCases, id: \.self) { mode in
                         Text(mode.displayName).tag(mode)
@@ -55,6 +50,8 @@ public struct SettingsView: View {
             }
 
             Section("数据") {
+                Text("进度和统计仅保存在本机，不会跨设备同步。")
+                Text("本版无广告，不提供额外机会或一键笔记。每局可用 \(HintPolicy.releaseLimit) 次提示。")
                 Button(role: .destructive) { showResetConfirm = true } label: {
                     Label("重置全部数据", systemImage: "trash")
                 }

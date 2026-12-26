@@ -113,7 +113,6 @@ public struct GameView: View {
                     .padding(.top, gap)
                 Spacer(minLength: 0)
             }
-            AdBannerSlot()
         }
         .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -265,7 +264,7 @@ public struct GameView: View {
 
     // MARK: 侧面板 / 工具行
 
-    /// 次数用完：看广告续一次、重开或放弃。
+    /// 次数用完：重开或放弃。
     private var mistakeOverlay: some View {
         ZStack {
             palette.background.opacity(0.92).ignoresSafeArea()
@@ -274,15 +273,6 @@ public struct GameView: View {
                     .font(.system(size: 44))
                     .foregroundStyle(palette.wrong)
                 Text("错误次数用完了").font(.title2.weight(.bold)).foregroundStyle(palette.textPrimary)
-                Button {
-                    AdGate.run(.extraMistake) {
-                        model.bonusMistakes += 1
-                        model.resume()
-                    }
-                } label: {
-                    Text(AdGate.isTesting ? "再给 1 次机会" : "看广告，再给 1 次").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
                 Button { model.restartCurrentGame(); model.resume() } label: {
                     Text("重新开始").frame(maxWidth: .infinity)
                 }
@@ -358,9 +348,6 @@ public struct GameView: View {
             toolButton(model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
             toolButton("提示 \(s.remainingHints)", "lightbulb", enabled: s.canRequestHint, id: "tool_hint") { model.requestHint(.technique) }
-            toolButton("一键笔记", "square.grid.3x3", enabled: true, id: "tool_autonotes") {
-                AdGate.run(.oneTapNotes) { model.requestAutoNotes() }
-            }
         }
         }
     }

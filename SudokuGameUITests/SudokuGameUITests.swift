@@ -55,6 +55,7 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["digit_1"].exists)
         XCTAssertTrue(app.buttons["game_more"].exists)
+        XCTAssertFalse(app.buttons["tool_autonotes"].exists)
         // 暂停 / 继续
         app.buttons["game_pause"].selectControl(in: app)
         XCTAssertTrue(app.buttons["paused_resume"].waitForExistence(timeout: 5))

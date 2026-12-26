@@ -45,7 +45,6 @@ public final class AppModel: ObservableObject {
     @Published public var isTimerRunning: Bool = false
     @Published public var showCompletionSheet: Bool = false
     @Published public var completionSummary: CompletionSummary? = nil
-    @Published public var showNoteChoiceDialog: Bool = false
     @Published public var showResetConfirm: Bool = false
     @Published public var showAbandonConfirm: Bool = false
     @Published public var pendingNewGameDifficulty: Difficulty? = nil
@@ -53,7 +52,6 @@ public final class AppModel: ObservableObject {
     @Published public var dailySelectedDate: String = DateKey.key(for: Date())
     @Published public var dailyCalendarMonth: Date = Date()
     @Published public var dailySelectedDifficulty: Difficulty = .easy
-    @Published public var syncStatusText: String = "本地已保存"
     @Published public var seenVariantKeys: [String] = []
     @Published public var generatedPuzzles: [Difficulty: [Puzzle]] = [:]
     @Published public var isGeneratingPuzzle: Bool = false
@@ -405,7 +403,6 @@ public final class AppModel: ObservableObject {
         var s = GameSession(puzzle: puzzle, mode: mode, dailyDate: dailyDate, hintLimit: settings.hintLimit)
         s.inputMode = .cellFirst
         s.prepareSolutionSteps()
-        bonusMistakes = 0
         session = s
         rebindTimerAnchor()
         lockedDigit = nil
@@ -483,7 +480,6 @@ public final class AppModel: ObservableObject {
     }
 
     public func restartCurrentGame() {
-        bonusMistakes = 0
         session?.restart()
         rebindTimerAnchor()
         lockedDigit = nil
@@ -741,38 +737,6 @@ public final class AppModel: ObservableObject {
         normalizeLockedDigit()
     }
 
-    public func requestAutoNotes() {
-        guard var s = session, s.status == .playing, !s.isCompleted else { return }
-        let hasExisting = s.notes.contains { $0 != 0 }
-        let before = s.undoStack.count
-        if hasExisting && settings.oneClickNoteBehavior == .fillMissing {
-            _ = s.autoNotes(behavior: .fillMissing, force: true)
-        } else if hasExisting {
-            _ = s.autoNotes(behavior: .overwrite, force: true)
-        } else {
-            _ = s.autoNotes(behavior: settings.oneClickNoteBehavior, force: true)
-        }
-        session = s
-        if s.undoStack.count != before { dismissHint() }
-        normalizeLockedDigit()
-        SoundEffect.shared.play(.place, settings: settings)
-        persistActiveSave()
-        if hasExisting {
-            flashToast("已按设置更新全部合法候选数")
-        }
-    }
-
-    public func applyAutoNotes(behavior: NoteBehavior) {
-        guard var s = session, s.status == .playing, !s.isCompleted else { return }
-        let before = s.undoStack.count
-        _ = s.autoNotes(behavior: behavior, force: true)
-        session = s
-        if s.undoStack.count != before { dismissHint() }
-        normalizeLockedDigit()
-        SoundEffect.shared.play(.place, settings: settings)
-        persistActiveSave()
-    }
-
     // MARK: - 提示（次数由 HintPolicy 决定；提示卡常驻）
 
     /// 请求 1/2/3 级提示。测试阶段不限次数；正式发布每局 3 次（第 4 次被拒绝）。
@@ -816,13 +780,8 @@ public final class AppModel: ObservableObject {
 
     // MARK: 错误次数上限
     static let baseMistakeLimit = 3
-    /// 本局通过广告换来的额外次数。
-    @Published var bonusMistakes = UserDefaults.standard.integer(forKey: "sudoku.v1.bonusMistakes") {
-        didSet { UserDefaults.standard.set(bonusMistakes, forKey: "sudoku.v1.bonusMistakes") }
-    }
     var mistakeLimit: Int? {
-        guard settings.mistakeLimitEnabled, settings.errorCheck == .realtime else { return nil }
-        return Self.baseMistakeLimit + bonusMistakes
+        settings.errorCheck == .realtime ? Self.baseMistakeLimit : nil
     }
     var isOutOfMistakes: Bool {
         guard let limit = mistakeLimit, let s = session, !s.isCompleted else { return false }
