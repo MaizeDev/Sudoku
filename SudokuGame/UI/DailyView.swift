@@ -125,7 +125,7 @@ public struct DailyView: View {
             HStack {
                 Text("选择难度").font(.headline).foregroundStyle(palette.textPrimary)
                 Spacer()
-                if isPast {
+                if isPast && locked == nil {
                     Text("过期日仅主力难度：\(main.displayName)").font(.caption).foregroundStyle(palette.textSecondary)
                 } else if locked != nil {
                     Text("已开始，难度已锁定").font(.caption).foregroundStyle(palette.hint)

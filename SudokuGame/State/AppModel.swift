@@ -923,23 +923,8 @@ public final class AppModel: ObservableObject {
         route = .daily
     }
 
-    /// 根据「今天 / 过去 / 锁定状态」决定默认选中难度。
     public func refreshDailySelectionForDate() {
-        let date = dailySelectedDate
-        let today = todayKey
-        if date == today {
-            // 若今天已有「填过数」的锁定难度对局则用该难度；否则回到主力难度
-            if let s = session, s.mode == .daily, s.dailyDate == date, !s.isCompleted,
-               s.board.string != s.initialBoard.string {
-                dailySelectedDifficulty = s.puzzle.difficulty
-            } else if let locked = dailyLockedDifficulty(dateKey: date) {
-                dailySelectedDifficulty = locked
-            } else {
-                dailySelectedDifficulty = StatsEngine.mainDifficulty(stats: stats)
-            }
-        } else {
-            dailySelectedDifficulty = StatsEngine.mainDifficulty(stats: stats)
-        }
+        dailySelectedDifficulty = dailyLockedDifficulty(dateKey: dailySelectedDate) ?? mainDifficulty
     }
 
     public var dailyDifficultyForSelection: Difficulty {
@@ -950,22 +935,26 @@ public final class AppModel: ObservableObject {
         bank.dailyPuzzle(dateKey: dateKey, difficulty: difficulty)
     }
 
-    /// 当前日期是否可自由切换难度。
+    // 存档在初始化时恢复到 session，避免用滞后的 activeSave 再判定一次。
+    private func unfinishedDaily(_ date: String) -> GameSession? {
+        guard let s = session, s.mode == .daily, s.dailyDate == date, !s.isCompleted else { return nil }
+        return s
+    }
+
     public func dailyLockedDifficulty(dateKey: String) -> Difficulty? {
-        if let s = session, s.mode == .daily, s.dailyDate == dateKey, !s.isCompleted,
-           s.board.string != s.initialBoard.string {
-            return s.puzzle.difficulty
-        }
-        if let a = activeSave, a.mode == GameMode.daily.rawValue, a.dailyDate == dateKey,
-           let p = bank.puzzle(id: a.puzzleId) {
-            if a.filled != p.initialBoard { return p.difficulty }
-        }
-        return nil
+        if let record = dailyRecords[dateKey], record.status == .completed { return record.difficulty }
+        guard let s = unfinishedDaily(dateKey), s.hasBoardProgress else { return nil }
+        return s.puzzle.difficulty
     }
 
     public func startDailyGame(dateKey: String, difficulty: Difficulty) {
         if let existing = dailyRecords[dateKey], existing.status == .completed {
             flashToast("这一天的每日挑战已完成")
+            return
+        }
+        if let s = unfinishedDaily(dateKey), s.hasBoardProgress || s.puzzle.difficulty == difficulty {
+            dailySelectedDifficulty = s.puzzle.difficulty
+            continueGame()
             return
         }
         guard let puzzle = bank.dailyPuzzle(dateKey: dateKey, difficulty: difficulty) else {
@@ -978,8 +967,8 @@ public final class AppModel: ObservableObject {
             return
         }
         loadGame(puzzle: puzzle, mode: .daily, dailyDate: dateKey)
+        dailySelectedDate = dateKey
         dailySelectedDifficulty = difficulty
-        refreshDailySelectionForDate()
         route = .game
     }
 
@@ -998,30 +987,14 @@ public final class AppModel: ObservableObject {
 
     /// 每日页主按钮：继续或开始。
     public func primaryDailyAction() {
-        let date = dailySelectedDate
-        if dailyRecords[date]?.status == .completed {
-            flashToast("这一天的每日挑战已完成")
-            return
-        }
-        if let s = session, s.mode == .daily, s.dailyDate == date, !s.isCompleted,
-           s.hasBoardProgress || s.puzzle.difficulty == dailySelectedDifficulty {
-            route = .game
-            resume()
-            return
-        }
-        startDailyGame(dateKey: date, difficulty: dailySelectedDifficulty)
+        startDailyGame(dateKey: dailySelectedDate, difficulty: dailySelectedDifficulty)
     }
 
     public func dailyRecord(for dateKey: String) -> DailyRecord? { dailyRecords[dateKey] }
 
     public func dailyStatus(for dateKey: String) -> DailyStatus {
         if dailyRecords[dateKey]?.status == .completed { return .completed }
-        if let s = session, s.mode == .daily, s.dailyDate == dateKey, !s.isCompleted,
-           s.board.string != s.initialBoard.string { return .inProgress }
-        if let a = activeSave, a.mode == GameMode.daily.rawValue, a.dailyDate == dateKey, a.status != "COMPLETED" {
-            if let p = bank.puzzle(id: a.puzzleId), a.filled != p.initialBoard { return .inProgress }
-        }
-        return .notStarted
+        return unfinishedDaily(dateKey)?.hasBoardProgress == true ? .inProgress : .notStarted
     }
 
     public func dailyPlayedSeconds(for dateKey: String) -> Int {

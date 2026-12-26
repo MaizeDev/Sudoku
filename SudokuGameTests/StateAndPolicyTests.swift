@@ -498,6 +498,51 @@ final class StateAndPolicyTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testDailyProgressSurvivesNotesHistoryRelaunchAndReplacement() throws {
+        var hard = samplePuzzle()
+        hard.difficulty = .hard
+        hard.puzzleId = "daily_hard"
+        let bank = PuzzleBank(puzzles: [samplePuzzle(), hard])
+        let repo = LocalRepository(store: MemoryStore())
+        let model = AppModel(repository: repo, bank: bank, startTimer: false)
+        let date = DateKey.adding(days: -1, to: model.todayKey)
+        model.startDailyGame(dateKey: date, difficulty: .hard)
+        XCTAssertNil(model.dailyLockedDifficulty(dateKey: date))
+        model.toggleNotesMode()
+        model.selectCell(0)
+        model.selectDigit(4)
+        model.handleBackground()
+        XCTAssertEqual(model.dailyStatus(for: date), .inProgress)
+        XCTAssertEqual(model.dailyLockedDifficulty(dateKey: date), .hard)
+        let restored = AppModel(repository: repo, bank: bank, startTimer: false)
+        restored.dailySelectedDate = date
+        restored.refreshDailySelectionForDate()
+        XCTAssertEqual(restored.dailySelectedDifficulty, .hard)
+        restored.dailySelectedDifficulty = .easy
+        restored.primaryDailyAction()
+        XCTAssertEqual(restored.session?.notes[0], SudokuConstants.bit(4))
+        XCTAssertEqual(restored.session?.puzzle.difficulty, .hard)
+        XCTAssertNil(restored.pendingDaily)
+        restored.selectCell(0)
+        restored.selectDigit(4)
+        XCTAssertEqual(restored.session?.notes[0], 0)
+        XCTAssertEqual(restored.dailyStatus(for: date), .inProgress)
+        restored.undo()
+        restored.undo()
+        XCTAssertTrue(try XCTUnwrap(restored.session).undoStack.isEmpty)
+        XCTAssertEqual(restored.dailyLockedDifficulty(dateKey: date), .hard)
+        restored.openDaily()
+        restored.primaryDailyAction()
+        XCTAssertNotNil(restored.pendingDaily)
+        restored.pendingDaily = nil
+        XCTAssertEqual(restored.session?.dailyDate, date)
+        restored.primaryDailyAction()
+        restored.confirmDailyReplace()
+        XCTAssertEqual(restored.session?.dailyDate, restored.todayKey)
+        XCTAssertEqual(restored.dailyStatus(for: date), .notStarted)
+    }
+
     // MARK: - 填数与笔记
 
     func testManualPlacementClearsOnlyMatchingPeerNotesEvenWithLegacyOptOut() throws {

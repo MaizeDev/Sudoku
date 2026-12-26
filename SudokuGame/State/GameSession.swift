@@ -205,6 +205,7 @@ public struct GameSession: Equatable, Sendable {
     /// 棋盘状态是否已偏离初始盘面（含已填数 / 笔记 / 操作栈）。
     public var hasBoardProgress: Bool {
         board != initialBoard || notes.contains { $0 != 0 } || !undoStack.isEmpty
+            || !redoStack.isEmpty || hintsUsed > 0 || mistakes > 0
     }
 
     /// 选格填入数字（cellFirst 模式 / 键盘输入共用）。
