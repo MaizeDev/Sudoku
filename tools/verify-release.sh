@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 platform=${1:-ios}
 mode=${2:-signed}
-team_identifier=${TEAM_IDENTIFIER:-6N54G8P95}
+team_identifier=${TEAM_IDENTIFIER:-6N54G8P95S}
 case "$platform" in
   ios) destination='generic/platform=iOS'; minimum=MinimumOSVersion ;;
   macos) destination='platform=macOS'; minimum=LSMinimumSystemVersion ;;
