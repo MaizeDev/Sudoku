@@ -100,7 +100,7 @@ struct DigitKeyButton: View {
     private var Visual: some View {
         // 锁定：玻璃底不变，数字变主题色，下方一个圆点。普通选中：整键着色。
         let filled = isSelected && !isLocked
-        return Text(title)
+        Text(title)
             .font(.system(size: compact ? 32 : 30, weight: isLocked ? .heavy : .semibold, design: .rounded))
             .lineLimit(1)
             .minimumScaleFactor(0.6)

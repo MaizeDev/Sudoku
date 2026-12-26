@@ -350,7 +350,6 @@ enum HintExplanation {
         case .skyscraper:
             guard let d = f.digit else { return fallbackArea(name) }
             let isRow = f.units.first.map { $0 < 9 } ?? true
-            let baseText = isRow ? "行" : "列"
             let crossText = isRow ? "列" : "行"
             let bases = f.units.map(HintFacts.unit).joined(separator: "、")
             let lead = "在 \(bases) 里各找数字 \(d) 恰好只剩两处候选的线；它们共用的那一段会搭起“楼身”。"
@@ -670,7 +669,7 @@ enum HintExplanation {
         if let g = f.grid, !f.units.isEmpty {
             let isRow = f.units[0] < 9
             var cov: [Int] = []
-            for c in 0..<81 where g.values[c] == 0 && g.cand[c] & SudokuConstants.bit(d) != 0 && f.units.contains { u in isRow ? c / 9 == u : c % 9 == u - 9 } {
+            for c in 0..<81 where g.values[c] == 0 && g.cand[c] & SudokuConstants.bit(d) != 0 && f.units.contains(where: { u in isRow ? c / 9 == u : c % 9 == u - 9 }) {
                 let cross = isRow ? c % 9 : c / 9
                 let u = (isRow ? 9 : 0) + cross
                 if !cov.contains(u) { cov.append(u) }
@@ -710,7 +709,6 @@ enum HintExplanation {
     // MARK: 2 / 3 级：真实角色 + 前提 → 排除 → 结论
 
     static func reasoning(facts f: HintFacts, level: HintLevel) -> (title: String, lead: String, reasoning: [String], conclusion: String) {
-        let name = f.technique.displayName
         let title = title(level: level, f: f)
         if level == .area {
             let a = areaReasoning(f)
@@ -1189,7 +1187,6 @@ enum HintExplanation {
             if chain.count >= 3 {
                 let first = chain[0], last = chain[chain.count - 1]
                 let linkCount = chain.count - 1
-                let digitLabel = isAIC ? "候选节点" : "数字 \(f.digit.map(String.init) ?? "?")"
                 let lead: String
                 if isAIC && first.cell == last.cell {
                     lead = resultLevel ? "AIC 首尾落在同一格 \(HintFacts.coord(first.cell))：\(first.cell == last.cell ? "\(first.digit) 与 \(last.digit)" : "") 两候选至少一端为真，导致同格其他候选被删。"
@@ -1251,8 +1248,6 @@ enum HintExplanation {
                 let lead = "链证据不足以给出完整路径；先找出该数字在盘面中所有“恰好两处候选”的强链与同数字弱链。"
                 return wrap(lead, ["本步未记录可用的链节点路径（chain 为空或过短），因此不编造具体链接。"], resultLevel ? "" : "下一步：从数字候选出发画强/弱链，寻找奇数长度的交替路径。")
             }
-        case .skyscraper, .swordfish, .jellyfish, .xWing:
-            return wrap("本步缺少鱼/楼结构所需证据。", ["请核对盘面候选。"], "继续检查。")
         }
     }
 
@@ -1279,13 +1274,6 @@ enum HintExplanation {
         } else {
             rs.append("前提②：这 \(k) 格的候选并集为 \(k) 个数字，且每格至少含 2 个候选（本步未附候选表，请数一遍）。")
             rs.append("推理：这些格的填数被限制在并集的 \(k) 个数字里；\(k) 格填满恰好耗掉 \(k) 个数字，\(uText)其他格不能再含其中任何一个。")
-        }
-        if f.grid != nil {
-            let extraDetails = cells.enumerated().map { i, c in
-                let extra = f.elims(c).filter { !union.contains($0) }
-                return "\(HintFacts.coord(c)) \(exact && dsn[i].count > k ? "本身含 \(HintFacts.digitsSet(dsn[i]))" : "候选 \(HintFacts.digitsSet(dsn[i]))")"
-            }.joined(separator: "；")
-            _ = extraDetails
         }
         rs.append("结论：\(uText)中其他格若含 \(HintFacts.digits(union))，这些数字都可以删；被锁定的 \(k) 格彼此怎么排还未确定。")
         return (title, lead, rs, resultLevel ? f.resultText() : "下一步：数这 \(k) 格的候选并集；若并集刚好 \(k) 个数字，再列同单元其他格仍保留哪些这些数字。")
@@ -1366,7 +1354,6 @@ enum HintExplanation {
     static func decomposeALS(_ f: HintFacts, g: CandidateGrid, pattern: [Int]) -> (a: ALSGroup, b: ALSGroup, sharedPortal: Int?, targetD: Int?)? {
         let groups = alsGroups(in: pattern, grid: g)
         guard groups.count >= 2 else { return nil }
-        let elimDigits = Array(Set(f.step.eliminations.flatMap(\.digits))).sorted()
         var best: (score: Int, value: (ALSGroup, ALSGroup, Int?, Int?))?
         let allSet = Set(pattern)
         for i in 0..<groups.count {

@@ -22,17 +22,18 @@ private struct SweepCell: View {
 
     var body: some View {
         let wait = max(delay, 0.001)
+        let accent = palette.accent, onAccent = palette.onAccent
         Color.clear
             .frame(width: size, height: size)
             .keyframeAnimator(initialValue: Phase(), trigger: play) { base, phase in
                 base.overlay {
                     ZStack {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(palette.accent)
+                            .fill(accent)
                             .padding(1)
                         Text("\(digit)")
                             .font(.system(size: size * 0.62, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.onAccent)
+                            .foregroundStyle(onAccent)
                             .scaleEffect(phase.scale)
                     }
                     .opacity(phase.fill)

@@ -15,35 +15,41 @@ import AppKit
 
 // MARK: - 音效
 
-public enum SoundCue: String, CaseIterable {
+public enum SoundCue: String, CaseIterable, Sendable {
     case tap, place, erase, error, hint, lineClear, complete
 }
 
 /// 简单合成音效播放器：每个提示音由一组正弦波短音组成，经 AVAudioPlayer 播放（macOS/iOS 通用）。
 @MainActor
 public final class SoundEffect {
-    private var sessionConfigured = false
     public static let shared = SoundEffect()
-
-    private var players: [SoundCue: AVAudioPlayer] = [:]
-    private var cache: [SoundCue: Data] = [:]
-    private var lastPlayed: [SoundCue: Date] = [:]
-
+    private let playback = AudioPlayback()
     private init() {}
 
     public func play(_ cue: SoundCue, settings: AppSettings) {
         guard settings.soundEnabled else { return }
+        Task { await playback.play(cue) }
+    }
+}
+
+/// 串行准备、激活与播放，避免播放器在主线程隐式激活音频会话。
+private actor AudioPlayback {
+    private var sessionConfigured = false
+    private var players: [SoundCue: AVAudioPlayer] = [:]
+    private var cache: [SoundCue: Data] = [:]
+    private var lastPlayed: [SoundCue: Date] = [:]
+
+    func play(_ cue: SoundCue) {
         // 防止每秒重复音效叠放
         if let last = lastPlayed[cue], Date().timeIntervalSince(last) < 0.03 { return }
         lastPlayed[cue] = Date()
         #if os(iOS)
-        // 只配置一次，并放到后台线程：setActive 在主线程会卡界面。
         if !sessionConfigured {
-            sessionConfigured = true
-            DispatchQueue.global(qos: .userInitiated).async {
-                try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-                try? AVAudioSession.sharedInstance().setActive(true)
-            }
+            do {
+                try AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+                try AVAudioSession.sharedInstance().setActive(true)
+                sessionConfigured = true
+            } catch { return }
         }
         #endif
         guard let data = wavData(for: cue) else { return }

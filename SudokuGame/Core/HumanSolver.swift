@@ -113,7 +113,6 @@ public enum HumanSolver {
                 // 放开下一种技巧（可跳过若干级：rank 越高，跳级越激进，用于生成高阶题）
                 let jump = max(1, bandJump)
                 var next = maxIndex + 1
-                var skipped = 0
                 while next < techniqueOrder.count && !allowed.contains(techniqueOrder[next]) { next += 1 }
                 if jump > 1 {
                     // 选择：从 maxIndex 之后第 jump 个可用技巧开始；若越界则取最后一个
@@ -121,7 +120,6 @@ public enum HumanSolver {
                     for i in (maxIndex + 1)..<techniqueOrder.count where allowed.contains(techniqueOrder[i]) { candidates.append(i) }
                     if candidates.isEmpty { break }
                     next = candidates[min(candidates.count - 1, max(0, jump - 1))]
-                    _ = skipped
                 }
                 if next >= techniqueOrder.count { break }
                 maxIndex = next
