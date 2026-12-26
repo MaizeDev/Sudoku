@@ -223,7 +223,7 @@ public struct DifficultyStats: Codable, Equatable, Sendable {
         return Double(done) / Double(recentAttempts.count)
     }
 
-    /// 合并冲突：以较大值为准（同步去重合并）。
+    /// 兼容旧数据合并：以较大值为准；当前版本仅用于本地迁移，不涉及远端同步。
     public static func merge(_ a: DifficultyStats, _ b: DifficultyStats) -> DifficultyStats {
         var r = a
         r.started = max(a.started, b.started)

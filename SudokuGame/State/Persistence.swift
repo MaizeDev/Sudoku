@@ -3,7 +3,7 @@
 //  SudokuGame / State
 //
 //  本地持久化协议：UserDefaults 实现 + 内存实现（用于预览 / 单测）。
-//  同步设计：SyncPayload 为纯 JSON，后续可接入 CloudKit 私有库。
+//  数据策略：当前版本只使用本机存储，不执行远端同步。
 //
 
 import Foundation
@@ -42,8 +42,7 @@ public enum StoreKeys {
     public static let dailyRecords = "sudoku.v1.dailyRecords"
     public static let recentPuzzleIds = "sudoku.v1.recentPuzzleIds"
     public static let seenVariantKeys = "sudoku.v1.seenVariantKeys"
-    static let all = [settings, save, stats, dailyRecords, recentPuzzleIds, seenVariantKeys, syncUpdatedAt, "sudoku.v1.bonusMistakes"]
-    public static let syncUpdatedAt = "sudoku.v1.syncUpdatedAt"
+    static let all = [settings, save, stats, dailyRecords, recentPuzzleIds, seenVariantKeys, "sudoku.v1.bonusMistakes"]
 }
 
 public struct DailyRecordsFile: Codable, Equatable, Sendable {

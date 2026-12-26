@@ -1007,11 +1007,11 @@ public final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: - 合并同步（预留 CloudKit）
+    // MARK: - 本地数据兼容
 
-    /// 合并远端数据（统计按去重合并；每日记录与设置合并）。
-    public func mergeRemote(stats remoteStats: StatsData, dailyRecords remoteDaily: [String: DailyRecord],
-                            settings remoteSettings: AppSettings? = nil) {
+    /// 保留给旧调用方的本地合并辅助；当前产品不读取或写入远端数据。
+    public func mergeLocalCompatibility(stats remoteStats: StatsData, dailyRecords remoteDaily: [String: DailyRecord],
+                                        settings remoteSettings: AppSettings? = nil) {
         stats = StatsData.merge(stats, remoteStats)
         for (k, v) in remoteDaily {
             if let local = dailyRecords[k], local.status == .completed { continue }
