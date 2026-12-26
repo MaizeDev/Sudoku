@@ -38,7 +38,12 @@ public final class AppModel: ObservableObject {
 
     // MARK: 运行时
     @Published public var route: AppRoute = .home
-    @Published public var session: GameSession? { didSet { scheduleTimer() } }
+    @Published public var session: GameSession? {
+        didSet {
+            if session?.status != .playing { hintPreparation?.cancel() }
+            scheduleTimer()
+        }
+    }
     @Published public var selectedCell: Int? = nil
     @Published public var selectedDigit: Int? = nil
     @Published public var inputMode: GameSession.InputMode = .cellFirst
@@ -104,7 +109,6 @@ public final class AppModel: ObservableObject {
         // 恢复上次对局（若存在且题库还有该题；已完成的存档不再恢复）
         if let save, save.status != "COMPLETED", let puzzle = save.puzzle ?? self.bank.puzzle(id: save.puzzleId) {
             var restored = GameSession(puzzle: puzzle, save: save, hintLimit: self.settings.hintLimit)
-            restored.prepareSolutionSteps()
             // 数字锁不持久化；笔记模式要和界面状态一致。
             if restored.inputMode != .notes { restored.inputMode = .cellFirst }
             // 停在首页时不应计时，点「继续游戏」再恢复。
@@ -304,9 +308,9 @@ public final class AppModel: ObservableObject {
         generate(difficulty, opensGame: true)
     }
 
-    private func generate(_ difficulty: Difficulty, opensGame: Bool) {
+    func generate(_ difficulty: Difficulty, opensGame: Bool, budget: TimeInterval = PuzzleFactory.generationBudget) {
         isGeneratingPuzzle = true
-        generation.start(difficulty, opensGame: opensGame) { [weak self] result in
+        generation.start(difficulty, opensGame: opensGame, budget: budget) { [weak self] result in
             guard let self else { return }
             self.isGeneratingPuzzle = false
             let fresh = result.flatMap { self.seenVariantKeys.contains($0.initialBoard) ? nil : $0 }
@@ -340,13 +344,12 @@ public final class AppModel: ObservableObject {
         activeHint = nil
         var s = GameSession(puzzle: puzzle, mode: mode, dailyDate: dailyDate, hintLimit: settings.hintLimit)
         s.inputMode = .cellFirst
-        s.prepareSolutionSteps()
         session = s
+        prepareHintsIfNeeded()
         rebindTimerAnchor()
         lockedDigit = nil
         modeBeforeNotes = nil
         activeHint = nil
-        hintTask?.cancel()
         selectedCell = nil
         selectedDigit = nil
         inputMode = s.inputMode
@@ -366,6 +369,7 @@ public final class AppModel: ObservableObject {
     public func resume() {
         guard session != nil else { return }
         session?.resume()
+        prepareHintsIfNeeded()
         scheduleTimer()
     }
 
@@ -410,7 +414,6 @@ public final class AppModel: ObservableObject {
         lockedDigit = nil
         modeBeforeNotes = nil
         activeHint = nil
-        hintTask?.cancel()
         selectedCell = nil
         selectedDigit = nil
         inputMode = .cellFirst
@@ -420,6 +423,7 @@ public final class AppModel: ObservableObject {
 
     public func restartCurrentGame() {
         session?.restart()
+        prepareHintsIfNeeded()
         rebindTimerAnchor()
         lockedDigit = nil
         modeBeforeNotes = nil
@@ -428,7 +432,6 @@ public final class AppModel: ObservableObject {
         selectedCell = nil
         showCompletionSheet = false
         activeHint = nil
-        hintTask?.cancel()
         scheduleTimer()
         persistActiveSave()
     }
@@ -726,12 +729,29 @@ public final class AppModel: ObservableObject {
         guard let limit = mistakeLimit, let s = session, !s.isCompleted else { return false }
         return s.mistakes >= limit
     }
-    private var hintTask: Task<Void, Never>? = nil
+    private var hintPreparation: Task<Void, Never>?
+
+    /// 只在进入对局后预热提示，不在启动或读取存档时阻塞主线程。
+    /// 用户先请求提示时，GameSession 可直接从当前候选盘求下一步。
+    private func prepareHintsIfNeeded() {
+        hintPreparation?.cancel()
+        guard let game = session, game.status == .playing, game.solutionSteps == nil else { return }
+        let initial = game.initialBoard
+        hintPreparation = Task.detached(priority: .utility) { [weak self] in
+            let result = HumanSolver.solveFast(initial)
+            guard result.solved, !Task.isCancelled else { return }
+            await self?.cacheHints(result.steps, for: initial)
+        }
+    }
+
+    private func cacheHints(_ steps: [SolveStep], for initial: Board) {
+        guard !Task.isCancelled, session?.initialBoard == initial, session?.status == .playing else { return }
+        // 不能写回任务启动时的旧会话，期间可能已输入、撤回或使用过提示。
+        session?.solutionSteps = steps
+    }
 
     /// 展示/替换提示卡：不设自动消失计时器（旧 12 秒自动清空逻辑已移除）。
     private func showHintBanner(_ result: HintResult) {
-        hintTask?.cancel()
-        hintTask = nil
         hintStage = result.level == .result ? 2 : 0
         activeHint = result
     }
@@ -752,8 +772,6 @@ public final class AppModel: ObservableObject {
 
     /// 用户关闭提示卡（X 按钮 / dismissHint）。也可直接写 activeHint = nil。
     public func dismissHint() {
-        hintTask?.cancel()
-        hintTask = nil
         if activeHint != nil { activeHint = nil }
     }
 
@@ -829,7 +847,6 @@ public final class AppModel: ObservableObject {
         modeBeforeNotes = nil
         inputMode = .cellFirst
         activeHint = nil
-        hintTask?.cancel()
         scheduleTimer()
         route = completionSummary?.mode == .daily ? .daily : .home
     }
@@ -844,7 +861,6 @@ public final class AppModel: ObservableObject {
         selectedDigit = nil
         inputMode = .cellFirst
         activeHint = nil
-        hintTask?.cancel()
         session = nil
         activeSave = nil
         repository.saveGame(nil)
@@ -1028,7 +1044,6 @@ extension AppModel {
         modeBeforeNotes = nil
         inputMode = .cellFirst
         activeHint = nil
-        hintTask?.cancel()
         completionSummary = nil
         showCompletionSheet = false
         hasEverStarted = false

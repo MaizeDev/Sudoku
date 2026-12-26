@@ -589,6 +589,32 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testGenerationTimeoutOpensMatchingInventoryAndBackgroundCancelsReplacement() async throws {
+        var hard = samplePuzzle()
+        hard.puzzleId = "fallback_hard"
+        hard.difficulty = .hard
+        let model = AppModel(repository: LocalRepository(store: MemoryStore()),
+                             bank: PuzzleBank(puzzles: [samplePuzzle(), hard]), startTimer: false)
+        model.generate(.hard, opensGame: true, budget: 0)
+        for _ in 0..<100 where model.isGeneratingPuzzle { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(model.route, .game)
+        XCTAssertEqual(model.session?.puzzle, hard)
+        XCTAssertEqual(model.stats.stats(for: .hard).started, 1)
+        model.selectCell(0)
+        model.selectDigit(4)
+        for _ in 0..<100 where model.session?.solutionSteps == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertNotNil(model.session?.solutionSteps)
+        XCTAssertEqual(model.session?.board[0], 4)
+        model.beginGeneratedGame(difficulty: .easy)
+        model.handleBackground()
+        await Task.yield()
+        XCTAssertFalse(model.generation.isRunning)
+        XCTAssertEqual(model.session?.status, .paused)
+        XCTAssertEqual(model.session?.puzzle, hard)
+        XCTAssertEqual(model.repository.loadSave()?.board[0], 4)
+    }
+
+    @MainActor
     func testInvalidSavesAreQuarantinedWithoutLosingOtherData() throws {
         var session = GameSession(puzzle: samplePuzzle())
         session.toggleNote(digit: 4, at: 0)
