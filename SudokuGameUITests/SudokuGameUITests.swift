@@ -14,10 +14,11 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(viewport: String? = nil) -> XCUIApplication {
+    private func launch(viewport: String? = nil, completedToday: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SUDOKU_UITEST"] = "1"
         app.launchEnvironment["SUDOKU_TEST_VIEWPORT"] = viewport
+        if completedToday { app.launchEnvironment["SUDOKU_TEST_DAILY_COMPLETED"] = "1" }
         #if os(macOS)
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
         #endif
@@ -285,19 +286,74 @@ final class SudokuGameUITests: XCTestCase {
     #endif
 
     @MainActor
+    func testCompletedDailyShowsResultFromDateAndFooter() {
+        let app = launch(completedToday: true)
+        let today = app.buttons["home_daily"]
+        XCTAssertTrue(today.waitForExistence(timeout: 8))
+        XCTAssertTrue(today.label.contains("已完成"))
+        for entry in [today, app.buttons["home_today_action"]] {
+            entry.selectControl(in: app)
+            let result = app.staticTexts["daily_result"]
+            XCTAssertTrue(result.waitForExistence(timeout: 5))
+            XCTAssertTrue(result.label.contains("08:13"))
+            XCTAssertFalse(app.buttons["daily_primary"].exists)
+            app.buttons["daily_close"].selectControl(in: app)
+            XCTAssertTrue(today.waitForExistence(timeout: 5))
+        }
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = "Completed day"
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    #if os(iOS)
+    @MainActor
+    func testDailyStartResumeAndPastReplacementPrompt() {
+        let app = launch()
+        app.buttons["home_today_action"].tap()
+        let start = app.buttons["daily_primary"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = "Start challenge"
+        image.lifetime = .keepAlways
+        add(image)
+        start.tap()
+        let cell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 8))
+        let target = app.buttons[cell.identifier]
+        target.tap()
+        app.buttons["tool_notes"].tap()
+        app.buttons["digit_1"].tap()
+        app.buttons["game_back"].tap()
+        let today = app.buttons["home_daily"]
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        XCTAssertTrue(today.label.contains("进行中"))
+        today.tap()
+        XCTAssertEqual(start.label, "继续挑战")
+        start.tap()
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        XCTAssertTrue(target.label.contains("笔记 1"))
+        app.buttons["game_back"].tap()
+        app.buttons["上个月"].tap()
+        let past = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'calendar_' AND label CONTAINS '未玩'")).firstMatch
+        past.tap()
+        XCTAssertEqual(start.label, "开始挑战")
+        start.tap()
+        XCTAssertTrue(app.buttons["replace_confirm"].waitForExistence(timeout: 5))
+        app.buttons["取消"].tap()
+        XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
+    }
+    #endif
+
+    @MainActor
     func testDailyAndStatsAndSettingsNavigation() {
         let app = launch()
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
         app.buttons["home_daily"].selectControl(in: app)
         XCTAssertTrue(app.buttons["daily_primary"].waitForExistence(timeout: 6))
-        #if os(iOS)
-        XCTAssertTrue(app.staticTexts["每日挑战"].exists || app.navigationBars["每日挑战"].exists)
-        #endif
-        XCTAssertTrue(app.buttons["前一天"].exists)
-        XCTAssertFalse(app.buttons["后一天"].isEnabled)
-        // 回到首页：统一返回按钮
-        XCTAssertTrue(app.buttons["nav_home"].waitForExistence(timeout: 5))
-        app.buttons["nav_home"].selectControl(in: app)
+        app.buttons["daily_cancel"].selectControl(in: app)
+        XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["home_continue"].exists)
         tab("统计", in: app).selectControl(in: app)
         XCTAssertTrue(app.buttons["stats_tab_ALL"].waitForExistence(timeout: 6))
         #if os(iOS)

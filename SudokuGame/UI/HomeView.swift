@@ -8,21 +8,21 @@
 
 import SwiftUI
 
-public struct HomeView: View {
+struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    public init() {}
+    let onSelectDay: (String) -> Void
 
-    public var body: some View {
+    var body: some View {
         GeometryReader { geo in
             let wide = geo.size.width >= 690 && geo.size.width > geo.size.height && !typeSize.isAccessibilitySize
             ScrollView {
                 let layout = wide ? AnyLayout(HStackLayout(spacing: 24))
                                   : AnyLayout(VStackLayout(spacing: 24))
                 layout {
-                    MonthCalendarView()
+                    MonthCalendarView(onSelectDay: onSelectDay)
                     GlassEffectContainer(spacing: 8) { actions }
                 }
                 .padding(.horizontal, 18)

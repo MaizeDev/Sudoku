@@ -14,14 +14,15 @@ struct RootTabView: View {
         case home, stats, settings
     }
 
-    /// 标签选中项由路由推导；每日挑战页归属「首页」。
+    @State private var promptDate: String?
+
     private var selection: Binding<Page> {
         Binding(
             get: {
                 switch model.route {
                 case .stats: return .stats
                 case .settings: return .settings
-                case .home, .calendar, .daily, .game: return .home
+                case .home, .game: return .home
                 }
             },
             set: { page in
@@ -38,11 +39,7 @@ struct RootTabView: View {
         TabView(selection: selection) {
             Tab("首页", systemImage: "house.fill", value: Page.home) {
                 NavigationStack {
-                    if model.route == .daily {
-                        DailyView()
-                    } else {
-                        HomeView()
-                    }
+                    HomeView { promptDate = $0 }
                 }
             }
             Tab("统计", systemImage: "chart.bar.fill", value: Page.stats) {
@@ -50,6 +47,15 @@ struct RootTabView: View {
             }
             Tab("设置", systemImage: "gearshape.fill", value: Page.settings) {
                 NavigationStack { SettingsView() }
+            }
+        }
+        .disabled(promptDate != nil)
+        .accessibilityHidden(promptDate != nil)
+        .overlay {
+            if let key = promptDate {
+                DailyChallengePrompt(dateKey: key, difficulty: model.dailyLockedDifficulty(dateKey: key) ?? model.mainDifficulty) {
+                    promptDate = nil
+                }
             }
         }
     }

@@ -2,7 +2,7 @@
 //  MonthCalendarView.swift
 //  SudokuGame / UI
 //
-//  首页整月日历：点过去或今天的日期进入每日挑战。
+//  首页整月日历：点日期在原地确认挑战或查看成绩。
 //
 
 import SwiftUI
@@ -11,7 +11,11 @@ struct MonthCalendarView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var month = Date()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var today = DateKey.key(for: Date())
+    let onSelectDay: (String) -> Void
+
+    private var month: Date { model.dailyCalendarMonth }
 
     private var calendar: Calendar { Calendar(identifier: .gregorian) }
 
@@ -44,6 +48,19 @@ struct MonthCalendarView: View {
             .background(palette.surface, in: RoundedRectangle(cornerRadius: 28))
         }
         .fixedSize(horizontal: false, vertical: true)
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in refreshToday() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshToday() }
+        }
+    }
+
+    private func refreshToday() {
+        let newDay = model.todayKey
+        guard newDay != today else { return }
+        if DateKey.key(for: month).prefix(7) == today.prefix(7) || month > Date() {
+            model.dailyCalendarMonth = Date()
+        }
+        today = newDay
     }
 
     private var heading: some View {
@@ -78,31 +95,34 @@ struct MonthCalendarView: View {
 
     private func footer(_ dates: [Date]) -> some View {
         let completed = dates.count { model.dailyStatus(for: DateKey.key(for: $0)) == .completed }
-        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                                         : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            Text("已完成 \(completed) 天")
-                .foregroundStyle(palette.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button { model.openDaily() } label: {
-                HStack(spacing: 6) {
-                    Text(todayAction)
-                    Image(systemName: "chevron.right").font(.caption.bold())
-                }
+        let summary = Text("已完成 \(completed) 天").foregroundStyle(palette.textSecondary)
+        let action = Button { onSelectDay(today) } label: {
+            Text(todayAction)
                 .fontWeight(.semibold)
                 .foregroundStyle(palette.accent)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home_today_action")
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                summary.fixedSize()
+                Spacer(minLength: 0)
+                action.fixedSize()
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home_today_action")
+            VStack(alignment: .leading, spacing: 4) {
+                summary
+                action
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.subheadline)
         .padding(.horizontal, 6)
     }
 
     private var todayAction: String {
-        switch model.dailyStatus(for: model.todayKey) {
+        switch model.dailyStatus(for: today) {
         case .notStarted: return "开始今日挑战"
         case .inProgress: return "继续今日挑战"
         case .completed: return "查看今日成绩"
@@ -127,37 +147,36 @@ struct MonthCalendarView: View {
     private var isCurrentMonth: Bool { calendar.isDate(month, equalTo: Date(), toGranularity: .month) }
 
     private func shift(_ delta: Int) {
-        if let d = calendar.date(byAdding: .month, value: delta, to: month) { month = d }
+        if let d = calendar.date(byAdding: .month, value: delta, to: month) { model.dailyCalendarMonth = d }
     }
 
     private func day(_ date: Date) -> some View {
         let key = DateKey.key(for: date)
         let status = model.dailyStatus(for: key)
-        let isToday = key == model.todayKey
-        let isFuture = key > model.todayKey
-        return Button {
-            if isToday {
-                model.openDaily()
-            } else {
-                model.dailySelectedDate = key
-                model.refreshDailySelectionForDate()
-                model.route = .daily
-            }
-        } label: {
+        let isToday = key == today
+        let isFuture = key > today
+        return Button { onSelectDay(key) } label: {
             ZStack {
-                switch status {
-                case .completed:
-                    Circle().fill(palette.accent)
-                case .inProgress:
-                    Circle().fill(palette.accentSoft)
-                case .notStarted:
-                    Circle().fill(.clear)
-                }
-                if isToday { Circle().stroke(palette.accent, lineWidth: 2) }
+                Circle().fill(status == .completed ? palette.accentSoft : .clear)
+                if isToday { Circle().strokeBorder(palette.accent, lineWidth: 1.5) }
                 Text("\(calendar.component(.day, from: date))")
                     .font(.system(.subheadline, design: .rounded).weight(isToday ? .bold : .medium))
-                    .foregroundStyle(status == .completed ? palette.onAccent
-                                     : (isFuture ? palette.textSecondary.opacity(0.4) : palette.textPrimary))
+                    .foregroundStyle(isFuture ? palette.textSecondary.opacity(0.45) : palette.textPrimary)
+                    .offset(y: status == .inProgress ? -2 : 0)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if status == .completed {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(palette.accent)
+                        .background(palette.surface, in: Circle())
+                        .offset(x: 3, y: 2)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if status == .inProgress {
+                    Circle().fill(palette.accent).frame(width: 4, height: 4).padding(.bottom, 4)
+                }
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .frame(maxWidth: 36, maxHeight: 36)
@@ -167,7 +186,7 @@ struct MonthCalendarView: View {
         .buttonStyle(.plain)
         .disabled(isFuture)
         .accessibilityIdentifier(isToday ? "home_daily" : "calendar_\(key)")
-        .accessibilityLabel("\(key) " + statusLabel(status))
+        .accessibilityLabel("\(key) " + (isFuture ? "尚未开放" : statusLabel(status)))
     }
 
     private func statusLabel(_ s: DailyStatus) -> String {

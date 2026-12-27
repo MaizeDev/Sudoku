@@ -14,8 +14,6 @@ import Combine
 public enum AppRoute: Equatable {
     case home
     case game
-    case daily
-    case calendar
     case stats
     case settings
 }
@@ -55,9 +53,7 @@ public final class AppModel: ObservableObject {
     @Published public var pendingNewGameDifficulty: Difficulty? = nil
     @Published var recoveryNotice: String?
     @Published public var toastMessage: String? = nil
-    @Published public var dailySelectedDate: String = DateKey.key(for: Date())
     @Published public var dailyCalendarMonth: Date = Date()
-    @Published public var dailySelectedDifficulty: Difficulty = .easy
     @Published public var seenVariantKeys: [String] = []
     @Published public var generatedPuzzles: [Difficulty: [Puzzle]] = [:]
     @Published public var isGeneratingPuzzle: Bool = false
@@ -116,7 +112,6 @@ public final class AppModel: ObservableObject {
             self.session = restored
             self.inputMode = restored.inputMode
         }
-        self.dailySelectedDifficulty = StatsEngine.mainDifficulty(stats: self.stats)
         self.seenVariantKeys = self.repository.loadSeenVariantKeys()
         if !self.repository.recoveryMessages.isEmpty {
             self.recoveryNotice = self.repository.recoveryMessages.joined(separator: "\n")
@@ -826,17 +821,12 @@ public final class AppModel: ObservableObject {
 
     public func dismissCompletion() {
         showCompletionSheet = false
-        if completionSummary?.mode == .normal {
-            // 完成后清空当前对局存档，返回首页
-            session = nil
-            activeSave = nil
-            repository.saveGame(nil)
-        } else {
-            // 每日完成后也清空当前「进行中」对局，回到每日页
-            session = nil
-            activeSave = nil
-            repository.saveGame(nil)
+        if let key = completionSummary?.dailyDate, let date = DateKey.date(from: key) {
+            dailyCalendarMonth = date
         }
+        session = nil
+        activeSave = nil
+        repository.saveGame(nil)
         selectedCell = nil
         selectedDigit = nil
         lockedDigit = nil
@@ -844,7 +834,7 @@ public final class AppModel: ObservableObject {
         inputMode = .cellFirst
         activeHint = nil
         scheduleTimer()
-        route = completionSummary?.mode == .daily ? .daily : .home
+        route = .home
     }
 
     public func playAgain() {
@@ -865,25 +855,6 @@ public final class AppModel: ObservableObject {
 
     // MARK: - 每日挑战
 
-    public func openDaily() {
-        dailySelectedDate = todayKey
-        dailySelectedDifficulty = dailyDifficultyForSelection
-        refreshDailySelectionForDate()
-        route = .daily
-    }
-
-    public func refreshDailySelectionForDate() {
-        dailySelectedDifficulty = dailyLockedDifficulty(dateKey: dailySelectedDate) ?? mainDifficulty
-    }
-
-    public var dailyDifficultyForSelection: Difficulty {
-        StatsEngine.mainDifficulty(stats: stats)
-    }
-
-    public func dailyPuzzle(dateKey: String, difficulty: Difficulty) -> Puzzle? {
-        bank.dailyPuzzle(dateKey: dateKey, difficulty: difficulty)
-    }
-
     // 存档在初始化时恢复到 session，避免用滞后的 activeSave 再判定一次。
     private func unfinishedDaily(_ date: String) -> GameSession? {
         guard let s = session, s.mode == .daily, s.dailyDate == date, !s.isCompleted else { return nil }
@@ -897,12 +868,16 @@ public final class AppModel: ObservableObject {
     }
 
     public func startDailyGame(dateKey: String, difficulty: Difficulty) {
+        startDailyGame(dateKey: dateKey, difficulty: difficulty, replacing: false)
+    }
+
+    private func startDailyGame(dateKey: String, difficulty: Difficulty, replacing: Bool) {
+        guard DateKey.isValid(dateKey), dateKey <= todayKey else { return }
         if let existing = dailyRecords[dateKey], existing.status == .completed {
             flashToast("这一天的每日挑战已完成")
             return
         }
         if let s = unfinishedDaily(dateKey), s.hasBoardProgress || s.puzzle.difficulty == difficulty {
-            dailySelectedDifficulty = s.puzzle.difficulty
             continueGame()
             return
         }
@@ -912,34 +887,23 @@ public final class AppModel: ObservableObject {
         }
         // 覆盖有进度的对局前先确认。
         if let s = session, !s.isCompleted, s.hasBoardProgress {
-            pendingDaily = (dateKey, difficulty)
-            return
+            guard replacing else {
+                pendingDaily = (dateKey, difficulty)
+                return
+            }
+            // 重新验证日期和题目后再替换，避免确认期间跨日或取题失败丢失存档。
+            StatsEngine.recordAbandoned(difficulty: s.puzzle.difficulty, stats: &stats)
         }
         loadGame(puzzle: puzzle, mode: .daily, dailyDate: dateKey)
-        dailySelectedDate = dateKey
-        dailySelectedDifficulty = difficulty
+        if let date = DateKey.date(from: dateKey) { dailyCalendarMonth = date }
         route = .game
     }
 
     public func confirmDailyReplace() {
         guard let request = pendingDaily else { return }
         pendingDaily = nil
-        if let old = session, !old.isCompleted {
-            StatsEngine.recordAbandoned(difficulty: old.puzzle.difficulty, stats: &stats)
-            repository.saveStats(stats)
-        }
-        session = nil
-        activeSave = nil
-        repository.saveGame(nil)
-        startDailyGame(dateKey: request.dateKey, difficulty: request.difficulty)
+        startDailyGame(dateKey: request.dateKey, difficulty: request.difficulty, replacing: true)
     }
-
-    /// 每日页主按钮：继续或开始。
-    public func primaryDailyAction() {
-        startDailyGame(dateKey: dailySelectedDate, difficulty: dailySelectedDifficulty)
-    }
-
-    public func dailyRecord(for dateKey: String) -> DailyRecord? { dailyRecords[dateKey] }
 
     public func dailyStatus(for dateKey: String) -> DailyStatus {
         if dailyRecords[dateKey]?.status == .completed { return .completed }
@@ -1027,6 +991,7 @@ extension AppModel {
         settings = AppSettings()
         stats = StatsData()
         dailyRecords = [:]
+        dailyCalendarMonth = Date()
         recentPuzzleIds = []
         seenVariantKeys = []
         generatedPuzzles = [:]

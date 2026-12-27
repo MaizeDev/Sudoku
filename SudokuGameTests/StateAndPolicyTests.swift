@@ -611,6 +611,30 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testDailyCompletionReturnsToItsMonthAndCannotBeReplayed() {
+        var puzzle = samplePuzzle()
+        puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
+        let model = AppModel(repository: LocalRepository(store: MemoryStore()),
+                             bank: PuzzleBank(puzzles: [puzzle]), startTimer: false)
+        let past = DateKey.adding(days: -32, to: model.todayKey)
+        model.startDailyGame(dateKey: DateKey.adding(days: 1, to: model.todayKey), difficulty: .easy)
+        XCTAssertNil(model.session)
+        model.startDailyGame(dateKey: past, difficulty: .easy)
+        model.selectCell(0)
+        model.selectDigit(4)
+        model.dismissCompletion()
+        XCTAssertEqual(model.route, .home)
+        XCTAssertEqual(DateKey.key(for: model.dailyCalendarMonth), past)
+        XCTAssertEqual(model.dailyStatus(for: past), .completed)
+        XCTAssertEqual(model.currentStreak, 0)
+        let restored = AppModel(repository: model.repository, bank: model.bank, startTimer: false)
+        XCTAssertEqual(restored.dailyStatus(for: past), .completed)
+        restored.startDailyGame(dateKey: past, difficulty: .easy)
+        XCTAssertNil(restored.session)
+        XCTAssertEqual(restored.route, .home)
+    }
+
+    @MainActor
     func testDailyProgressSurvivesNotesHistoryRelaunchAndReplacement() throws {
         var hard = samplePuzzle()
         hard.difficulty = .hard
@@ -628,11 +652,8 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(model.dailyStatus(for: date), .inProgress)
         XCTAssertEqual(model.dailyLockedDifficulty(dateKey: date), .hard)
         let restored = AppModel(repository: repo, bank: bank, startTimer: false)
-        restored.dailySelectedDate = date
-        restored.refreshDailySelectionForDate()
-        XCTAssertEqual(restored.dailySelectedDifficulty, .hard)
-        restored.dailySelectedDifficulty = .easy
-        restored.primaryDailyAction()
+        XCTAssertEqual(restored.dailyLockedDifficulty(dateKey: date), .hard)
+        restored.startDailyGame(dateKey: date, difficulty: .easy)
         XCTAssertEqual(restored.session?.notes[0], SudokuConstants.bit(4))
         XCTAssertEqual(restored.session?.puzzle.difficulty, .hard)
         XCTAssertNil(restored.pendingDaily)
@@ -644,12 +665,12 @@ final class StateAndPolicyTests: XCTestCase {
         restored.undo()
         XCTAssertTrue(try XCTUnwrap(restored.session).undoStack.isEmpty)
         XCTAssertEqual(restored.dailyLockedDifficulty(dateKey: date), .hard)
-        restored.openDaily()
-        restored.primaryDailyAction()
+        restored.returnHome()
+        restored.startDailyGame(dateKey: restored.todayKey, difficulty: restored.mainDifficulty)
         XCTAssertNotNil(restored.pendingDaily)
         restored.pendingDaily = nil
         XCTAssertEqual(restored.session?.dailyDate, date)
-        restored.primaryDailyAction()
+        restored.startDailyGame(dateKey: restored.todayKey, difficulty: restored.mainDifficulty)
         restored.confirmDailyReplace()
         XCTAssertEqual(restored.session?.dailyDate, restored.todayKey)
         XCTAssertEqual(restored.dailyStatus(for: date), .notStarted)
