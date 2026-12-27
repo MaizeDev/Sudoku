@@ -13,8 +13,6 @@ public struct GameView: View {
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     private var largeText: Bool { typeSize.isAccessibilitySize }
-    /// 结算页稍后弹出，让最后一步的棋盘动画先播完。
-    @State private var completionReady = false
     @State private var showSettings = false
     @FocusState private var focused: Bool
 
@@ -45,17 +43,8 @@ public struct GameView: View {
         #endif
         .background(KeyCaptureView { event in handleKey(event) })
         .onAppear { focused = true }
-        .sheet(isPresented: Binding(
-            get: { model.showCompletionSheet && completionReady },
-            set: { if !$0 { model.showCompletionSheet = false } }
-        )) {
+        .sheet(isPresented: $model.showCompletionSheet) {
             if let summary = model.completionSummary { CompletionSheet(summary: summary) }
-        }
-        .task(id: model.showCompletionSheet) {
-            completionReady = false
-            guard model.showCompletionSheet else { return }
-            try? await Task.sleep(for: .seconds(model.animationsActive ? 1.2 : 0.1))
-            completionReady = true
         }
         .onChange(of: model.inputMode) { _, newValue in
             if var s = model.session { s.inputMode = newValue; model.session = s }

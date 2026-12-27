@@ -587,8 +587,12 @@ public final class AppModel: ObservableObject {
         case .placedCorrect:
             sessionDidMutate(clearHint: true)
             SoundEffect.shared.play(.place, settings: settings)
-            celebration = Celebration.completion(at: cell, board: s.board, solution: s.solution)
-            if s.isCompleted { handleCompletion() } else { persistActiveSave() }
+            if s.isCompleted {
+                handleCompletion(from: cell)
+            } else {
+                celebration = Celebration.completion(at: cell, board: s.board, solution: s.solution)
+                persistActiveSave()
+            }
         case .placedWrong:
             sessionDidMutate(clearHint: true)
             celebration = Celebration(wrongCell: cell)
@@ -704,7 +708,11 @@ public final class AppModel: ObservableObject {
         session = s
         SoundEffect.shared.play(.hint, settings: settings)
         normalizeLockedDigit()
-        if s.isCompleted { handleCompletion() } else { persistActiveSave() }
+        if s.isCompleted {
+            handleCompletion(from: result.step.placements.last?.cell ?? 40)
+            return
+        }
+        persistActiveSave()
         // 提示卡常驻，直到用户关闭或进行棋盘操作；3 级提示自动应用后仍保留卡片供阅读推理。
         showHintBanner(result)
     }
@@ -758,11 +766,15 @@ public final class AppModel: ObservableObject {
         s.applyRevealedHint(hint)
         session = s
         sessionDidMutate(clearHint: true)
+        if s.isCompleted {
+            handleCompletion(from: hint.step.placements.last?.cell ?? 40)
+            return
+        }
         if let p = hint.step.placements.first {
             selectedCell = p.cell
             celebration = Celebration.completion(at: p.cell, board: s.board, solution: s.solution)
         }
-        if s.isCompleted { handleCompletion() } else { persistActiveSave() }
+        persistActiveSave()
     }
 
     /// 用户关闭提示卡（X 按钮 / dismissHint）。也可直接写 activeHint = nil。
@@ -786,7 +798,7 @@ public final class AppModel: ObservableObject {
         public var scoreLines: [ScoreLine] = []
     }
 
-    private func handleCompletion() {
+    private func handleCompletion(from cell: Int) {
         guard let s = session, s.isCompleted else { return }
         let beforeBest = stats.stats(for: s.puzzle.difficulty).bestSeconds
         var summary = CompletionSummary(difficulty: s.puzzle.difficulty, seconds: s.elapsedSeconds,
@@ -817,9 +829,18 @@ public final class AppModel: ObservableObject {
         lockedDigit = nil
         repository.saveStats(stats)
         persistActiveSave()
-        showCompletionSheet = true
+        // 成绩立即落盘，结算页等最后一格的整盘波纹结束再显示。
+        dismissHint()
+        celebration = animationsActive ? .fullBoard(from: cell) : nil
+        showCompletionSheet = celebration == nil
         SoundEffect.shared.play(.complete, settings: settings)
         scheduleTimer()
+    }
+
+    func finishBoardAnimation(id: UUID) {
+        guard session?.isCompleted == true, celebration?.id == id else { return }
+        celebration = nil
+        showCompletionSheet = true
     }
 
     public func dismissCompletion() {

@@ -13,6 +13,19 @@ public struct Celebration: Equatable, Sendable {
     public var wave: [Int: Double] = [:]
     public var wrongCell: Int? = nil
 
+    /// 最后一格：按直线距离扩散，起点在边角或中心时总时长保持一致。
+    static func fullBoard(from origin: Int) -> Celebration {
+        let distances = (0..<81).map { cell in
+            hypot(Double(cell / 9 - origin / 9), Double(cell % 9 - origin % 9))
+        }
+        let farthest = distances.max() ?? 1
+        var result = Celebration()
+        for (cell, distance) in distances.enumerated() {
+            result.wave[cell] = 0.68 * distance / farthest
+        }
+        return result
+    }
+
     /// 落子后刚好全部填对的行 / 列 / 宫，以及刚好填齐的数字；没有则返回 nil。
     static func completion(at cell: Int, board: Board, solution: Board) -> Celebration? {
         var wave: [Int: Double] = [:]

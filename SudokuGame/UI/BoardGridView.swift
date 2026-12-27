@@ -115,7 +115,12 @@ public struct BoardGridView: View {
                                 animate: model.animationsActive, links: model.hintLinks)
                         .accessibilityHidden(true)
                 }
-                if model.animationsActive {
+                if session.isCompleted, let wave = model.celebration {
+                    FinalWaveLayer(wave: wave) { model.finishBoardAnimation(id: wave.id) }
+                        .id(wave.id)
+                        .frame(width: side, height: side)
+                        .accessibilityHidden(true)
+                } else if model.animationsActive && !session.isCompleted {
                     CelebrationLayer(latest: model.celebration, values: session.board.values, cellSize: cellSize)
                         .frame(width: side, height: side)
                         .accessibilityHidden(true)

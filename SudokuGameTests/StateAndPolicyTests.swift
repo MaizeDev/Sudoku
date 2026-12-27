@@ -256,6 +256,46 @@ final class StateAndPolicyTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testLastMoveSavesBeforeWaveAndWaitsForMatchingAnimation() throws {
+        for input in ["manual", "hint", "result", "noMotion"] {
+            var puzzle = samplePuzzle()
+            puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
+            let model = AppModel(repository: LocalRepository(store: MemoryStore()),
+                                 bank: PuzzleBank(puzzles: [puzzle]), startTimer: false)
+            model.settings.reduceMotionFollowsSystem = false
+            model.settings.animationsEnabled = input != "noMotion"
+            model.hapticHandler = { _ in XCTFail("结算、正确填数和提示均不应振动") }
+            model.startNewGame(difficulty: .easy)
+            switch input {
+            case "hint": model.requestHint(.technique); model.applyActiveHint()
+            case "result": model.requestHint(.result)
+            default: model.selectCell(0); model.selectDigit(4)
+            }
+            XCTAssertEqual(model.stats.all.completed, 1)
+            XCTAssertNotNil(model.completionSummary)
+            XCTAssertNil(model.activeHint)
+            if input == "noMotion" {
+                XCTAssertNil(model.celebration)
+                XCTAssertTrue(model.showCompletionSheet)
+                continue
+            }
+            let wave = try XCTUnwrap(model.celebration)
+            XCTAssertEqual(Set(wave.wave.keys), Set(0..<81))
+            XCTAssertEqual(wave.wave[0], 0)
+            XCTAssertEqual(wave.wave[80], wave.wave.values.max())
+            XCTAssertFalse(model.showCompletionSheet)
+            model.finishBoardAnimation(id: UUID())
+            XCTAssertFalse(model.showCompletionSheet)
+            model.finishBoardAnimation(id: wave.id)
+            XCTAssertTrue(model.showCompletionSheet)
+            XCTAssertNil(model.celebration)
+            model.dismissCompletion()
+            model.finishBoardAnimation(id: wave.id)
+            XCTAssertFalse(model.showCompletionSheet)
+        }
+    }
+
     // MARK: - 3. completedDigits
 
     func testCompletedDigitsOnlyWhenAllNineCorrectPositionsFilled() {

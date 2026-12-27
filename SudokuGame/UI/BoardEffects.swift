@@ -7,6 +7,54 @@
 
 import SwiftUI
 
+/// 81 格共用一个动画时钟；最后一个色块褪去后才通知结算。
+struct FinalWaveLayer: View {
+    let wave: Celebration
+    let finished: () -> Void
+    @State private var elapsed = 0.0
+
+    var body: some View {
+        WaveCanvas(delays: wave.wave, elapsed: elapsed)
+            .allowsHitTesting(false)
+            .onAppear {
+                let duration = (wave.wave.values.max() ?? 0) + WaveCanvas.pulse
+                withAnimation(.linear(duration: duration), completionCriteria: .removed) {
+                    elapsed = duration
+                } completion: {
+                    finished()
+                }
+            }
+    }
+}
+
+private struct WaveCanvas: View, Animatable {
+    static let pulse = 0.46
+    @Environment(\.palette) private var palette
+    let delays: [Int: Double]
+    var elapsed: Double
+    var animatableData: Double {
+        get { elapsed }
+        set { elapsed = newValue }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let side = size.width / 9
+            for (cell, delay) in delays {
+                let phase = (elapsed - delay) / Self.pulse
+                guard phase > 0, phase < 1 else { continue }
+                let intensity = sin(phase * .pi)
+                let inset = 1 + (1 - intensity) * side * 0.18
+                let rect = CGRect(x: CGFloat(cell % 9) * side, y: CGFloat(cell / 9) * side,
+                                  width: side, height: side).insetBy(dx: inset, dy: inset)
+                let tile = Path(roundedRect: rect, cornerRadius: side * 0.17)
+                context.fill(tile, with: .color(palette.accent.opacity(0.40 * intensity)))
+                context.stroke(tile, with: .color(palette.accent.opacity(0.65 * intensity)), lineWidth: 1)
+            }
+        }
+    }
+}
+
 /// 色块扫过 + 数字跳动：从落子处依次铺色、放大回弹，再褪去。
 private struct SweepCell: View {
     private struct Phase {
