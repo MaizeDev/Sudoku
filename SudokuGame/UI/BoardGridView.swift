@@ -36,7 +36,8 @@ public struct BoardGridView: View {
 
     /// 高亮数字优先级：锁定数字 > 选中格里的数字 > 键盘上点选的数字。
     private var highlightDigit: Int? {
-        model.lockedDigit ?? selectedValue ?? selectedDigit
+        guard hint == nil, !session.isCompleted, model.settings.digitHighlight != .off else { return nil }
+        return model.lockedDigit ?? selectedValue ?? selectedDigit
     }
 
     private var hintStage: Int { model.hintStage }
@@ -135,13 +136,14 @@ public struct BoardGridView: View {
         let value = Int(session.board.values[cell])
         let given = session.initialBoard.values[cell] != 0
         // 看提示时关掉选中相关高亮，避免和提示颜色混在一起。
-        let focused = hint == nil
+        let focused = hint == nil && !session.isCompleted
         let peer = focused && isPeer(cell)
-        let sameDigit = focused && highlightDigit != nil && value == highlightDigit
         // 锁定数字时，别的数字格不再显示实心选区
         let isSelected = focused && interactive && selectedCell == cell
             && (model.lockedDigit == nil || value == 0 || value == model.lockedDigit)
         let isError = conflicts.contains(cell) || session.isWrong(cell)
+        let style = model.settings.digitHighlight
+        let sameDigit = !isError && !isSelected && value == highlightDigit
         let notesMask = session.notes[cell]
         let hintUnit = lit?.contains(cell) ?? hintUnitCells.contains(cell)
         let isPlacement = hintPlacementCells.contains(cell)
@@ -151,8 +153,11 @@ public struct BoardGridView: View {
 
         ZStack {
             Rectangle()
-                .fill(background(peer: peer, sameDigit: sameDigit, unit: hintUnit, error: isError,
+                .fill(background(peer: peer, sameDigit: sameDigit && style == .fill, unit: hintUnit, error: isError,
                                  soft: lit != nil))
+            if sameDigit && style == .disc {
+                Circle().fill(palette.sameDigitFill).padding(2)
+            }
             // 反白选区叠加内框，不只靠色相区分。
             if isSelected {
                 Rectangle()
@@ -175,8 +180,8 @@ public struct BoardGridView: View {
                 RoundedRectangle(cornerRadius: 4).strokeBorder(digitColor, lineWidth: 1.5).padding(2)
             } else if isPlacement || !elims.isEmpty {
                 Rectangle().strokeBorder(palette.textPrimary, style: StrokeStyle(lineWidth: 2, dash: [4, 2])).padding(2)
-            } else if sameDigit {
-                Circle().strokeBorder(palette.textPrimary, lineWidth: 1).padding(3)
+            } else if sameDigit && style == .outline {
+                Circle().strokeBorder(palette.accent, lineWidth: 1.5).padding(3)
             }
         }
         .overlay(alignment: .topTrailing) {

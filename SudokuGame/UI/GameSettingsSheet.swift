@@ -37,6 +37,14 @@ struct GameSettingsSheet: View {
                             }
                         }
                     }
+                    group("相同数字高亮") {
+                        Picker("相同数字高亮", selection: $model.settings.digitHighlight) {
+                            ForEach(DigitHighlight.allCases, id: \.self) { style in
+                                Text(style.title).tag(style)
+                            }
+                        }
+                        .accessibilityIdentifier("game_digit_highlight")
+                    }
                     toggles
                 }
                 .padding(.bottom, 12)
@@ -45,10 +53,10 @@ struct GameSettingsSheet: View {
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
-        .presentationDetents([.height(430), .large])
+        .presentationDetents([.height(530), .large])
         .presentationDragIndicator(.visible)
         #if os(macOS)
-        .frame(width: 380, height: 420)
+        .frame(width: 380, height: 530)
         #endif
     }
 

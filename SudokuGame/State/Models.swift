@@ -390,8 +390,22 @@ public enum ThemePalette: String, Codable, CaseIterable, Sendable {
     }
 }
 
+public enum DigitHighlight: String, Codable, CaseIterable, Sendable {
+    case fill, disc, outline, off
+
+    var title: String {
+        switch self {
+        case .fill: return "底色"
+        case .disc: return "圆底"
+        case .outline: return "描边"
+        case .off: return "关闭"
+        }
+    }
+}
+
 public struct AppSettings: Codable, Equatable, Sendable {
     public var schemaVersion: Int = 1
+    public var digitHighlight: DigitHighlight = .fill
     public var oneClickNoteBehavior: NoteBehavior = .fillMissing
     /// 错误次数上限（默认开启，3 次）。
     public var mistakeLimitEnabled: Bool = true
@@ -409,7 +423,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, oneClickNoteBehavior, hintLimit, soundEnabled, hapticsEnabled,
+        case schemaVersion, digitHighlight, oneClickNoteBehavior, hintLimit, soundEnabled, hapticsEnabled,
              animationsEnabled, reduceMotionFollowsSystem, themeMode, palette, mistakeLimitEnabled,
              homeDifficultyStyle, lastPickedDifficulty
     }
@@ -422,6 +436,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         mistakeLimitEnabled = try c.decodeIfPresent(Bool.self, forKey: .mistakeLimitEnabled) ?? true
+        digitHighlight = (try? c.decode(DigitHighlight.self, forKey: .digitHighlight)) ?? .fill
         oneClickNoteBehavior = try c.decodeIfPresent(NoteBehavior.self, forKey: .oneClickNoteBehavior) ?? .fillMissing
         hintLimit = try c.decodeIfPresent(Int.self, forKey: .hintLimit) ?? 3
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true

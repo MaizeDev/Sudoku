@@ -42,6 +42,21 @@ final class StateAndPolicyTests: XCTestCase {
         return AppModel(repository: repo, bank: bank, startTimer: startTimer)
     }
 
+    func testDigitHighlightPersistsAndUnknownStylesPreserveOtherSettings() throws {
+        let decoder = JSONDecoder()
+        for json in [#"{"soundEnabled":false}"#, #"{"digitHighlight":"future","soundEnabled":false}"#] {
+            let settings = try decoder.decode(AppSettings.self, from: Data(json.utf8))
+            XCTAssertEqual(settings.digitHighlight, .fill)
+            XCTAssertFalse(settings.soundEnabled)
+        }
+        var settings = AppSettings()
+        for style in DigitHighlight.allCases {
+            settings.digitHighlight = style
+            let data = try JSONEncoder().encode(settings)
+            XCTAssertEqual(try decoder.decode(AppSettings.self, from: data), settings)
+        }
+    }
+
     // MARK: - 1. HintPolicy 阶段策略
 
     func testHintPolicyDefaultsToRelease() {

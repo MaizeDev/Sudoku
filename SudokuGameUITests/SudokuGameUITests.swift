@@ -110,6 +110,11 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 8))
         capture("Game")
         more.tap()
+        let styles = app.segmentedControls["game_digit_highlight"]
+        XCTAssertTrue(styles.buttons["底色"].waitForExistence(timeout: 5))
+        XCTAssertTrue(styles.buttons["底色"].isSelected)
+        styles.buttons["圆底"].tap()
+        XCTAssertTrue(styles.buttons["圆底"].isSelected)
         let limit = app.switches["game_mistake_limit"].firstMatch
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
         XCTAssertEqual(limit.value as? String, "1")
@@ -117,6 +122,10 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertEqual(limit.value as? String, "0")
         capture("Settings")
         app.buttons["game_settings_close"].tap()
+        let given = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '给定数字'")).firstMatch
+        given.tap()
+        XCTAssertTrue(given.isSelected)
+        capture("Highlight")
         app.buttons["game_back"].tap()
         XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
         capture("Resume")

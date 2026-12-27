@@ -68,7 +68,7 @@ public struct Palette {
     public static func resolved(palette: ThemePalette, scheme: ColorScheme) -> Palette {
         let dark = scheme == .dark
         return dark
-            ? Palette(accent: 0x7DB1FF, user: 0x8ABAFF, note: 0xC3CAD8, wrong: 0xFF8791, hint: 0xF2C14E, background: 0x161A22, surface: 0x222835, surfaceAlt: 0x2D3443, gridLine: 0x454D5E, gridStrong: 0x929BAE, selected: 0x7DB1FF, peer: 0x2C374B, same: 0x45648F, wrongFill: 0x573740, text: 0xE9EDF5, textSecondary: 0xAFB7C6, onAccent: 0x10141C, chainWeak: 0xF2A65A)
-            : Palette(accent: 0x2563EB, user: 0x2563EB, note: 0x646B78, wrong: 0xCC2F3C, hint: 0xB7791F, background: 0xF3F4F7, surface: 0xFFFFFF, surfaceAlt: 0xECEEF3, gridLine: 0xE1E1E2, gridStrong: 0x8B8C90, selected: 0x2563EB, peer: 0xEEF3FD, same: 0xBED0F9, wrongFill: 0xF7DEE0, text: 0x171A21, textSecondary: 0x646B78, onAccent: 0xFFFFFF, chainWeak: 0xC05A10)
+            ? Palette(accent: 0x7DB1FF, user: 0x8ABAFF, note: 0xC3CAD8, wrong: 0xFF8791, hint: 0xF2C14E, background: 0x161A22, surface: 0x222835, surfaceAlt: 0x2D3443, gridLine: 0x454D5E, gridStrong: 0x929BAE, selected: 0x7DB1FF, peer: 0x34445D, same: 0x45648F, wrongFill: 0x573740, text: 0xE9EDF5, textSecondary: 0xAFB7C6, onAccent: 0x10141C, chainWeak: 0xF2A65A)
+            : Palette(accent: 0x2563EB, user: 0x2563EB, note: 0x646B78, wrong: 0xCC2F3C, hint: 0xB7791F, background: 0xF3F4F7, surface: 0xFFFFFF, surfaceAlt: 0xECEEF3, gridLine: 0xE1E1E2, gridStrong: 0x8B8C90, selected: 0x2563EB, peer: 0xDEE9FC, same: 0xBED0F9, wrongFill: 0xF7DEE0, text: 0x171A21, textSecondary: 0x646B78, onAccent: 0xFFFFFF, chainWeak: 0xC05A10)
     }
 }
