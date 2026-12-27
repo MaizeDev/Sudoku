@@ -354,20 +354,6 @@ public struct DailyRecord: Codable, Equatable, Sendable {
 
 // MARK: - 设置
 
-public enum ErrorCheckMode: String, Codable, CaseIterable, Sendable {
-    case realtime = "REALTIME"
-    case onComplete = "ON_COMPLETE"
-    case off = "OFF"
-
-    public var displayName: String {
-        switch self {
-        case .realtime: return "实时标红冲突"
-        case .onComplete: return "仅完成时检查"
-        case .off: return "关闭错误检查"
-        }
-    }
-}
-
 public enum NoteBehavior: String, Codable, CaseIterable, Sendable {
     case overwrite = "OVERWRITE"
     case fillMissing = "FILL_MISSING"
@@ -407,7 +393,6 @@ public enum ThemePalette: String, Codable, CaseIterable, Sendable {
 public struct AppSettings: Codable, Equatable, Sendable {
     public var schemaVersion: Int = 1
     public var oneClickNoteBehavior: NoteBehavior = .fillMissing
-    public var errorCheck: ErrorCheckMode = .realtime
     /// 错误次数上限（默认开启，3 次）。
     public var mistakeLimitEnabled: Bool = true
     public var hintLimit: Int = 3
@@ -424,7 +409,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, oneClickNoteBehavior, errorCheck, hintLimit, soundEnabled, hapticsEnabled,
+        case schemaVersion, oneClickNoteBehavior, hintLimit, soundEnabled, hapticsEnabled,
              animationsEnabled, reduceMotionFollowsSystem, themeMode, palette, mistakeLimitEnabled,
              homeDifficultyStyle, lastPickedDifficulty
     }
@@ -438,7 +423,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         mistakeLimitEnabled = try c.decodeIfPresent(Bool.self, forKey: .mistakeLimitEnabled) ?? true
         oneClickNoteBehavior = try c.decodeIfPresent(NoteBehavior.self, forKey: .oneClickNoteBehavior) ?? .fillMissing
-        errorCheck = try c.decodeIfPresent(ErrorCheckMode.self, forKey: .errorCheck) ?? .realtime
         hintLimit = try c.decodeIfPresent(Int.self, forKey: .hintLimit) ?? 3
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true

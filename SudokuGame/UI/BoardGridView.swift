@@ -16,17 +16,15 @@ public struct BoardGridView: View {
     let selectedDigit: Int?
     let hint: HintResult?
     let conflicts: Set<Int>
-    let errorCheck: ErrorCheckMode
     var interactive: Bool = true
 
     public init(session: GameSession, selectedCell: Int?, selectedDigit: Int?, hint: HintResult?,
-                conflicts: Set<Int>, errorCheck: ErrorCheckMode, interactive: Bool = true) {
+                conflicts: Set<Int>, interactive: Bool = true) {
         self.session = session
         self.selectedCell = selectedCell
         self.selectedDigit = selectedDigit
         self.hint = hint
         self.conflicts = conflicts
-        self.errorCheck = errorCheck
         self.interactive = interactive
     }
 
@@ -40,8 +38,6 @@ public struct BoardGridView: View {
     private var highlightDigit: Int? {
         model.lockedDigit ?? selectedValue ?? selectedDigit
     }
-
-    private var isBoardFull: Bool { !session.board.values.contains(0) }
 
     private var hintStage: Int { model.hintStage }
 
@@ -145,10 +141,7 @@ public struct BoardGridView: View {
         // 锁定数字时，别的数字格不再显示实心选区
         let isSelected = focused && interactive && selectedCell == cell
             && (model.lockedDigit == nil || value == 0 || value == model.lockedDigit)
-        // 实时模式：冲突与错值立即标红；仅完成时检查：盘面填满后才标出错值。
-        let wrongValue = value != 0 && !given && session.isWrong(cell)
-        let isError = (errorCheck == .realtime && (conflicts.contains(cell) || wrongValue))
-            || (errorCheck == .onComplete && isBoardFull && wrongValue)
+        let isError = conflicts.contains(cell) || session.isWrong(cell)
         let notesMask = session.notes[cell]
         let hintUnit = lit?.contains(cell) ?? hintUnitCells.contains(cell)
         let isPlacement = hintPlacementCells.contains(cell)

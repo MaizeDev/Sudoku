@@ -175,7 +175,7 @@ public struct GameSession: Equatable, Sendable {
         return false
     }
 
-    /// 当前实时冲突的格子集合（错误检查 = 实时 时用于标红）。
+    /// 当前需要标红的冲突格子。
     public var conflictCells: Set<Int> {
         var result = Set<Int>()
         for u in SudokuConstants.units {

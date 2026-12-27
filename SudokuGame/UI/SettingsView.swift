@@ -22,11 +22,8 @@ public struct SettingsView: View {
                         Text(behavior.displayName).tag(behavior)
                     }
                 }
-                Picker("错误检查", selection: $model.settings.errorCheck) {
-                    ForEach(ErrorCheckMode.allCases, id: \.self) { mode in
-                        Text(mode.displayName).tag(mode)
-                    }
-                }
+                Toggle("错误次数限制（\(AppModel.baseMistakeLimit) 次）", isOn: $model.settings.mistakeLimitEnabled)
+                    .accessibilityIdentifier("settings_mistake_limit")
             }
 
             Section("反馈") {

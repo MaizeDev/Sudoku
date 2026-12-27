@@ -452,7 +452,7 @@ public final class AppModel: ObservableObject {
         Haptics.shared.select(settings: settings)
         if let d = lockedDigit {
             selectedCell = cell
-            // 锁数字模式下只填空格（实时检查时也可改正标红的错数），已填的数字只选中不覆盖。
+            // 锁定数字时只填空格或改正错数，其他数字只选中不覆盖。
             guard canFill(cell, in: s) else { return }
             applyInput(digit: d, at: cell)
             return
@@ -474,7 +474,7 @@ public final class AppModel: ObservableObject {
 
     private func canFill(_ cell: Int, in s: GameSession) -> Bool {
         guard s.initialBoard.values[cell] == 0 else { return false }
-        return s.board.values[cell] == 0 || (settings.errorCheck == .realtime && s.isWrong(cell))
+        return s.board.values[cell] == 0 || s.isWrong(cell)
     }
 
     public func selectDigit(_ digit: Int) {
@@ -583,20 +583,13 @@ public final class AppModel: ObservableObject {
             Haptics.shared.tap(settings: settings)
             celebration = Celebration.completion(at: cell, board: s.board, solution: s.solution)
             if celebration != nil { Haptics.shared.success(settings: settings) }
-            if s.isCompleted { handleCompletion() } else { persistActiveSave(); reportIfFullButWrong(s) }
+            if s.isCompleted { handleCompletion() } else { persistActiveSave() }
         case .placedWrong:
             sessionDidMutate(clearHint: true)
-            // 只有实时模式才用声音 / 震动暴露对错。
-            if settings.errorCheck == .realtime {
-                celebration = Celebration(wrongCell: cell)
-                SoundEffect.shared.play(.error, settings: settings)
-                Haptics.shared.error(settings: settings)
-            } else {
-                SoundEffect.shared.play(.place, settings: settings)
-                Haptics.shared.tap(settings: settings)
-            }
+            celebration = Celebration(wrongCell: cell)
+            SoundEffect.shared.play(.error, settings: settings)
+            Haptics.shared.error(settings: settings)
             persistActiveSave()
-            reportIfFullButWrong(s)
         case .ignored:
             SoundEffect.shared.play(.tap, settings: settings)
             Haptics.shared.tap(settings: settings)
@@ -606,11 +599,6 @@ public final class AppModel: ObservableObject {
             Haptics.shared.tap(settings: settings)
             persistActiveSave()
         }
-    }
-
-    private func reportIfFullButWrong(_ s: GameSession) {
-        guard settings.errorCheck == .onComplete, !s.board.values.contains(0) else { return }
-        flashToast("还有填错的数字，已标红")
     }
 
     public func eraseSelected() {
@@ -731,7 +719,7 @@ public final class AppModel: ObservableObject {
     // MARK: 错误次数上限
     static let baseMistakeLimit = 3
     var mistakeLimit: Int? {
-        settings.errorCheck == .realtime ? Self.baseMistakeLimit : nil
+        settings.mistakeLimitEnabled ? Self.baseMistakeLimit : nil
     }
     var isOutOfMistakes: Bool {
         guard let limit = mistakeLimit, let s = session, !s.isCompleted else { return false }

@@ -686,17 +686,17 @@ final class SudokuGameTests: XCTestCase {
 
     func testSettingsCodable() throws {
         var s = AppSettings()
-        s.errorCheck = .off
+        s.mistakeLimitEnabled = false
         s.themeMode = .dark
         s.hintLimit = 7
         let data = try JSONEncoder().encode(s)
         let back = try JSONDecoder().decode(AppSettings.self, from: data)
-        XCTAssertEqual(back.errorCheck, .off)
+        XCTAssertFalse(back.mistakeLimitEnabled)
         XCTAssertEqual(back.themeMode, .dark)
         XCTAssertEqual(back.hintLimit, 7)
         // 缺字段
         let minimal = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
-        XCTAssertEqual(minimal.errorCheck, .realtime)
+        XCTAssertTrue(minimal.mistakeLimitEnabled)
         XCTAssertEqual(minimal.hintLimit, 3)
     }
 }

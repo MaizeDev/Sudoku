@@ -128,8 +128,7 @@ public struct GameView: View {
 
     private func board(_ s: GameSession) -> some View {
         BoardGridView(session: s, selectedCell: model.selectedCell, selectedDigit: model.selectedDigit,
-                      hint: model.activeHint, conflicts: s.conflictCells,
-                      errorCheck: model.settings.errorCheck)
+                      hint: model.activeHint, conflicts: s.conflictCells)
     }
 
     // MARK: 顶栏
@@ -175,13 +174,12 @@ public struct GameView: View {
     }
 
     private func statsBar(_ s: GameSession) -> some View {
-        let realtime = model.settings.errorCheck == .realtime
         let layout = largeText ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             stat("用时", TimeText.format(s.elapsedSeconds), id: "game_timer")
-            stat("错误", !realtime ? "--" : model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)",
-                 color: realtime && s.mistakes > 0 ? palette.wrong : palette.textPrimary, id: "game_mistakes")
-            stat("得分", realtime ? "\(liveScore(s))" : "--", color: palette.accent, id: "game_score")
+            stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)",
+                 color: s.mistakes > 0 ? palette.wrong : palette.textPrimary, id: "game_mistakes")
+            stat("得分", "\(liveScore(s))", color: palette.accent, id: "game_score")
         }
         .padding(.vertical, 4)
     }

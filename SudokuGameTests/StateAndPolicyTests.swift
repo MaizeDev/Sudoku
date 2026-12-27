@@ -389,6 +389,32 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testMistakeLimitOnlyControlsBlockingNotFeedbackOrCounting() {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        XCTAssertEqual(model.mistakeLimit, 3)
+        model.selectCell(0)
+        for digit in [1, 2, 3] { model.selectDigit(digit) }
+        XCTAssertTrue(model.isOutOfMistakes)
+        model.selectDigit(4)
+        XCTAssertEqual(model.session?.board.values[0], 3)
+        model.settings.mistakeLimitEnabled = false
+        XCTAssertFalse(model.repository.loadSettings().mistakeLimitEnabled)
+        XCTAssertNil(model.mistakeLimit)
+        XCTAssertFalse(model.isOutOfMistakes)
+        model.selectDigit(5)
+        XCTAssertEqual(model.session?.mistakes, 4)
+        XCTAssertTrue(model.session?.isWrong(0) == true)
+        XCTAssertEqual(model.celebration?.wrongCell, 0)
+        model.lockDigit(4)
+        model.selectCell(0)
+        XCTAssertEqual(model.session?.board.values[0], 4)
+        XCTAssertTrue(model.session?.isWrong(0) == false)
+        model.settings.mistakeLimitEnabled = true
+        XCTAssertTrue(model.isOutOfMistakes)
+    }
+
+    @MainActor
     func testAutoNotesRespectsPreferenceAndUndoesAsOneStep() throws {
         let model = makeModel(startTimer: false)
         model.startNewGame(difficulty: .easy)
@@ -816,13 +842,14 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertFalse(settings.soundEnabled)
         let data = try JSONEncoder().encode(settings)
         let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(saved["errorCheck"])
         XCTAssertNil(saved["autoClearNotes"])
         XCTAssertNil(saved["soundVolume"])
         XCTAssertNil(saved["showBottomKeypad"])
         // 缺字段的极简 JSON 用默认值。
         let minimal = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         XCTAssertEqual(minimal.hintLimit, 3)
-        XCTAssertEqual(minimal.errorCheck, .realtime)
+        XCTAssertTrue(minimal.mistakeLimitEnabled)
         // 回存再读不丢。
         let repo = LocalRepository(store: MemoryStore())
         repo.saveSettings(settings)
@@ -899,7 +926,7 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(decoded.palette, .ocean, "未知色板回落默认")
         XCTAssertFalse(decoded.soundEnabled, "其余字段不得因主题未知而丢失")
         XCTAssertFalse(decoded.animationsEnabled)
-        XCTAssertEqual(decoded.errorCheck, .off)
+        XCTAssertTrue(decoded.mistakeLimitEnabled)
         XCTAssertEqual(decoded.hintLimit, 7)
     }
 

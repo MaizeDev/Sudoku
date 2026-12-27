@@ -37,13 +37,6 @@ struct GameSettingsSheet: View {
                             }
                         }
                     }
-                    group("错误提示") {
-                        Picker("错误提示", selection: setting(\.errorCheck)) {
-                            Text("立即标红").tag(ErrorCheckMode.realtime)
-                            Text("填满再查").tag(ErrorCheckMode.onComplete)
-                            Text("关闭").tag(ErrorCheckMode.off)
-                        }
-                    }
                     toggles
                 }
                 .padding(.bottom, 12)
@@ -74,14 +67,17 @@ struct GameSettingsSheet: View {
 
     private var toggles: some View {
         VStack(spacing: 0) {
-            if model.settings.errorCheck == .realtime {
-                Text("立即标红模式下，每局最多出错 3 次。")
-                    .font(.footnote).padding(.vertical, 12)
-                Divider()
-            }
-            row("触觉反馈", setting(\.hapticsEnabled))
+            row("错误次数限制（\(AppModel.baseMistakeLimit) 次）", $model.settings.mistakeLimitEnabled)
+                .accessibilityIdentifier("game_mistake_limit")
+            Text("填错时立即标红。关闭限制后，错误仍会计数，但不会中断游戏。")
+                .font(.footnote)
+                .foregroundStyle(palette.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 12)
             Divider()
-            row("动画", setting(\.animationsEnabled))
+            row("触觉反馈", $model.settings.hapticsEnabled)
+            Divider()
+            row("动画", $model.settings.animationsEnabled)
         }
         .padding(.horizontal, 14)
         .background(card)
@@ -98,8 +94,4 @@ struct GameSettingsSheet: View {
         RoundedRectangle(cornerRadius: 18, style: .continuous).fill(palette.surface)
     }
 
-    private func setting<T>(_ key: WritableKeyPath<AppSettings, T>) -> Binding<T> {
-        Binding(get: { model.settings[keyPath: key] },
-                set: { model.settings[keyPath: key] = $0; model.persistSettings() })
-    }
 }
