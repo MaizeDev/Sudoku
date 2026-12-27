@@ -91,16 +91,24 @@ public struct GameView: View {
             .scrollBounceBehavior(.basedOnSize)
         } else {
             let side = min(660, max(0, size.width - 16))
-            let gap = min(32, max(8, (size.height - side - 260) / 4))
+            // 对局不显示标签栏，但数字键下方仍留出一整行，避开系统手势区。
+            #if os(iOS)
+            let bottomSpace: CGFloat = model.activeHint == nil ? 64 : 8
+            #else
+            let bottomSpace: CGFloat = 8
+            #endif
             ScrollView {
-                VStack(spacing: gap) {
-                    topBar(s, spacing: gap).padding(.horizontal, 6)
+                VStack(spacing: 0) {
+                    topBar(s, spacing: 12).padding(.horizontal, 6)
+                    Spacer(minLength: 12)
                     board(s).frame(width: side, height: side)
+                    Spacer(minLength: 8)
                     controls(s, compact: !largeText && size.width >= 375)
                 }
-                .frame(maxWidth: 660)
+                .frame(maxWidth: 660, minHeight: max(0, size.height - bottomSpace - 8))
                 .padding(.horizontal, 8)
-                .padding(.vertical, 8)
+                .padding(.top, 8)
+                .padding(.bottom, bottomSpace)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -113,9 +121,11 @@ public struct GameView: View {
             HintPanelView(hint: hint, onClose: model.dismissHint)
                 .padding(.horizontal, 4)
         } else {
-            lockSlot
-            toolRow(s)
-            numPad(s, compact: compact)
+            VStack(spacing: 8) {
+                lockSlot
+                toolRow(s)
+                numPad(s, compact: compact)
+            }
         }
     }
 
@@ -292,18 +302,33 @@ public struct GameView: View {
             toolButton(model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
             toolButton("一键笔记", "square.grid.3x3", enabled: true, id: "tool_autonotes") { model.requestAutoNotes() }
-            toolButton("提示 \(s.remainingHints)", "lightbulb", enabled: s.canRequestHint, id: "tool_hint") { model.requestHint(.technique) }
+            toolButton("提示", "lightbulb", enabled: s.canRequestHint, badge: s.remainingHints, id: "tool_hint") {
+                model.requestHint(.technique)
+            }
                 .accessibilityLabel("提示，剩余 \(s.remainingHints) 次")
         }
     }
 
     private func toolButton(_ title: String, _ symbol: String, enabled: Bool, active: Bool = false,
-                            id: String, action: @escaping () -> Void) -> some View {
+                            badge: Int? = nil, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
-                    .frame(height: 22)
+                    .frame(width: 24, height: 22)
+                    .overlay(alignment: .topTrailing) {
+                        if let badge, badge > 0 {
+                            Text("\(badge)")
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                                .frame(width: 18, height: 18)
+                                .background(.red, in: Circle())
+                                .offset(x: 9, y: -8)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 Text(title).font(.caption.weight(.medium))
+                    .lineLimit(typeSize >= .xxLarge ? nil : 1)
+                    .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)

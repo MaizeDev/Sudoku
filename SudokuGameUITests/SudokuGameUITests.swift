@@ -120,6 +120,28 @@ final class SudokuGameUITests: XCTestCase {
 
     #if os(iOS)
     @MainActor
+    func testPhoneKeypadClearanceAndUnlockInNotes() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let app = launch()
+        app.buttons["start_EASY"].tap()
+        let one = app.buttons["digit_1"]
+        XCTAssertTrue(one.waitForExistence(timeout: 8))
+        XCTAssertGreaterThanOrEqual(app.frame.maxY - one.frame.maxY, 64)
+        XCTAssertTrue(app.buttons["tool_hint"].label.contains("剩余 3 次"))
+        one.press(forDuration: 0.8)
+        XCTAssertTrue(one.isSelected)
+        let notes = app.buttons["tool_notes"]
+        notes.tap()
+        one.tap()
+        notes.tap()
+        for digit in [2, 3] {
+            let key = app.buttons["digit_\(digit)"]
+            key.tap()
+            XCTAssertFalse(key.isSelected)
+        }
+    }
+
+    @MainActor
     func testRotationKeepsSelectionAndControls() {
         let device = XCUIDevice.shared
         defer { device.orientation = .portrait }
