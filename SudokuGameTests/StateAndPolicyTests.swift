@@ -389,6 +389,31 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testAutoNotesRespectsPreferenceAndUndoesAsOneStep() throws {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.selectCell(0)
+        model.toggleNotesMode()
+        model.selectDigit(9) // 同行已有 9，只有覆盖模式应删去这条手写笔记。
+        let manual = try XCTUnwrap(model.session?.notes)
+        let candidates = try XCTUnwrap(model.session?.board.candidates(addGivenDigit: false))
+        model.requestAutoNotes()
+        XCTAssertEqual(model.session?.notes[0], manual[0] | candidates[0])
+        model.requestAutoNotes()
+        model.undo()
+        XCTAssertEqual(model.session?.notes, manual)
+        model.settings.oneClickNoteBehavior = .overwrite
+        model.requestAutoNotes()
+        XCTAssertEqual(model.session?.notes[0], candidates[0])
+        XCTAssertEqual(model.session?.notes[1], 0)
+        XCTAssertEqual(model.session?.hintsUsed, 0)
+        model.undo()
+        XCTAssertEqual(model.session?.notes, manual)
+        model.redo()
+        XCTAssertEqual(model.session?.notes[0], candidates[0])
+    }
+
+    @MainActor
     func testUnlockWhileTakingNotesRestoresCellFirstWithoutStickyKeys() {
         let model = makeModel(startTimer: false)
         model.startNewGame(difficulty: .easy)

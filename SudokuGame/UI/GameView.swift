@@ -286,13 +286,14 @@ public struct GameView: View {
     }
 
     private func toolRow(_ s: GameSession) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: largeText ? 2 : 5)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: largeText ? 2 : (typeSize >= .xxLarge ? 3 : 6))
         return LazyVGrid(columns: columns, spacing: 8) {
             toolButton("撤回", "arrow.uturn.backward", enabled: s.canUndo, id: "tool_undo") { model.undo() }
             toolButton("重做", "arrow.uturn.forward", enabled: s.canRedo, id: "tool_redo") { model.redo() }
             toolButton("擦除", "eraser", enabled: true, id: "tool_erase") { model.eraseSelected() }
             toolButton(model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
+            toolButton("一键笔记", "square.grid.3x3", enabled: true, id: "tool_autonotes") { model.requestAutoNotes() }
             toolButton("提示 \(s.remainingHints)", "lightbulb", enabled: s.canRequestHint, id: "tool_hint") { model.requestHint(.technique) }
                 .accessibilityLabel("提示，剩余 \(s.remainingHints) 次")
         }

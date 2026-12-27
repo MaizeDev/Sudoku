@@ -643,6 +643,17 @@ public final class AppModel: ObservableObject {
         persistActiveSave()
     }
 
+    public func requestAutoNotes() {
+        guard var s = session, s.status == .playing, !s.isCompleted, !isOutOfMistakes else { return }
+        s.autoNotes(behavior: settings.oneClickNoteBehavior)
+        guard s.notes != session?.notes else { return }
+        session = s
+        sessionDidMutate(clearHint: true)
+        SoundEffect.shared.play(.place, settings: settings)
+        Haptics.shared.tap(settings: settings)
+        persistActiveSave()
+    }
+
     public func toggleNotesMode() {
         guard var s = session, s.status == .playing, !s.isCompleted else { return }
         // 切换笔记模式时保留数字锁。

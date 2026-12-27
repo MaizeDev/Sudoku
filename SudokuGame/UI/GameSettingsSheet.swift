@@ -30,6 +30,13 @@ struct GameSettingsSheet: View {
             }
             ScrollView {
                 VStack(spacing: 12) {
+                    group("一键笔记") {
+                        Picker("一键笔记", selection: $model.settings.oneClickNoteBehavior) {
+                            ForEach(NoteBehavior.allCases, id: \.self) { behavior in
+                                Text(behavior.displayName).tag(behavior)
+                            }
+                        }
+                    }
                     group("错误提示") {
                         Picker("错误提示", selection: setting(\.errorCheck)) {
                             Text("立即标红").tag(ErrorCheckMode.realtime)
