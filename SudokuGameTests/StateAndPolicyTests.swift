@@ -1053,8 +1053,8 @@ final class StateAndPolicyTests: XCTestCase {
 
     @MainActor
     func testOceanPaletteTokens() {
-        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .light)), "2563EB|2563EB|646B78|CC2F3C|B7791F|F3F4F7|FFFFFF|ECEEF3|E1E1E2|8B8C90|2563EB|EEF3FD|BED0F9|F7DEE0|171A21|646B78|FFFFFF|C05A10")
-        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .dark)), "7DB1FF|8ABAFF|C3CAD8|FF8791|F2C14E|161A22|222835|2D3443|454D5E|929BAE|7DB1FF|2C374B|45648F|573740|E9EDF5|AFB7C6|10141C|F2A65A")
+        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .light)), "2563EB|2563EB|646B78|CC2F3C|B7791F|F3F4F7|FFFFFF|ECEEF3|E1E1E2|8B8C90|2563EB|DEE9FC|BED0F9|F7DEE0|171A21|646B78|FFFFFF|C05A10")
+        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .dark)), "7DB1FF|8ABAFF|C3CAD8|FF8791|F2C14E|161A22|222835|2D3443|454D5E|929BAE|7DB1FF|34445D|45648F|573740|E9EDF5|AFB7C6|10141C|F2A65A")
     }
 
     /// 把 Palette 的 18 个入参色按固定顺序导出为 RRGGBB，用于核对色值（sRGB，不透明度=1）。
