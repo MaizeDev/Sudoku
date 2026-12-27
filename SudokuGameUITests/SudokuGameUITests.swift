@@ -14,9 +14,11 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(completedToday: Bool = false) -> XCUIApplication {
+    private func launch(completedToday: Bool = false, lastCell: Bool = false, theme: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SUDOKU_UITEST"] = "1"
+        if let theme { app.launchEnvironment["SUDOKU_TEST_THEME"] = theme }
+        if lastCell { app.launchEnvironment["SUDOKU_TEST_LAST_CELL"] = "1" }
         if completedToday { app.launchEnvironment["SUDOKU_TEST_DAILY_COMPLETED"] = "1" }
         #if os(macOS)
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
@@ -27,6 +29,14 @@ final class SudokuGameUITests: XCTestCase {
         _ = app.wait(for: .runningForeground, timeout: 5)
         #endif
         return app
+    }
+
+    @MainActor
+    private func capture(_ name: String, in app: XCUIApplication) {
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
     }
 
     @MainActor
@@ -86,13 +96,7 @@ final class SudokuGameUITests: XCTestCase {
     @MainActor
     func testSheetHomeAndInGameMistakeSetting() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
-        let app = launch()
-        func capture(_ name: String) {
-            let image = XCTAttachment(screenshot: app.screenshot())
-            image.name = name
-            image.lifetime = .keepAlways
-            add(image)
-        }
+        let app = launch(theme: "LIGHT")
         tab("设置", in: app).tap()
         app.buttons["settings_difficulty_style"].tap()
         app.buttons["按钮弹层"].tap()
@@ -101,14 +105,14 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertEqual(start.label, "新游戏")
         XCTAssertLessThan(start.frame.width, app.frame.width * 0.75)
-        capture("Home")
+        capture("Light · Home", in: app)
         start.tap()
         XCTAssertTrue(app.buttons["daily_primary"].waitForExistence(timeout: 5))
         app.buttons["daily_ordinary"].tap()
         app.buttons["start_EASY"].tap()
         let more = app.buttons["game_more"]
         XCTAssertTrue(more.waitForExistence(timeout: 8))
-        capture("Game")
+        capture("Light · Game", in: app)
         more.tap()
         let styles = app.segmentedControls["game_digit_highlight"]
         XCTAssertTrue(styles.buttons["底色"].waitForExistence(timeout: 5))
@@ -120,15 +124,15 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertEqual(limit.value as? String, "1")
         limit.tap()
         XCTAssertEqual(limit.value as? String, "0")
-        capture("Settings")
+        capture("Light · Settings", in: app)
         app.buttons["game_settings_close"].tap()
         let given = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '给定数字'")).firstMatch
         given.tap()
         XCTAssertTrue(given.isSelected)
-        capture("Highlight")
+        capture("Light · Highlight", in: app)
         app.buttons["game_back"].tap()
         XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
-        capture("Resume")
+        capture("Light · Resume", in: app)
         tab("设置", in: app).tap()
         XCTAssertEqual(app.switches["settings_mistake_limit"].firstMatch.value as? String, "0")
     }
@@ -190,12 +194,9 @@ final class SudokuGameUITests: XCTestCase {
 
     @MainActor
     func testAccessibleBoardNotesHistoryAndHint() throws {
-        let app = launch(completedToday: true)
+        let app = launch(completedToday: true, theme: "DARK")
         func review(_ name: String, keypad: Bool = true) {
-            let image = XCTAttachment(screenshot: app.screenshot())
-            image.name = name
-            image.lifetime = .keepAlways
-            add(image)
+            capture("Dark · \(name)", in: app)
             XCTAssertTrue(app.buttons["cell_0"].isHittable)
             XCTAssertTrue(app.buttons["cell_80"].isHittable)
             if keypad {
@@ -254,23 +255,44 @@ final class SudokuGameUITests: XCTestCase {
             app.buttons["daily_close"].selectControl(in: app)
             XCTAssertTrue(today.waitForExistence(timeout: 5))
         }
-        let image = XCTAttachment(screenshot: app.screenshot())
-        image.name = "Completed day"
-        image.lifetime = .keepAlways
-        add(image)
+        capture("Completed day", in: app)
     }
 
     #if os(iOS)
+    @MainActor
+    func testDailyLastCellOpensSummaryAndMarksCalendar() {
+        let app = launch(lastCell: true, theme: "DARK")
+        let resume = app.buttons["home_continue"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 6))
+        capture("Dark · Resume", in: app)
+        resume.tap()
+        let empty = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'"))
+        XCTAssertTrue(empty.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(empty.count, 1)
+        empty.firstMatch.tap()
+        let keys = app.buttons.matching(NSPredicate(format: "identifier MATCHES 'digit_[1-9]'"))
+        XCTAssertEqual(keys.count, 1)
+        capture("Dark · Last cell", in: app)
+        keys.firstMatch.tap()
+        let home = app.buttons["completion_home"]
+        XCTAssertTrue(home.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["每日挑战完成"].exists)
+        capture("Dark · Completion", in: app)
+        home.tap()
+        let today = app.buttons["home_daily"]
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        XCTAssertTrue(today.label.contains("已完成"))
+        XCTAssertFalse(resume.exists)
+        capture("Dark · Completed day", in: app)
+    }
+
     @MainActor
     func testDailyStartResumeAndPastReplacementPrompt() {
         let app = launch()
         app.buttons["home_today_action"].tap()
         let start = app.buttons["daily_primary"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
-        let image = XCTAttachment(screenshot: app.screenshot())
-        image.name = "Start challenge"
-        image.lifetime = .keepAlways
-        add(image)
+        capture("Start challenge", in: app)
         start.tap()
         let cell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'")).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 8))

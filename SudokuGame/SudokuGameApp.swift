@@ -29,7 +29,23 @@ struct SudokuGameApp: App {
                 repository.saveDailyRecords([DateKey.key(for: Date()): DailyRecord(
                     status: .completed, difficulty: .hard, seconds: 493, mistakes: 1)])
             }
-            _model = StateObject(wrappedValue: AppModel(repository: repository))
+            let model = AppModel(repository: repository)
+            if let name = environment["SUDOKU_TEST_THEME"], let theme = ThemeMode(rawValue: name) {
+                model.settings.themeMode = theme
+            }
+            // 在内存中预置只差一格的真实每日题，UI 用例不用逐个点击几十格。
+            if environment["SUDOKU_TEST_LAST_CELL"] == "1" {
+                model.startDailyGame(dateKey: model.todayKey, difficulty: .easy)
+                if var game = model.session {
+                    let empty = (0..<81).filter { game.initialBoard.values[$0] == 0 }
+                    for cell in empty.dropLast() {
+                        game.input(digit: Int(game.solution.values[cell]), at: cell, settings: model.settings)
+                    }
+                    model.session = game
+                    model.returnHome()
+                }
+            }
+            _model = StateObject(wrappedValue: model)
             return
         }
         #endif
