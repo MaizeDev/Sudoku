@@ -389,6 +389,44 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testUnlockWhileTakingNotesRestoresCellFirstWithoutStickyKeys() {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.lockDigit(1)
+        model.toggleNotesMode()
+        model.selectDigit(1)
+        XCTAssertEqual(model.inputMode, .notes)
+        model.toggleNotesMode()
+        XCTAssertEqual(model.inputMode, .cellFirst)
+        XCTAssertEqual(model.session?.inputMode, .cellFirst)
+        model.selectDigit(2)
+        model.selectDigit(3)
+        XCTAssertNil(model.lockedDigit)
+        XCTAssertNil(model.selectedDigit)
+        model.selectCell(0)
+        XCTAssertEqual(model.session?.board.values[0], 0)
+        model.selectDigit(4)
+        model.selectCell(26)
+        XCTAssertEqual(model.session?.board.values[0], 4)
+        XCTAssertEqual(model.session?.board.values[26], 0)
+    }
+
+    @MainActor
+    func testNotesPreserveExplicitDigitFirstAndStillActiveLock() {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.toggleDigitFirstMode()
+        model.toggleNotesMode()
+        model.toggleNotesMode()
+        XCTAssertEqual(model.inputMode, .digitFirst)
+        model.lockDigit(4)
+        model.toggleNotesMode()
+        model.toggleNotesMode()
+        XCTAssertEqual(model.inputMode, .digitFirst)
+        XCTAssertEqual(model.lockedDigit, 4)
+    }
+
+    @MainActor
     func testLockClearedByNotesModeRestartAbandonNewGameCompletion() async {
         // toggleNotesMode 保留锁（笔记模式可连续记同一数字），toggleDigitFirstMode 清锁。
         let model = makeModel(startTimer: false)

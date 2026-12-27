@@ -70,7 +70,7 @@ public final class AppModel: ObservableObject {
     public var dismissOnNextBackground: Bool = false
     /// 数字锁：选中的待填数字（仅 playing 时有效，1...9）。用户可长按/再点解锁。
     @Published public var lockedDigit: Int? = nil
-    /// 进入笔记模式前的输入方式（退出笔记时恢复；digitFirst 需用户重新选数才锁定）。
+    /// 只记住用户主动选择的输入方式，不保存数字锁临时启用的 digitFirst。
     private var modeBeforeNotes: GameSession.InputMode? = nil
 
     // MARK: 计时内部状态（单调时钟 anchor + 已累计秒数，Timer 只负责刷新）
@@ -484,7 +484,7 @@ public final class AppModel: ObservableObject {
             if lockedDigit == digit { unlockDigit() } else { lockDigit(digit) }
             return
         }
-        if inputMode == .digitFirst || (inputMode == .cellFirst && selectedCell == nil) {
+        if inputMode == .digitFirst {
             selectedDigit = digit
             if let cell = selectedCell, session?.board.values[cell] == 0, s.initialBoard.values[cell] == 0 {
                 applyInput(digit: digit, at: cell)
@@ -492,23 +492,20 @@ public final class AppModel: ObservableObject {
             normalizeLockedDigit()
             return
         }
-        guard let cell = selectedCell else {
-            selectedDigit = digit
-            return
-        }
+        guard let cell = selectedCell else { return }
         applyInput(digit: digit, at: cell)
     }
 
     // MARK: - 数字锁（digitFirst 连续填数）
     //
     // 状态机：
-    //   unlocked --lockDigit(d)--> locked(d)            （notes 模式自动退出到 digitFirst）
+    //   unlocked --lockDigit(d)--> locked(d)            （笔记模式下保留 notes）
     //   locked(d) --selectDigit(d)--> unlocked          （unlockDigit，退回 cellFirst）
     //   locked(d) --selectDigit(e != d)--> locked(e)
     //   locked(d) --selectCell(空格)--> locked(d) + applyInput(d)（连续填多格）
     //   locked(d) --输入后 d ∈ completedDigits--> 自动 unlockDigit()
-    //   locked(d) --toggleNotes/toggleDigitFirst/重开/放弃/新局/结算--> cleared
-    //   locked(d) --暂停/继续--> 保持
+    //   locked(d) --toggleDigitFirst/重开/放弃/新局/结算--> cleared
+    //   locked(d) --切换笔记/暂停/继续--> 保持
     //   locked(d) --撤销/重做/擦除/提示--> 保留，但若 d 不在盘面进展中则归一化（完成后自动解锁）
 
     /// 锁定一个数字进入 digitFirst 连续填数模式。仅进行中且未完成、digit ∈ 1...9 时有效。
@@ -654,7 +651,7 @@ public final class AppModel: ObservableObject {
             s.inputMode = lockedDigit != nil ? .digitFirst : (modeBeforeNotes ?? .cellFirst)
             modeBeforeNotes = nil
         } else {
-            modeBeforeNotes = s.inputMode
+            modeBeforeNotes = lockedDigit == nil ? s.inputMode : .cellFirst
             s.inputMode = .notes
         }
         session = s
