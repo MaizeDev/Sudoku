@@ -162,13 +162,39 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
+    func testPortraitGameFits14ProSafeArea() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        // 393 × 852 pt 去掉顶部 59、底部 34，测量的是安全区内的留白。
+        for size in [0, 6, 7] {
+            let app = launch(viewport: "393x759x\(size)")
+            app.buttons["start_EASY"].tap()
+            let key = app.buttons["digit_9"]
+            XCTAssertTrue(key.waitForExistence(timeout: 8))
+            XCTAssertTrue(key.isHittable)
+            let viewportTop = app.buttons["game_back"].frame.minY - 8
+            XCTAssertGreaterThanOrEqual(viewportTop + 759 - key.frame.maxY, 71)
+            let stats = app.staticTexts["game_difficulty"]
+            XCTAssertTrue(stats.label.contains("入门"))
+            XCTAssertEqual(stats.frame.midY, app.staticTexts["game_timer"].frame.midY, accuracy: 2)
+            XCTAssertLessThan(stats.frame.maxY, app.buttons["cell_0"].frame.minY)
+            XCTAssertLessThan(app.buttons["cell_80"].frame.maxY, app.buttons["tool_undo"].frame.minY)
+            XCTAssertLessThan(app.buttons["tool_hint"].frame.maxY, key.frame.minY)
+            let image = XCTAttachment(screenshot: app.screenshot())
+            image.name = "14Pro-\(size)"
+            image.lifetime = .keepAlways
+            add(image)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testPhoneKeypadClearanceAndUnlockInNotes() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         let app = launch()
         app.buttons["start_EASY"].tap()
         let one = app.buttons["digit_1"]
         XCTAssertTrue(one.waitForExistence(timeout: 8))
-        XCTAssertGreaterThanOrEqual(app.frame.maxY - one.frame.maxY, 64)
+        XCTAssertGreaterThanOrEqual(app.frame.maxY - one.frame.maxY, 90)
         XCTAssertTrue(app.buttons["tool_hint"].label.contains("剩余 3 次"))
         one.press(forDuration: 0.8)
         XCTAssertTrue(one.isSelected)

@@ -37,7 +37,8 @@ struct SudokuGameApp: App {
         let env = ProcessInfo.processInfo.environment
         if env["SUDOKU_UITEST"] == "1", let spec = env["SUDOKU_TEST_VIEWPORT"] {
             let values = spec.split(separator: "x").compactMap { Int($0) }
-            let sizes: [DynamicTypeSize] = [.large, .accessibility1, .accessibility2, .accessibility3, .accessibility4, .accessibility5]
+            let sizes: [DynamicTypeSize] = [.large, .accessibility1, .accessibility2, .accessibility3, .accessibility4, .accessibility5,
+                                            .xxLarge, .xxxLarge]
             if values.count == 3, sizes.indices.contains(values[2]) {
                 ContentView()
                     .dynamicTypeSize(sizes[values[2]])

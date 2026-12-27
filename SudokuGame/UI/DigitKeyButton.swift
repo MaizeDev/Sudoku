@@ -105,12 +105,12 @@ struct DigitKeyButton: View {
         // 锁定：玻璃底不变，数字变主题色，下方一个圆点。普通选中：整键着色。
         let filled = isSelected && !isLocked
         Text(title)
-            .font(.system(size: compact ? 32 : 30, weight: isLocked ? .heavy : .semibold, design: .rounded))
+            .font(.system(size: compact ? 28 : 30, weight: isLocked ? .heavy : .semibold, design: .rounded))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
             .frame(height: compact ? 60 : 58)
-            .foregroundStyle(filled ? palette.onAccent : (isLocked ? palette.accent : palette.textPrimary))
+            .foregroundStyle(filled ? palette.onAccent : (isLocked ? palette.accent : palette.textSecondary))
             .overlay(alignment: .bottom) {
                 Circle()
                     .fill(palette.accent)

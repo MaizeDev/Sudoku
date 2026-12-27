@@ -2,7 +2,7 @@
 //  GameView.swift
 //  SudokuGame / UI
 //
-//  对局页面：顶栏（难度/计时/错误/提示）、棋盘、暂停遮罩、底部操作区与数字键盘。
+//  对局页面：导航、记分板（难度/计时/错误/得分）、棋盘、暂停遮罩、底部操作区与数字键盘。
 //  iOS 用底部数字键盘；macOS 用键盘快捷键（方向/WASD、1-9、N 笔记、空格擦除、⌘Z 撤销）。
 //
 
@@ -90,28 +90,25 @@ public struct GameView: View {
             .padding(.horizontal, 12)
             .scrollBounceBehavior(.basedOnSize)
         } else {
-            let side = min(660, max(0, size.width - 16))
-            // 对局不显示标签栏，但数字键下方仍留出一整行，避开系统手势区。
+            // 留白在滚动视口之外，内容变高也不能把按键推入标签栏位置。
             #if os(iOS)
-            let bottomSpace: CGFloat = model.activeHint == nil ? 64 : 8
+            let bottomSpace: CGFloat = 72
             #else
             let bottomSpace: CGFloat = 8
             #endif
             ScrollView {
-                VStack(spacing: 0) {
-                    topBar(s, spacing: 12).padding(.horizontal, 6)
-                    Spacer(minLength: 12)
-                    board(s).frame(width: side, height: side)
-                    Spacer(minLength: 8)
-                    controls(s, compact: !largeText && size.width >= 375)
+                PortraitGameLayout(availableHeight: max(0, size.height - bottomSpace - 8)) {
+                    topBar(s, spacing: 10).padding(.horizontal, 4)
+                    board(s)
+                    controls(s, compact: !largeText && size.width >= 360)
                 }
-                .frame(maxWidth: 660, minHeight: max(0, size.height - bottomSpace - 8))
-                .padding(.horizontal, 8)
+                .frame(maxWidth: 660)
+                .padding(.horizontal, 12)
                 .padding(.top, 8)
-                .padding(.bottom, bottomSpace)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .padding(.bottom, bottomSpace)
         }
     }
 
@@ -121,8 +118,7 @@ public struct GameView: View {
             HintPanelView(hint: hint, onClose: model.dismissHint)
                 .padding(.horizontal, 4)
         } else {
-            VStack(spacing: 8) {
-                lockSlot
+            VStack(spacing: 12) {
                 toolRow(s)
                 numPad(s, compact: compact)
             }
@@ -157,7 +153,7 @@ public struct GameView: View {
                 .accessibilityIdentifier("game_back")
                 .accessibilityLabel("返回首页")
 
-                if !largeText { gameTitle(s) }
+                if !largeText { statusTitle(s) }
                 Spacer(minLength: 4)
                 Button { model.pause() } label: {
                     Image(systemName: "pause.fill")
@@ -171,37 +167,46 @@ public struct GameView: View {
                 .accessibilityLabel("暂停")
                 moreMenu
             }
-            if largeText { gameTitle(s) }
+            if largeText { statusTitle(s) }
             statsBar(s)
         }
+        .foregroundStyle(palette.textSecondary)
     }
 
-    private func gameTitle(_ s: GameSession) -> some View {
-        Label(s.mode == .daily ? "每日挑战 · \(s.dailyDate ?? "")" : s.puzzle.difficulty.displayName,
-              systemImage: s.puzzle.difficulty.symbolName)
-            .font(.headline)
-            .fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder
+    private func statusTitle(_ s: GameSession) -> some View {
+        if let d = activeLockedDigit {
+            lockStatusRow(d)
+        } else if s.mode == .daily, let date = s.dailyDate {
+            Text("每日挑战 · \(date.suffix(5))")
+                .font(.subheadline.weight(.medium))
+                .lineLimit(largeText ? nil : 1)
+                .minimumScaleFactor(0.75)
+                .accessibilityLabel("每日挑战，\(date)")
+        }
     }
 
     private func statsBar(_ s: GameSession) -> some View {
         let layout = largeText ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
+            stat("难度", s.puzzle.difficulty.displayName, icon: s.puzzle.difficulty.symbolName, id: "game_difficulty")
             stat("用时", TimeText.format(s.elapsedSeconds), id: "game_timer")
-            stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)",
-                 color: s.mistakes > 0 ? palette.wrong : palette.textPrimary, id: "game_mistakes")
-            stat("得分", "\(liveScore(s))", color: palette.accent, id: "game_score")
+            stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", id: "game_mistakes")
+            stat("得分", "\(liveScore(s))", id: "game_score")
         }
-        .padding(.vertical, 4)
     }
 
-    private func stat(_ title: String, _ value: String, color: Color? = nil, id: String) -> some View {
-        let layout = largeText ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(spacing: 1))
+    private func stat(_ title: String, _ value: String, icon: String? = nil, id: String) -> some View {
+        let layout = largeText ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(spacing: 3))
         return layout {
-            Text(title).font(.caption).foregroundStyle(palette.textSecondary)
-            Text(value)
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(color ?? palette.textPrimary)
-                .contentTransition(.numericText())
+            Text(title).font(.caption)
+            HStack(spacing: 4) {
+                if let icon { Image(systemName: icon).font(.caption).accessibilityHidden(true) }
+                Text(value).contentTransition(.numericText())
+            }
+            .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -242,7 +247,6 @@ public struct GameView: View {
         Button { showSettings = true } label: {
             Image(systemName: "ellipsis")
                 .font(.headline)
-                .foregroundStyle(palette.textPrimary)
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
                 .glassEffect(.regular.interactive(), in: Circle())
@@ -295,7 +299,7 @@ public struct GameView: View {
 
     private func toolRow(_ s: GameSession) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: largeText ? 2 : (typeSize >= .xxLarge ? 3 : 6))
-        return LazyVGrid(columns: columns, spacing: 8) {
+        return LazyVGrid(columns: columns, spacing: 4) {
             toolButton("撤回", "arrow.uturn.backward", enabled: s.canUndo, id: "tool_undo") { model.undo() }
             toolButton("重做", "arrow.uturn.forward", enabled: s.canRedo, id: "tool_redo") { model.redo() }
             toolButton("擦除", "eraser", enabled: true, id: "tool_erase") { model.eraseSelected() }
@@ -311,31 +315,34 @@ public struct GameView: View {
 
     private func toolButton(_ title: String, _ symbol: String, enabled: Bool, active: Bool = false,
                             badge: Int? = nil, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
+        let inline = !largeText && typeSize >= .xxLarge
+        let layout = inline ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 4))
+        return Button(action: action) {
+            layout {
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium))
                     .frame(width: 24, height: 22)
                     .overlay(alignment: .topTrailing) {
                         if let badge, badge > 0 {
                             Text("\(badge)")
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white)
-                                .frame(width: 18, height: 18)
-                                .background(.red, in: Circle())
-                                .offset(x: 9, y: -8)
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundStyle(palette.surface)
+                                .frame(width: 16, height: 16)
+                                .background(palette.textSecondary, in: Circle())
+                                .offset(x: inline ? 5 : 7, y: -6)
                                 .accessibilityHidden(true)
                         }
                     }
                 Text(title).font(.caption.weight(.medium))
-                    .lineLimit(typeSize >= .xxLarge ? nil : 1)
+                    .padding(.leading, inline && badge != nil ? 5 : 0)
+                    .lineLimit(largeText ? nil : 1)
                     .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
-            .frame(minHeight: 58)
-            .foregroundStyle(active ? palette.onAccent : (enabled ? palette.accent : palette.textSecondary.opacity(0.5)))
+            .frame(minHeight: inline ? 44 : 52)
+            .foregroundStyle(palette.textSecondary)
             .contentShape(Rectangle())
-            .background(active ? palette.accent : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(active ? palette.textSecondary.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -346,18 +353,10 @@ public struct GameView: View {
 
     // MARK: 数字键盘
 
-    /// 锁定提示条的固定占位：锁定 / 解锁时下方按键不跳动。
-    private var lockSlot: some View {
-        ZStack {
-            if let d = activeLockedDigit { lockStatusRow(d) }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 20)
-    }
-
-    /// 锁定状态行：非视觉提示 + 再次点按解锁说明（不抢键盘高度，仅在锁定期间出现）。
     private func lockStatusRow(_ d: Int) -> some View {
-        Text("连续填 \(d) · 再点一次解除")
+        Text("已锁定 \(d) · 再点解锁")
+            .lineLimit(largeText ? nil : 1)
+            .minimumScaleFactor(0.75)
             .font(.caption.weight(.medium))
             .foregroundStyle(palette.textSecondary)
             .accessibilityIdentifier("lock_status")
@@ -515,5 +514,36 @@ public struct GameView: View {
         let r = max(0, min(8, current / 9 + dr))
         let c = max(0, min(8, current % 9 + dc))
         model.selectedCell = r * 9 + c
+    }
+}
+
+/// 先测量顶栏和操作区，再把剩余空间交给正方形棋盘。小屏或辅助字体下
+/// 不把棋盘挤到无法操作的尺寸，超出的内容由外层 ScrollView 承接。
+private struct PortraitGameLayout: Layout {
+    let availableHeight: CGFloat
+
+    private func metrics(width: CGFloat, subviews: Subviews) -> (top: CGFloat, side: CGFloat, gap: CGFloat, height: CGFloat) {
+        let proposal = ProposedViewSize(width: width, height: nil)
+        let top = subviews[0].sizeThatFits(proposal).height
+        let controls = subviews[2].sizeThatFits(proposal).height
+        let remaining = availableHeight - top - controls
+        let side = min(width, max(288, remaining - 28))
+        let gap = min(40, max(14, (remaining - side) / 2))
+        return (top, side, gap, top + side + 2 * gap + controls)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 660
+        return CGSize(width: width, height: metrics(width: width, subviews: subviews).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let m = metrics(width: bounds.width, subviews: subviews)
+        let row = ProposedViewSize(width: bounds.width, height: nil)
+        let boardY = bounds.minY + m.top + m.gap
+        subviews[0].place(at: bounds.origin, proposal: row)
+        subviews[1].place(at: CGPoint(x: bounds.midX, y: boardY), anchor: .top,
+                          proposal: ProposedViewSize(width: m.side, height: m.side))
+        subviews[2].place(at: CGPoint(x: bounds.minX, y: boardY + m.side + m.gap), proposal: row)
     }
 }
