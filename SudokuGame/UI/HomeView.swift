@@ -8,12 +8,16 @@
 
 import SwiftUI
 
+/// 首页新游戏的次选操作保留各入口原来的普通开局流程。
+typealias NewGameAction = (Difficulty, @escaping (Difficulty) -> Void) -> Void
+
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
 
     let onSelectDay: (String) -> Void
+    let onNewGame: NewGameAction
 
     var body: some View {
         GeometryReader { geo in
@@ -50,7 +54,7 @@ struct HomeView: View {
                 }
                 .accessibilityIdentifier("home_generating")
             }
-            DifficultyPickerView()
+            DifficultyPickerView(onNewGame: onNewGame)
         }
     }
 }

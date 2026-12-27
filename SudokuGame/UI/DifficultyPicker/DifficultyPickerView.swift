@@ -8,18 +8,19 @@
 import SwiftUI
 
 struct DifficultyPickerView: View {
+    let onNewGame: NewGameAction
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
         switch model.settings.homeDifficultyStyle {
-        case .card: DifficultyCardView()
-        case .grid: DifficultyGridView()
-        case .sheet: DifficultySheetButton()
+        case .card: DifficultyCardView(onNewGame: onNewGame)
+        case .grid: DifficultyGridView(onNewGame: onNewGame)
+        case .sheet: DifficultySheetButton(onNewGame: onNewGame)
         }
     }
 }
 
-/// 继续游戏优先时，新游戏改为无色玻璃，两个入口保持同一宽度。
+/// 继续游戏优先时，新游戏改为无色玻璃，短按钮居中显示。
 struct NewGameButton: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
@@ -31,9 +32,9 @@ struct NewGameButton: View {
             Text("新游戏")
                 .font(.headline)
                 .foregroundStyle(hasGame ? palette.accent : palette.onAccent)
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: 218, minHeight: 50)
                 .contentShape(Capsule())
-                .glassSurface(radius: 28, tint: hasGame ? nil : palette.accent, interactive: true)
+                .glassSurface(radius: 25, tint: hasGame ? nil : palette.accent, interactive: true)
         }
         .buttonStyle(.plain)
         .disabled(model.isGeneratingPuzzle)

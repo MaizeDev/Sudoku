@@ -13,6 +13,7 @@ struct DailyChallengePrompt: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let dateKey: String
     @State var difficulty: Difficulty
+    let ordinary: ((Difficulty) -> Void)?
     let dismiss: () -> Void
 
     private var status: DailyStatus { model.dailyStatus(for: dateKey) }
@@ -51,7 +52,7 @@ struct DailyChallengePrompt: View {
                     .buttonStyle(.glass)
                     .accessibilityIdentifier("daily_close")
             } else {
-                Text(status == .inProgress ? "继续挑战？" : "开始挑战？")
+                Text("\(status == .inProgress ? "继续" : "开始")\(isToday ? "今日挑战" : "挑战")？")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 if status == .inProgress {
@@ -72,6 +73,14 @@ struct DailyChallengePrompt: View {
                         .font(.subheadline).foregroundStyle(palette.textSecondary)
                 }
                 actions
+                if let ordinary {
+                    Button("改玩普通游戏") {
+                        dismiss()
+                        ordinary(difficulty)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("daily_ordinary")
+                }
             }
         }
         .controlSize(.large)

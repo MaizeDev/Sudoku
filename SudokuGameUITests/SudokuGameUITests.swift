@@ -56,7 +56,7 @@ final class SudokuGameUITests: XCTestCase {
 
     @MainActor
     func testStartEasyInputPauseResumeRestartAbandon() {
-        let app = launch()
+        let app = launch(completedToday: true)
         let start = app.buttons["start_EASY"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         start.selectControl(in: app)
@@ -100,8 +100,11 @@ final class SudokuGameUITests: XCTestCase {
         let start = app.buttons["home_new_game"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertEqual(start.label, "新游戏")
+        XCTAssertLessThan(start.frame.width, app.frame.width * 0.75)
         capture("Home")
         start.tap()
+        XCTAssertTrue(app.buttons["daily_primary"].waitForExistence(timeout: 5))
+        app.buttons["daily_ordinary"].tap()
         app.buttons["start_EASY"].tap()
         let more = app.buttons["game_more"]
         XCTAssertTrue(more.waitForExistence(timeout: 8))
@@ -124,7 +127,7 @@ final class SudokuGameUITests: XCTestCase {
     @MainActor
     func testPhoneKeypadClearanceAndUnlockInNotes() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
-        let app = launch()
+        let app = launch(completedToday: true)
         app.buttons["start_EASY"].tap()
         let one = app.buttons["digit_1"]
         XCTAssertTrue(one.waitForExistence(timeout: 8))
@@ -153,7 +156,7 @@ final class SudokuGameUITests: XCTestCase {
     @MainActor
     func testBackgroundTerminateAndRestoreNotes() {
         let app = XCUIApplication()
-        app.launchEnvironment = ["SUDOKU_UITEST": "1", "SUDOKU_TEST_RELAUNCH": "reset"]
+        app.launchEnvironment = ["SUDOKU_UITEST": "1", "SUDOKU_TEST_RELAUNCH": "reset", "SUDOKU_TEST_DAILY_COMPLETED": "1"]
         app.launch()
         app.buttons["start_EASY"].tap()
         let cell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'")).firstMatch
@@ -178,7 +181,7 @@ final class SudokuGameUITests: XCTestCase {
 
     @MainActor
     func testAccessibleBoardNotesHistoryAndHint() throws {
-        let app = launch()
+        let app = launch(completedToday: true)
         func review(_ name: String, keypad: Bool = true) {
             let image = XCTAttachment(screenshot: app.screenshot())
             image.name = name
@@ -270,7 +273,8 @@ final class SudokuGameUITests: XCTestCase {
         let today = app.buttons["home_daily"]
         XCTAssertTrue(today.waitForExistence(timeout: 5))
         XCTAssertTrue(today.label.contains("进行中"))
-        today.tap()
+        app.buttons["start_EASY"].tap()
+        XCTAssertTrue(app.buttons["daily_ordinary"].waitForExistence(timeout: 5))
         XCTAssertEqual(start.label, "继续挑战")
         start.tap()
         XCTAssertTrue(target.waitForExistence(timeout: 5))
@@ -293,6 +297,7 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
         app.buttons["home_daily"].selectControl(in: app)
         XCTAssertTrue(app.buttons["daily_primary"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["daily_ordinary"].exists)
         app.buttons["daily_cancel"].selectControl(in: app)
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["home_continue"].exists)

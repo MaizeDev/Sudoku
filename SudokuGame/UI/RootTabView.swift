@@ -14,7 +14,25 @@ struct RootTabView: View {
         case home, stats, settings
     }
 
-    @State private var promptDate: String?
+    private struct Prompt {
+        let date: String
+        var level: Difficulty? = nil
+        var ordinary: ((Difficulty) -> Void)? = nil
+    }
+
+    @State private var prompt: Prompt?
+
+    private func newGame(_ level: Difficulty, ordinary: @escaping (Difficulty) -> Void) {
+        let today = model.todayKey
+        if model.dailyStatus(for: today) == .completed {
+            ordinary(level)
+        } else {
+            let locked = model.dailyLockedDifficulty(dateKey: today) != nil
+            prompt = Prompt(date: today, level: level) { choice in
+                ordinary(locked ? level : choice)
+            }
+        }
+    }
 
     private var selection: Binding<Page> {
         Binding(
@@ -39,7 +57,7 @@ struct RootTabView: View {
         TabView(selection: selection) {
             Tab("首页", systemImage: "house.fill", value: Page.home) {
                 NavigationStack {
-                    HomeView { promptDate = $0 }
+                    HomeView(onSelectDay: { prompt = Prompt(date: $0) }, onNewGame: newGame)
                 }
             }
             Tab("统计", systemImage: "chart.bar.fill", value: Page.stats) {
@@ -49,12 +67,14 @@ struct RootTabView: View {
                 NavigationStack { SettingsView() }
             }
         }
-        .disabled(promptDate != nil)
-        .accessibilityHidden(promptDate != nil)
+        .disabled(prompt != nil)
+        .accessibilityHidden(prompt != nil)
         .overlay {
-            if let key = promptDate {
-                DailyChallengePrompt(dateKey: key, difficulty: model.dailyLockedDifficulty(dateKey: key) ?? model.mainDifficulty) {
-                    promptDate = nil
+            if let request = prompt {
+                DailyChallengePrompt(dateKey: request.date,
+                                     difficulty: model.dailyLockedDifficulty(dateKey: request.date) ?? request.level ?? model.mainDifficulty,
+                                     ordinary: request.ordinary) {
+                    prompt = nil
                 }
             }
         }

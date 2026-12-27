@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct DifficultyCardView: View {
+    let onNewGame: NewGameAction
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -23,7 +24,8 @@ struct DifficultyCardView: View {
                 .contentShape(Rectangle())
                 .simultaneousGesture(swipe)
             NewGameButton {
-                SessionStarter.start(difficulty: selected, model: model)
+                let level = selected
+                onNewGame(level) { SessionStarter.start(difficulty: $0, model: model) }
             }
             .accessibilityIdentifier("start_\(selected.rawValue)")
         }

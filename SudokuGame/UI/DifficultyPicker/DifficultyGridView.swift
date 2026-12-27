@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct DifficultyGridView: View {
+    let onNewGame: NewGameAction
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -28,7 +29,7 @@ struct DifficultyGridView: View {
 
     private func tile(_ d: Difficulty) -> some View {
         Button {
-            SessionStarter.start(difficulty: d, model: model)
+            onNewGame(d) { SessionStarter.start(difficulty: $0, model: model) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {

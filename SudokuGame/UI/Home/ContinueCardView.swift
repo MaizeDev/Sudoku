@@ -21,19 +21,26 @@ struct ContinueCardView: View {
                               givens: session.initialBoard.values.map { Int($0) })
                     .frame(width: 54, height: 54)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("继续游戏").font(.title3.bold())
+                    Text(session.mode == .daily ? "继续每日挑战" : "继续游戏")
+                        .font(.headline)
+                        .foregroundStyle(palette.textPrimary)
                     Text(subtitle)
                         .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary)
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(palette.onAccent)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
-                Image(systemName: "play.fill").font(.title2).foregroundStyle(palette.onAccent)
+                Image(systemName: "play.fill")
+                    .font(.headline)
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 40, height: 40)
+                    .background(palette.accent.opacity(0.12), in: Circle())
+                    .accessibilityHidden(true)
             }
             .padding(14)
             .contentShape(Rectangle())
-            .glassSurface(radius: 24, tint: palette.accent, interactive: true)
+            .glassSurface(radius: 24, interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("home_continue")
@@ -42,8 +49,8 @@ struct ContinueCardView: View {
     private var subtitle: String {
         let givens = session.initialBoard.values.filter { $0 != 0 }.count
         let filled = session.board.values.filter { $0 != 0 }.count - givens
-        let mode = session.mode == .daily ? "每日" : session.puzzle.difficulty.displayName
-        return "\(mode) · \(TimeText.format(session.elapsedSeconds)) · 已填 \(filled) 格"
+        let mode = session.dailyDate.map { String($0.suffix(5)) } ?? session.puzzle.difficulty.displayName
+        return "\(mode) · \(TimeText.format(session.elapsedSeconds)) · \(filled)/\(81 - givens) 格"
     }
 }
 
