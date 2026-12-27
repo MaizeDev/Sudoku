@@ -96,11 +96,14 @@ public struct GameView: View {
             #else
             let bottomSpace: CGFloat = 8
             #endif
+            let short = size.height < 660
             ScrollView {
                 PortraitGameLayout(availableHeight: max(0, size.height - bottomSpace - 8)) {
-                    topBar(s, spacing: 10).padding(.horizontal, 4)
+                    topBar(s, spacing: short ? 4 : 12)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .padding(.horizontal, 4)
                     board(s)
-                    controls(s, compact: !largeText && size.width >= 360)
+                    controls(s, compact: true, iconsOnly: short)
                 }
                 .frame(maxWidth: 660)
                 .padding(.horizontal, 12)
@@ -113,13 +116,14 @@ public struct GameView: View {
     }
 
     @ViewBuilder
-    private func controls(_ s: GameSession, compact: Bool) -> some View {
+    private func controls(_ s: GameSession, compact: Bool, iconsOnly: Bool = false) -> some View {
         if let hint = model.activeHint {
             HintPanelView(hint: hint, onClose: model.dismissHint)
                 .padding(.horizontal, 4)
         } else {
-            VStack(spacing: 12) {
-                toolRow(s)
+            VStack(spacing: iconsOnly ? 6 : 12) {
+                toolRow(s, iconsOnly: iconsOnly)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 numPad(s, compact: compact)
             }
         }
@@ -153,7 +157,7 @@ public struct GameView: View {
                 .accessibilityIdentifier("game_back")
                 .accessibilityLabel("返回首页")
 
-                if !largeText { statusTitle(s) }
+                statusTitle(s)
                 Spacer(minLength: 4)
                 Button { model.pause() } label: {
                     Image(systemName: "pause.fill")
@@ -167,10 +171,8 @@ public struct GameView: View {
                 .accessibilityLabel("暂停")
                 moreMenu
             }
-            if largeText { statusTitle(s) }
             statsBar(s)
         }
-        .foregroundStyle(palette.textSecondary)
     }
 
     @ViewBuilder
@@ -180,33 +182,30 @@ public struct GameView: View {
         } else if s.mode == .daily, let date = s.dailyDate {
             Text("每日挑战 · \(date.suffix(5))")
                 .font(.subheadline.weight(.medium))
-                .lineLimit(largeText ? nil : 1)
+                .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .accessibilityLabel("每日挑战，\(date)")
         }
     }
 
     private func statsBar(_ s: GameSession) -> some View {
-        let layout = largeText ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 0))
-        return layout {
-            stat("难度", s.puzzle.difficulty.displayName, icon: s.puzzle.difficulty.symbolName, id: "game_difficulty")
+        HStack(spacing: 0) {
+            stat("难度", s.puzzle.difficulty.displayName, color: palette.textSecondary, id: "game_difficulty")
             stat("用时", TimeText.format(s.elapsedSeconds), id: "game_timer")
-            stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", id: "game_mistakes")
-            stat("得分", "\(liveScore(s))", id: "game_score")
+            stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", color: s.mistakes > 0 ? palette.wrong : nil, id: "game_mistakes")
+            stat("得分", "\(liveScore(s))", color: palette.accent, id: "game_score")
         }
     }
 
-    private func stat(_ title: String, _ value: String, icon: String? = nil, id: String) -> some View {
-        let layout = largeText ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(spacing: 3))
-        return layout {
-            Text(title).font(.caption)
-            HStack(spacing: 4) {
-                if let icon { Image(systemName: icon).font(.caption).accessibilityHidden(true) }
-                Text(value).contentTransition(.numericText())
-            }
-            .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
-            .lineLimit(1)
-            .minimumScaleFactor(0.65)
+    private func stat(_ title: String, _ value: String, color: Color? = nil, id: String) -> some View {
+        VStack(spacing: 3) {
+            Text(title).font(.caption).foregroundStyle(palette.textSecondary)
+            Text(value)
+                .contentTransition(.numericText())
+                .foregroundStyle(color ?? palette.textPrimary)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -297,25 +296,26 @@ public struct GameView: View {
         Technique(rawValue: raw)?.displayName ?? raw
     }
 
-    private func toolRow(_ s: GameSession) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: largeText ? 2 : (typeSize >= .xxLarge ? 3 : 6))
+    private func toolRow(_ s: GameSession, iconsOnly: Bool) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: iconsOnly ? 2 : 6),
+                            count: !iconsOnly && typeSize >= .xxLarge ? 3 : 6)
         return LazyVGrid(columns: columns, spacing: 4) {
-            toolButton("撤回", "arrow.uturn.backward", enabled: s.canUndo, id: "tool_undo") { model.undo() }
-            toolButton("重做", "arrow.uturn.forward", enabled: s.canRedo, id: "tool_redo") { model.redo() }
-            toolButton("擦除", "eraser", enabled: true, id: "tool_erase") { model.eraseSelected() }
-            toolButton(model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
+            toolButton(iconsOnly, "撤回", "arrow.uturn.backward", enabled: s.canUndo, id: "tool_undo") { model.undo() }
+            toolButton(iconsOnly, "重做", "arrow.uturn.forward", enabled: s.canRedo, id: "tool_redo") { model.redo() }
+            toolButton(iconsOnly, "擦除", "eraser", enabled: true, id: "tool_erase") { model.eraseSelected() }
+            toolButton(iconsOnly, model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
-            toolButton("一键笔记", "square.grid.3x3", enabled: true, id: "tool_autonotes") { model.requestAutoNotes() }
-            toolButton("提示", "lightbulb", enabled: s.canRequestHint, badge: s.remainingHints, id: "tool_hint") {
+            toolButton(iconsOnly, "一键笔记", "square.grid.3x3", enabled: true, id: "tool_autonotes") { model.requestAutoNotes() }
+            toolButton(iconsOnly, "提示", "lightbulb", enabled: s.canRequestHint, badge: s.remainingHints, id: "tool_hint") {
                 model.requestHint(.technique)
             }
                 .accessibilityLabel("提示，剩余 \(s.remainingHints) 次")
         }
     }
 
-    private func toolButton(_ title: String, _ symbol: String, enabled: Bool, active: Bool = false,
+    private func toolButton(_ iconsOnly: Bool, _ title: String, _ symbol: String, enabled: Bool, active: Bool = false,
                             badge: Int? = nil, id: String, action: @escaping () -> Void) -> some View {
-        let inline = !largeText && typeSize >= .xxLarge
+        let inline = typeSize >= .xxLarge
         let layout = inline ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 4))
         return Button(action: action) {
             layout {
@@ -325,24 +325,25 @@ public struct GameView: View {
                         if let badge, badge > 0 {
                             Text("\(badge)")
                                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                .foregroundStyle(palette.surface)
+                                .foregroundStyle(palette.onAccent)
                                 .frame(width: 16, height: 16)
-                                .background(palette.textSecondary, in: Circle())
+                                .background(palette.accent, in: Circle())
                                 .offset(x: inline ? 5 : 7, y: -6)
                                 .accessibilityHidden(true)
                         }
                     }
-                Text(title).font(.caption.weight(.medium))
-                    .padding(.leading, inline && badge != nil ? 5 : 0)
-                    .lineLimit(largeText ? nil : 1)
-                    .minimumScaleFactor(0.8)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !iconsOnly {
+                    Text(title).font(.caption.weight(.medium))
+                        .padding(.leading, inline && badge != nil ? 5 : 0)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
             }
             .frame(maxWidth: .infinity)
-            .frame(minHeight: inline ? 44 : 52)
-            .foregroundStyle(palette.textSecondary)
+            .frame(minHeight: iconsOnly || inline ? 44 : 52)
+            .foregroundStyle(active ? palette.onAccent : (enabled ? palette.accent : palette.textSecondary.opacity(0.5)))
             .contentShape(Rectangle())
-            .background(active ? palette.textSecondary.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(active ? palette.accent : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -355,7 +356,7 @@ public struct GameView: View {
 
     private func lockStatusRow(_ d: Int) -> some View {
         Text("已锁定 \(d) · 再点解锁")
-            .lineLimit(largeText ? nil : 1)
+            .lineLimit(1)
             .minimumScaleFactor(0.75)
             .font(.caption.weight(.medium))
             .foregroundStyle(palette.textSecondary)
@@ -527,8 +528,9 @@ private struct PortraitGameLayout: Layout {
         let top = subviews[0].sizeThatFits(proposal).height
         let controls = subviews[2].sizeThatFits(proposal).height
         let remaining = availableHeight - top - controls
-        let side = min(width, max(288, remaining - 28))
-        let gap = min(40, max(14, (remaining - side) / 2))
+        let minGap: CGFloat = availableHeight < 580 ? 8 : 14
+        let side = min(width, max(252, remaining - 2 * minGap))
+        let gap = min(32, max(minGap, (remaining - side) / 2))
         return (top, side, gap, top + side + 2 * gap + controls)
     }
 

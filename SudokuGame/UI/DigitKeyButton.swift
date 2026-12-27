@@ -110,7 +110,7 @@ struct DigitKeyButton: View {
             .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
             .frame(height: compact ? 60 : 58)
-            .foregroundStyle(filled ? palette.onAccent : (isLocked ? palette.accent : palette.textSecondary))
+            .foregroundStyle(filled ? palette.onAccent : (isLocked ? palette.accent : palette.textPrimary))
             .overlay(alignment: .bottom) {
                 Circle()
                     .fill(palette.accent)
