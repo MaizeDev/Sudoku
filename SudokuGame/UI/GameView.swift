@@ -179,23 +179,23 @@ public struct GameView: View {
 
     private func statsBar(_ s: GameSession) -> some View {
         HStack(spacing: 0) {
-            stat("难度", s.puzzle.difficulty.displayName, color: palette.textSecondary, id: "game_difficulty")
+            stat("难度", s.puzzle.difficulty.displayName, id: "game_difficulty")
             stat("用时", TimeText.format(s.elapsedSeconds), id: "game_timer")
-            stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", color: s.mistakes > 0 ? palette.wrong : nil, id: "game_mistakes")
-            stat("得分", "\(liveScore(s))", color: palette.accent, id: "game_score")
+            stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", id: "game_mistakes")
+            stat("得分", "\(liveScore(s))", id: "game_score")
         }
     }
 
-    private func stat(_ title: String, _ value: String, color: Color? = nil, id: String) -> some View {
+    private func stat(_ title: String, _ value: String, id: String) -> some View {
         VStack(spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(palette.textSecondary)
+            Text(title).font(.caption)
             Text(value)
                 .contentTransition(.numericText())
-                .foregroundStyle(color ?? palette.textPrimary)
                 .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
         }
+        .foregroundStyle(palette.textSecondary)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
@@ -314,9 +314,9 @@ public struct GameView: View {
                         if let badge, badge > 0 {
                             Text("\(badge)")
                                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                .foregroundStyle(palette.onAccent)
+                                .foregroundStyle(palette.surface)
                                 .frame(width: 16, height: 16)
-                                .background(palette.accent, in: Circle())
+                                .background(palette.textSecondary, in: Circle())
                                 .offset(x: inline ? 5 : 7, y: -6)
                                 .accessibilityHidden(true)
                         }
@@ -330,9 +330,10 @@ public struct GameView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(minHeight: iconsOnly || inline ? 44 : 52)
-            .foregroundStyle(active ? palette.onAccent : (enabled ? palette.accent : palette.textSecondary.opacity(0.5)))
+            .foregroundStyle(palette.textSecondary.opacity(enabled ? 1 : 0.5))
             .contentShape(Rectangle())
-            .background(active ? palette.accent : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(active ? palette.textSecondary.opacity(0.14) : .clear,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
