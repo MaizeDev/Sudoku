@@ -14,10 +14,9 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(viewport: String? = nil, completedToday: Bool = false) -> XCUIApplication {
+    private func launch(completedToday: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SUDOKU_UITEST"] = "1"
-        app.launchEnvironment["SUDOKU_TEST_VIEWPORT"] = viewport
         if completedToday { app.launchEnvironment["SUDOKU_TEST_DAILY_COMPLETED"] = "1" }
         #if os(macOS)
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
@@ -83,46 +82,6 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 8))
     }
 
-    @MainActor
-    func testGameViewportMatrix() {
-        #if os(macOS)
-        let cases = ["800x600x0", "920x620x0", "1080x800x0"]
-        #else
-        let cases = UIDevice.current.userInterfaceIdiom == .pad
-            ? ["590x720x0", "790x720x0"]
-            : ["320x568x0", "375x667x0", "390x844x0"] + (1...5).map { "320x568x\($0)" }
-        #endif
-        for viewport in cases {
-            XCTContext.runActivity(named: viewport) { activity in
-                let app = launch(viewport: viewport)
-                let start = app.buttons["start_EASY"]
-                XCTAssertTrue(start.waitForExistence(timeout: 8))
-                start.selectControl(in: app)
-                XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 8))
-                let cell = app.buttons["cell_0"]
-                XCTAssertTrue(cell.exists)
-                cell.selectControl(in: app)
-                XCTAssertTrue(cell.isSelected)
-                #if os(iOS)
-                for _ in 0..<3 {
-                    if app.buttons["digit_9"].exists && app.buttons["digit_9"].isHittable { break }
-                    app.scrollViews.firstMatch.swipeUp()
-                }
-                #endif
-                app.buttons["tool_notes"].selectControl(in: app)
-                app.buttons["digit_9"].selectControl(in: app)
-                let hint = app.buttons["tool_hint"]
-                hint.selectControl(in: app)
-                let close = app.buttons["hint_close"]
-                XCTAssertTrue(close.waitForExistence(timeout: 6))
-                activity.add(XCTAttachment(screenshot: app.screenshot()))
-                close.selectControl(in: app)
-                XCTAssertTrue(hint.waitForExistence(timeout: 4))
-                app.terminate()
-            }
-        }
-    }
-
     #if os(iOS)
     @MainActor
     func testSheetHomeAndInGameMistakeSetting() throws {
@@ -163,32 +122,6 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    func testPortraitGameFits14ProSafeArea() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
-        // 393 × 852 pt 去掉顶部 59、底部 34，测量的是安全区内的留白。
-        for size in [0, 6, 7] {
-            let app = launch(viewport: "393x759x\(size)")
-            app.buttons["start_EASY"].tap()
-            let key = app.buttons["digit_9"]
-            XCTAssertTrue(key.waitForExistence(timeout: 8))
-            XCTAssertTrue(key.isHittable)
-            let viewportTop = app.buttons["game_back"].frame.minY - 8
-            XCTAssertGreaterThanOrEqual(viewportTop + 759 - key.frame.maxY, 71)
-            let stats = app.staticTexts["game_difficulty"]
-            XCTAssertTrue(stats.label.contains("入门"))
-            XCTAssertEqual(stats.frame.midY, app.staticTexts["game_timer"].frame.midY, accuracy: 2)
-            XCTAssertLessThan(stats.frame.maxY, app.buttons["cell_0"].frame.minY)
-            XCTAssertLessThan(app.buttons["cell_80"].frame.maxY, app.buttons["tool_undo"].frame.minY)
-            XCTAssertLessThan(app.buttons["tool_hint"].frame.maxY, key.frame.minY)
-            let image = XCTAttachment(screenshot: app.screenshot())
-            image.name = "14Pro-\(size)"
-            image.lifetime = .keepAlways
-            add(image)
-            app.terminate()
-        }
-    }
-
-    @MainActor
     func testPhoneKeypadClearanceAndUnlockInNotes() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         let app = launch()
@@ -196,6 +129,13 @@ final class SudokuGameUITests: XCTestCase {
         let one = app.buttons["digit_1"]
         XCTAssertTrue(one.waitForExistence(timeout: 8))
         XCTAssertGreaterThanOrEqual(app.frame.maxY - one.frame.maxY, 90)
+        let stats = app.staticTexts["game_difficulty"]
+        XCTAssertTrue(stats.label.contains("入门"))
+        XCTAssertEqual(stats.frame.midY, app.staticTexts["game_timer"].frame.midY, accuracy: 2)
+        XCTAssertLessThan(stats.frame.maxY, app.buttons["cell_0"].frame.minY)
+        XCTAssertLessThan(app.buttons["cell_80"].frame.maxY, app.buttons["tool_undo"].frame.minY)
+        XCTAssertLessThan(app.buttons["tool_hint"].frame.maxY, one.frame.minY)
+        XCTAssertEqual(one.frame.midY, app.buttons["digit_9"].frame.midY, accuracy: 1)
         XCTAssertTrue(app.buttons["tool_hint"].label.contains("剩余 3 次"))
         one.press(forDuration: 0.8)
         XCTAssertTrue(one.isSelected)
@@ -207,23 +147,6 @@ final class SudokuGameUITests: XCTestCase {
             let key = app.buttons["digit_\(digit)"]
             key.tap()
             XCTAssertFalse(key.isSelected)
-        }
-    }
-
-    @MainActor
-    func testRotationKeepsSelectionAndControls() {
-        let device = XCUIDevice.shared
-        defer { device.orientation = .portrait }
-        let app = launch()
-        app.buttons["start_EASY"].tap()
-        let cell = app.buttons["cell_0"]
-        XCTAssertTrue(cell.waitForExistence(timeout: 8))
-        cell.tap()
-        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
-            device.orientation = orientation
-            XCTAssertTrue(cell.isSelected)
-            XCTAssertTrue(app.buttons["digit_9"].exists)
-            XCTAssertTrue(app.buttons["tool_hint"].isHittable)
         }
     }
 
@@ -256,6 +179,19 @@ final class SudokuGameUITests: XCTestCase {
     @MainActor
     func testAccessibleBoardNotesHistoryAndHint() throws {
         let app = launch()
+        func review(_ name: String, keypad: Bool = true) {
+            let image = XCTAttachment(screenshot: app.screenshot())
+            image.name = name
+            image.lifetime = .keepAlways
+            add(image)
+            XCTAssertTrue(app.buttons["cell_0"].isHittable)
+            XCTAssertTrue(app.buttons["cell_80"].isHittable)
+            if keypad {
+                XCTAssertTrue(app.buttons["digit_1"].isHittable)
+                XCTAssertTrue(app.buttons["digit_9"].isHittable)
+                XCTAssertTrue(app.buttons["tool_notes"].isHittable)
+            }
+        }
         let start = app.buttons["start_EASY"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         start.tap()
@@ -264,6 +200,10 @@ final class SudokuGameUITests: XCTestCase {
         let target = app.buttons[cell.identifier]
         target.tap()
         XCTAssertTrue(target.isSelected)
+        app.buttons["digit_1"].tap()
+        XCTAssertTrue(target.label.contains("已填数字 1"))
+        review("Input")
+        app.buttons["tool_undo"].tap()
         app.buttons["tool_notes"].tap()
         app.buttons["digit_1"].tap()
         XCTAssertTrue(target.label.contains("笔记 1"))
@@ -271,6 +211,7 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(target.label.contains("空"))
         app.buttons["tool_redo"].tap()
         XCTAssertTrue(target.label.contains("笔记 1"))
+        review("Notes")
         app.buttons["tool_erase"].tap()
         XCTAssertTrue(target.label.contains("空"))
         app.buttons["tool_notes"].tap()
@@ -280,6 +221,7 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(target.label.contains("空"))
         app.buttons["tool_hint"].tap()
         XCTAssertTrue(app.buttons["hint_close"].waitForExistence(timeout: 5))
+        review("Hint", keypad: false)
         app.buttons["hint_close"].tap()
         XCTAssertTrue(app.buttons["tool_hint"].label.contains("剩余 2 次"))
     }

@@ -36,33 +36,11 @@ struct SudokuGameApp: App {
         _model = StateObject(wrappedValue: AppModel.shared)
     }
 
-    @ViewBuilder
-    private var root: some View {
-        #if DEBUG
-        let env = ProcessInfo.processInfo.environment
-        if env["SUDOKU_UITEST"] == "1", let spec = env["SUDOKU_TEST_VIEWPORT"] {
-            let values = spec.split(separator: "x").compactMap { Int($0) }
-            let sizes: [DynamicTypeSize] = [.large, .accessibility1, .accessibility2, .accessibility3, .accessibility4, .accessibility5,
-                                            .xxLarge, .xxxLarge]
-            if values.count == 3, sizes.indices.contains(values[2]) {
-                ContentView()
-                    .dynamicTypeSize(sizes[values[2]])
-                    .frame(width: CGFloat(values[0]), height: CGFloat(values[1]))
-                    .clipped()
-            }
-        } else {
-            ContentView()
-        }
-        #else
-        ContentView()
-        #endif
-    }
-
     var body: some Scene {
         #if os(macOS)
         // 全局仅维护一局，不允许恢复多个共用同一计时器的窗口。
         Window("数独", id: "game") {
-            root.environmentObject(model)
+            ContentView().environmentObject(model)
         }
         .defaultLaunchBehavior(.presented)
         .defaultSize(width: 1080, height: 800)
@@ -78,7 +56,7 @@ struct SudokuGameApp: App {
         }
         #else
         WindowGroup {
-            root.environmentObject(model)
+            ContentView().environmentObject(model)
         }
         #endif
     }
