@@ -28,7 +28,7 @@ struct ContinueCardView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(palette.onAccent)
-                Spacer(minLength: 4)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                 Image(systemName: "play.fill").font(.title2).foregroundStyle(palette.onAccent)
             }
             .padding(14)

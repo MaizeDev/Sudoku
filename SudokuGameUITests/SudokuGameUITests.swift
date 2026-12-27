@@ -48,6 +48,10 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(tab("统计", in: app).exists)
         XCTAssertTrue(app.buttons["start_EASY"].exists)
         XCTAssertTrue(app.buttons["pick_EXTREME"].exists)
+        XCTAssertTrue(app.buttons["home_today_action"].exists)
+        #if os(iOS)
+        XCTAssertEqual(app.buttons["start_EASY"].label, "新游戏")
+        #endif
     }
 
     @MainActor

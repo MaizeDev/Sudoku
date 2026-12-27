@@ -36,7 +36,7 @@ struct RootTabView: View {
 
     var body: some View {
         TabView(selection: selection) {
-            Tab("首页", systemImage: "square.grid.3x3.fill", value: Page.home) {
+            Tab("首页", systemImage: "house.fill", value: Page.home) {
                 NavigationStack {
                     if model.route == .daily {
                         DailyView()

@@ -18,10 +18,17 @@ public struct HomeView: View {
     public var body: some View {
         GeometryReader { geo in
             let wide = geo.size.width >= 690 && geo.size.width > geo.size.height && !typeSize.isAccessibilitySize
-            // 页面至少占满可视高度；内容放不下时滚动。
             ScrollView {
-                page(wide: wide)
-                    .frame(minHeight: geo.size.height, alignment: .top)
+                let layout = wide ? AnyLayout(HStackLayout(spacing: 24))
+                                  : AnyLayout(VStackLayout(spacing: 24))
+                layout {
+                    MonthCalendarView()
+                    GlassEffectContainer(spacing: 8) { actions }
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 16)
+                .frame(maxWidth: wide ? 920 : 520)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: wide ? .center : .top)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -29,28 +36,6 @@ public struct HomeView: View {
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
-    }
-
-    /// 竖屏：整月日历在上，继续与开新局靠下。
-    private func page(wide: Bool) -> some View {
-        VStack(spacing: 12) {
-            if wide {
-                HStack(alignment: .top, spacing: 16) {
-                    MonthCalendarView()
-                    actions
-                }
-                Spacer(minLength: 0)
-            } else {
-                MonthCalendarView()
-                Spacer(minLength: 0)
-                actions
-            }
-        }
-        .padding(.horizontal, 18)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-        .frame(maxWidth: wide ? 860 : 520)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var actions: some View {

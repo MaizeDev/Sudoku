@@ -16,14 +16,17 @@ struct DifficultyCardView: View {
     private var selected: Difficulty { model.settings.lastPickedDifficulty }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 16) {
             selector
-            startButton
+                .padding(6)
+                .background(palette.surface, in: RoundedRectangle(cornerRadius: 22))
+                .contentShape(Rectangle())
+                .simultaneousGesture(swipe)
+            NewGameButton {
+                SessionStarter.start(difficulty: selected, model: model)
+            }
+            .accessibilityIdentifier("start_\(selected.rawValue)")
         }
-        .padding(12)
-        .glassSurface(radius: 26)
-        .contentShape(Rectangle())
-        .simultaneousGesture(swipe)
     }
 
     private var selector: some View {
@@ -46,23 +49,6 @@ struct DifficultyCardView: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-    }
-
-    /// 有未完成对局时让位给「继续游戏」，改用浅色按钮。
-    private var startButton: some View {
-        let hasGame = model.session.map { !$0.isCompleted } ?? false
-        return Button {
-            SessionStarter.start(difficulty: selected, model: model)
-        } label: {
-            Text("开始新游戏")
-                .font(.headline)
-                .foregroundStyle(hasGame ? selected.tint : palette.onAccent)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Capsule().fill(hasGame ? selected.tint.opacity(0.18) : selected.tint))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("start_\(selected.rawValue)")
     }
 
     private var swipe: some Gesture {

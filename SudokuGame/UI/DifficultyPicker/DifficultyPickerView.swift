@@ -19,6 +19,27 @@ struct DifficultyPickerView: View {
     }
 }
 
+/// 继续游戏优先时，新游戏改为无色玻璃，两个入口保持同一宽度。
+struct NewGameButton: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.palette) private var palette
+    let action: () -> Void
+
+    var body: some View {
+        let hasGame = model.session.map { !$0.isCompleted } ?? false
+        Button(action: action) {
+            Text("新游戏")
+                .font(.headline)
+                .foregroundStyle(hasGame ? palette.accent : palette.onAccent)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .contentShape(Capsule())
+                .glassSurface(radius: 28, tint: hasGame ? nil : palette.accent, interactive: true)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isGeneratingPuzzle)
+    }
+}
+
 extension Difficulty {
     var tint: Color {
         switch self {
