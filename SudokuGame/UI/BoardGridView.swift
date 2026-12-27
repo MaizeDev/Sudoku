@@ -204,7 +204,7 @@ public struct BoardGridView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard interactive else { return }
-            model.selectCell(cell)
+            model.tapCell(cell)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(cell: cell, value: value, given: given, mask: notesMask,
@@ -212,7 +212,7 @@ public struct BoardGridView: View {
         .accessibilityAddTraits(interactive ? .isButton : [])
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(cellState(error: isError, conflict: conflicts.contains(cell), hintUnit: hintUnit))
-        .accessibilityAction { if interactive { model.selectCell(cell) } }
+        .accessibilityAction { if interactive { model.tapCell(cell) } }
         .accessibilityIdentifier("cell_\(cell)")
     }
 

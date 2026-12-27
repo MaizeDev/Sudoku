@@ -63,7 +63,6 @@ struct DifficultyCardView: View {
 
     private func select(_ d: Difficulty) {
         guard d != selected else { return }
-        Haptics.shared.select(settings: model.settings)
         withAnimation(reduceMotion ? nil : .snappy) {
             model.settings.lastPickedDifficulty = d
         }

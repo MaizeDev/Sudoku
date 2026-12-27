@@ -404,6 +404,41 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testHapticsOnlyForTapsMistakesAndNewLocks() {
+        let model = makeModel(startTimer: false)
+        var events: [HapticEvent] = []
+        model.hapticHandler = { events.append($0) }
+        model.startNewGame(difficulty: .easy)
+        model.selectCell(0) // 键盘移动光标不震
+        model.selectDigit(4)
+        model.eraseSelected()
+        model.toggleNotesMode()
+        model.selectDigit(2)
+        model.toggleNotesMode()
+        model.requestAutoNotes()
+        model.undo()
+        model.redo()
+        model.requestHint(.technique)
+        model.dismissHint()
+        XCTAssertTrue(events.isEmpty)
+
+        model.tapCell(1) // 给定格
+        model.tapCell(0)
+        model.selectDigit(1) // 填错
+        model.lockDigit(2)
+        model.lockDigit(2) // 重复锁定不震
+        model.tapCell(0) // 锁定填错不能叠加选格震动
+        model.selectDigit(2) // 解锁
+        XCTAssertEqual(events, [.cellTap, .cellTap, .mistake, .digitLock, .mistake])
+        model.settings.hapticsEnabled = false
+        model.tapCell(0)
+        model.lockDigit(3)
+        model.tapCell(0)
+        XCTAssertEqual(model.session?.mistakes, 3)
+        XCTAssertEqual(events.count, 5)
+    }
+
+    @MainActor
     func testMistakeLimitOnlyControlsBlockingNotFeedbackOrCounting() {
         let model = makeModel(startTimer: false)
         model.startNewGame(difficulty: .easy)

@@ -139,37 +139,17 @@ private actor AudioPlayback {
 
 // MARK: - 触觉反馈
 
-@MainActor
-public final class Haptics {
-    public static let shared = Haptics()
-    private init() {}
+enum HapticEvent: Equatable {
+    case cellTap, mistake, digitLock
 
-    public func tap(settings: AppSettings) {
-        guard settings.hapticsEnabled else { return }
+    @MainActor
+    func play() {
         #if os(iOS)
-        let g = UIImpactFeedbackGenerator(style: .light)
-        g.impactOccurred()
-        #endif
-    }
-
-    public func error(settings: AppSettings) {
-        guard settings.hapticsEnabled else { return }
-        #if os(iOS)
-        UINotificationFeedbackGenerator().notificationOccurred(.error)
-        #endif
-    }
-
-    public func success(settings: AppSettings) {
-        guard settings.hapticsEnabled else { return }
-        #if os(iOS)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        #endif
-    }
-
-    public func select(settings: AppSettings) {
-        guard settings.hapticsEnabled else { return }
-        #if os(iOS)
-        UISelectionFeedbackGenerator().selectionChanged()
+        switch self {
+        case .cellTap: UISelectionFeedbackGenerator().selectionChanged()
+        case .mistake: UINotificationFeedbackGenerator().notificationOccurred(.error)
+        case .digitLock: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
         #endif
     }
 }

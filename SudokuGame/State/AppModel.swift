@@ -25,6 +25,7 @@ public final class AppModel: ObservableObject {
     // MARK: 依赖
     public let repository: LocalRepository
     public let bank: PuzzleBank
+    var hapticHandler: (HapticEvent) -> Void = { $0.play() }
 
     // MARK: 持久化状态
     @Published public var settings: AppSettings { didSet { persistSettings() } }
@@ -442,9 +443,20 @@ public final class AppModel: ObservableObject {
 
     // MARK: - 游戏输入（界面调用）
 
+    private func feedback(_ event: HapticEvent) {
+        if settings.hapticsEnabled { hapticHandler(event) }
+    }
+
+    /// 只有点格触发选格反馈。锁定填错时，输入逻辑已经触发错误反馈。
+    func tapCell(_ cell: Int) {
+        guard let s = session, s.status == .playing, !s.isCompleted,
+              !isOutOfMistakes, (0..<81).contains(cell) else { return }
+        selectCell(cell)
+        if session?.mistakes == s.mistakes { feedback(.cellTap) }
+    }
+
     public func selectCell(_ cell: Int) {
         guard let s = session, s.status == .playing, !s.isCompleted, (0..<81).contains(cell) else { return }
-        Haptics.shared.select(settings: settings)
         if let d = lockedDigit {
             selectedCell = cell
             // 锁定数字时只填空格或改正错数，其他数字只选中不覆盖。
@@ -516,8 +528,8 @@ public final class AppModel: ObservableObject {
         lockedDigit = digit
         selectedDigit = digit
         selectedCell = nil
-        Haptics.shared.tap(settings: settings)
         normalizeLockedDigit() // 已完成数字（9 个正确位置均已填）立刻自动解锁
+        if lockedDigit == digit { feedback(.digitLock) }
     }
 
     /// 解除数字锁：回到 cellFirst，清 selectedDigit，保留 selectedCell。
@@ -575,23 +587,19 @@ public final class AppModel: ObservableObject {
         case .placedCorrect:
             sessionDidMutate(clearHint: true)
             SoundEffect.shared.play(.place, settings: settings)
-            Haptics.shared.tap(settings: settings)
             celebration = Celebration.completion(at: cell, board: s.board, solution: s.solution)
-            if celebration != nil { Haptics.shared.success(settings: settings) }
             if s.isCompleted { handleCompletion() } else { persistActiveSave() }
         case .placedWrong:
             sessionDidMutate(clearHint: true)
             celebration = Celebration(wrongCell: cell)
             SoundEffect.shared.play(.error, settings: settings)
-            Haptics.shared.error(settings: settings)
+            feedback(.mistake)
             persistActiveSave()
         case .ignored:
             SoundEffect.shared.play(.tap, settings: settings)
-            Haptics.shared.tap(settings: settings)
         case .noteToggled:
             sessionDidMutate(clearHint: true)
             SoundEffect.shared.play(.tap, settings: settings)
-            Haptics.shared.tap(settings: settings)
             persistActiveSave()
         }
     }
@@ -603,7 +611,6 @@ public final class AppModel: ObservableObject {
             session = s
             sessionDidMutate(clearHint: true)
             SoundEffect.shared.play(.erase, settings: settings)
-            Haptics.shared.tap(settings: settings)
             persistActiveSave()
         } else if s.initialBoard.values[cell] != 0 {
             flashToast("给定数字不可擦除")
@@ -633,7 +640,6 @@ public final class AppModel: ObservableObject {
         session = s
         sessionDidMutate(clearHint: true)
         SoundEffect.shared.play(.place, settings: settings)
-        Haptics.shared.tap(settings: settings)
         persistActiveSave()
     }
 
@@ -697,7 +703,6 @@ public final class AppModel: ObservableObject {
         }
         session = s
         SoundEffect.shared.play(.hint, settings: settings)
-        Haptics.shared.tap(settings: settings)
         normalizeLockedDigit()
         if s.isCompleted { handleCompletion() } else { persistActiveSave() }
         // 提示卡常驻，直到用户关闭或进行棋盘操作；3 级提示自动应用后仍保留卡片供阅读推理。
@@ -757,7 +762,6 @@ public final class AppModel: ObservableObject {
             selectedCell = p.cell
             celebration = Celebration.completion(at: p.cell, board: s.board, solution: s.solution)
         }
-        Haptics.shared.tap(settings: settings)
         if s.isCompleted { handleCompletion() } else { persistActiveSave() }
     }
 
@@ -815,7 +819,6 @@ public final class AppModel: ObservableObject {
         persistActiveSave()
         showCompletionSheet = true
         SoundEffect.shared.play(.complete, settings: settings)
-        Haptics.shared.success(settings: settings)
         scheduleTimer()
     }
 
