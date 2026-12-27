@@ -22,6 +22,7 @@ public struct SettingsView: View {
                         Text(behavior.displayName).tag(behavior)
                     }
                 }
+                .accessibilityIdentifier("settings_note_behavior")
                 Toggle("错误次数限制（\(AppModel.baseMistakeLimit) 次）", isOn: $model.settings.mistakeLimitEnabled)
                     .accessibilityIdentifier("settings_mistake_limit")
             }

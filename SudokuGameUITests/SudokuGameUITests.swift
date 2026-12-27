@@ -124,6 +124,44 @@ final class SudokuGameUITests: XCTestCase {
 
     #if os(iOS)
     @MainActor
+    func testSheetHomeAndInGameMistakeSetting() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let app = launch()
+        func capture(_ name: String) {
+            let image = XCTAttachment(screenshot: app.screenshot())
+            image.name = name
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        tab("设置", in: app).tap()
+        app.buttons["settings_difficulty_style"].tap()
+        app.buttons["按钮弹层"].tap()
+        tab("首页", in: app).tap()
+        let start = app.buttons["home_new_game"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertEqual(start.label, "新游戏")
+        capture("Home")
+        start.tap()
+        app.buttons["start_EASY"].tap()
+        let more = app.buttons["game_more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 8))
+        capture("Game")
+        more.tap()
+        let limit = app.switches["game_mistake_limit"].firstMatch
+        XCTAssertTrue(limit.waitForExistence(timeout: 5))
+        XCTAssertEqual(limit.value as? String, "1")
+        limit.tap()
+        XCTAssertEqual(limit.value as? String, "0")
+        capture("Settings")
+        app.buttons["game_settings_close"].tap()
+        app.buttons["game_back"].tap()
+        XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
+        capture("Resume")
+        tab("设置", in: app).tap()
+        XCTAssertEqual(app.switches["settings_mistake_limit"].firstMatch.value as? String, "0")
+    }
+
+    @MainActor
     func testPhoneKeypadClearanceAndUnlockInNotes() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         let app = launch()
@@ -245,10 +283,11 @@ final class SudokuGameUITests: XCTestCase {
         let settings = app.descendants(matching: .any)
         XCTAssertTrue(settings["settings_sound"].waitForExistence(timeout: 6))
         XCTAssertTrue(settings["settings_difficulty_style"].exists)
+        XCTAssertTrue(settings["settings_note_behavior"].exists)
+        XCTAssertTrue(settings["settings_mistake_limit"].exists)
         // 小屏上「重置」可能在屏幕外，Form 懒加载需先滚动
         if !settings["settings_reset"].exists { app.swipeUp() }
         XCTAssertTrue(settings["settings_reset"].waitForExistence(timeout: 3))
-        XCTAssertFalse(settings["settings_note_behavior"].exists)
     }
 }
 
