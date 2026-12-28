@@ -89,6 +89,16 @@ final class SolverSoundnessTests: XCTestCase {
 
     // MARK: - 截图盘面
 
+    func testBoardRejectsValuesOutsideSudokuDigitRange() {
+        var values = Board.empty.values
+        values[0] = 10
+        let invalid = Board(values: values)
+
+        XCTAssertFalse(invalid.isValid)
+        XCTAssertFalse(invalid.isComplete)
+        XCTAssertEqual(BruteSolver.countSolutions(invalid).solutionCount, 0)
+    }
+
     /// 从截图原题的新局开始。候选参照盘只执行提示明确列出的动作，不按答案补数。
     func testExtremeGameUsingOnlyHints() throws {
         let puzzle = try XCTUnwrap(loadPuzzles().first { $0.puzzleId == "ext_001_001" })

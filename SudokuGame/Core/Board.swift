@@ -171,6 +171,9 @@ public struct Board: Equatable, Hashable, Sendable {
 
     /// 是否无冲突（已填数字在每行/列/宫不重复）。
     public var isValid: Bool {
+        // Board(values:) is public, so callers can supply bytes outside the Sudoku domain.
+        // Reject them before converting a digit to a bit position.
+        guard values.allSatisfy({ $0 <= 9 }) else { return false }
         for u in SudokuConstants.units {
             var seen: CellMask = 0
             for cell in u {
