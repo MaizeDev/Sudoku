@@ -416,14 +416,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var reduceMotionFollowsSystem: Bool = true
     public var themeMode: ThemeMode = .system
     public var palette: ThemePalette = .ocean
-    public var lastPickedDifficulty: Difficulty = .easy
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, digitHighlight, oneClickNoteBehavior, hintLimit, soundEnabled, hapticsEnabled,
-             animationsEnabled, reduceMotionFollowsSystem, themeMode, palette, mistakeLimitEnabled,
-             lastPickedDifficulty
+             animationsEnabled, reduceMotionFollowsSystem, themeMode, palette, mistakeLimitEnabled
     }
 
     private enum LegacyKeys: String, CodingKey {
@@ -447,6 +445,5 @@ public struct AppSettings: Codable, Equatable, Sendable {
         palette = (try? c.decode(ThemePalette.self, forKey: .palette))
             ?? (try? legacy.decode(ThemePalette.self, forKey: .lastStandardPalette))
             ?? .ocean
-        lastPickedDifficulty = (try? c.decode(Difficulty.self, forKey: .lastPickedDifficulty)) ?? .easy
     }
 }

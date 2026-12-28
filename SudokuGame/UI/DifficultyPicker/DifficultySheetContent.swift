@@ -27,6 +27,7 @@ struct DifficultySheetContent: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("取消")
+                .accessibilityIdentifier("difficulty_cancel")
             }
             // 横屏等矮窗口下可滚动
             ScrollView {

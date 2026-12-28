@@ -106,6 +106,11 @@ public final class AppModel: ObservableObject {
         // 恢复上次对局（若存在且题库还有该题；已完成的存档不再恢复）
         if let save, save.status != "COMPLETED", let puzzle = save.puzzle ?? self.bank.puzzle(id: save.puzzleId) {
             var restored = GameSession(puzzle: puzzle, save: save, hintLimit: self.settings.hintLimit)
+            // 旧版今日挑战也改按完成日打卡；已绑定过去日期的存档仍按补卡处理。
+            if restored.dailyDate == DateKey.key(for: Date()) {
+                restored.mode = .normal
+                restored.dailyDate = nil
+            }
             // 数字锁不持久化；笔记模式要和界面状态一致。
             if restored.inputMode != .notes { restored.inputMode = .cellFirst }
             // 停在首页时不应计时，点「继续游戏」再恢复。
@@ -253,17 +258,17 @@ public final class AppModel: ObservableObject {
     /// 取题策略：优先使用后台缓存，否则从同难度题库中尽量避开近期题目。
     /// 若存在未完成对局，会被放弃（统计规则：放弃局不计平均、不计完成）。
     public func startNewGame(difficulty: Difficulty) {
-        if let old = session, !old.isCompleted, old.status != .completed {
-            StatsEngine.recordAbandoned(difficulty: old.puzzle.difficulty, stats: &stats)
-            repository.saveStats(stats)
-        }
+        startPuzzle(difficulty: difficulty, makeupDate: nil)
+    }
+
+    private func startPuzzle(difficulty: Difficulty, makeupDate: String?) {
         // 库存耗尽时允许复用题库；不在主线程循环生成、重评同构变体。
         guard let puzzle = generatedPuzzles[difficulty]?.popLast()
                 ?? bank.randomPuzzle(difficulty: difficulty, excluding: Set(recentPuzzleIds)) else {
-            beginGeneratedGame(difficulty: difficulty)
+            beginGeneratedGame(difficulty: difficulty, makeupDate: makeupDate)
             return
         }
-        loadGame(puzzle: puzzle, mode: .normal, dailyDate: nil)
+        loadGame(puzzle: puzzle, makeupDate: makeupDate)
         route = .game
         queueFreshPuzzle(difficulty: difficulty)
     }
@@ -298,21 +303,21 @@ public final class AppModel: ObservableObject {
         generate(difficulty, opensGame: false)
     }
 
-    public func beginGeneratedGame(difficulty: Difficulty) {
+    public func beginGeneratedGame(difficulty: Difficulty, makeupDate: String? = nil) {
         pendingGenerationDifficulties = []
         flashToast("正在生成「\(difficulty.displayName)」题目…")
-        generate(difficulty, opensGame: true)
+        generate(difficulty, opensGame: true, makeupDate: makeupDate)
     }
 
-    func generate(_ difficulty: Difficulty, opensGame: Bool, budget: TimeInterval = PuzzleFactory.generationBudget) {
-        isGeneratingPuzzle = true
+    func generate(_ difficulty: Difficulty, opensGame: Bool, makeupDate: String? = nil, budget: TimeInterval = PuzzleFactory.generationBudget) {
+        isGeneratingPuzzle = opensGame
         generation.start(difficulty, opensGame: opensGame, budget: budget) { [weak self] result in
             guard let self else { return }
             self.isGeneratingPuzzle = false
             let fresh = result.flatMap { self.seenVariantKeys.contains($0.initialBoard) ? nil : $0 }
             if opensGame {
                 if let puzzle = fresh ?? self.bank.randomPuzzle(difficulty: difficulty, excluding: Set(self.recentPuzzleIds)) {
-                    self.loadGame(puzzle: puzzle, mode: .normal, dailyDate: nil)
+                    self.loadGame(puzzle: puzzle, makeupDate: makeupDate)
                     self.route = .game
                 } else {
                     self.flashToast("该难度暂无库存，生成超时，请重试")
@@ -333,12 +338,16 @@ public final class AppModel: ObservableObject {
         isGeneratingPuzzle = false
     }
 
-    private func loadGame(puzzle: Puzzle, mode: GameMode, dailyDate: String?) {
+    private func loadGame(puzzle: Puzzle, makeupDate: String?) {
+        // 确实取得新题后，才把被替换的旧局记为放弃。
+        if let old = session, !old.isCompleted, old.status != .completed {
+            StatsEngine.recordAbandoned(difficulty: old.puzzle.difficulty, stats: &stats)
+        }
         if generation.opensGame { cancelGeneration() }
         rememberBoard(puzzle)
         celebration = nil
         activeHint = nil
-        var s = GameSession(puzzle: puzzle, mode: mode, dailyDate: dailyDate, hintLimit: settings.hintLimit)
+        var s = GameSession(puzzle: puzzle, mode: makeupDate == nil ? .normal : .daily, dailyDate: makeupDate, hintLimit: settings.hintLimit)
         s.inputMode = .cellFirst
         session = s
         prepareHintsIfNeeded()
@@ -800,29 +809,31 @@ public final class AppModel: ObservableObject {
 
     private func handleCompletion(from cell: Int) {
         guard let s = session, s.isCompleted else { return }
+        let finishedDay = DateKey.key(for: s.completedAt ?? Date())
+        let credit = challengeDate(for: s, on: finishedDay)
         let beforeBest = stats.stats(for: s.puzzle.difficulty).bestSeconds
         var summary = CompletionSummary(difficulty: s.puzzle.difficulty, seconds: s.elapsedSeconds,
                                         mistakes: s.mistakes, hintsUsed: s.hintsUsed,
-                                        isNewBest: false, mode: s.mode, dailyDate: s.dailyDate,
+                                        isNewBest: false, mode: s.mode, dailyDate: credit,
                                         usedRevealHint: s.usedRevealHint, score: 0)
         summary.scoreLines = ScoreRules.breakdown(difficulty: s.puzzle.difficulty, initial: s.initialBoard,
                                                   current: s.board, solution: s.solution,
                                                   mistakes: s.mistakes, hints: s.hintsUsed,
                                                   seconds: s.elapsedSeconds, finished: true)
         summary.score = ScoreRules.total(summary.scoreLines)
-        if s.mode == .daily, let date = s.dailyDate {
+        if let date = credit {
             let rec = DailyRecord(status: .completed, difficulty: s.puzzle.difficulty,
                                   seconds: s.elapsedSeconds, mistakes: s.mistakes)
             dailyRecords[date] = rec
             repository.saveDailyRecords(dailyRecords)
             // 连胜（仅当天）
             var streak = stats.dailyStreak
-            StatsEngine.recordDailyCompletion(dateKey: date, todayKey: todayKey, streak: &streak)
+            StatsEngine.recordDailyCompletion(dateKey: date, todayKey: finishedDay, streak: &streak)
             stats.dailyStreak = streak
         }
         let canRecordBest = !s.usedRevealHint && (beforeBest == nil || s.elapsedSeconds < (beforeBest ?? Int.max))
         StatsEngine.recordCompleted(difficulty: s.puzzle.difficulty, seconds: s.elapsedSeconds,
-                                    usedRevealHint: s.usedRevealHint, date: todayKey, stats: &stats,
+                                    usedRevealHint: s.usedRevealHint, date: finishedDay, stats: &stats,
                                     canRecordBest: canRecordBest)
         summary.isNewBest = canRecordBest
         completionSummary = summary
@@ -863,7 +874,7 @@ public final class AppModel: ObservableObject {
 
     public func playAgain() {
         guard let summary = completionSummary else { return }
-        // 每日题当天只能完成一次。
+        // 补卡结束后返回对应月份。
         if summary.mode == .daily { dismissCompletion(); return }
         showCompletionSheet = false
         lockedDigit = nil
@@ -879,9 +890,14 @@ public final class AppModel: ObservableObject {
 
     // MARK: - 每日挑战
 
-    // 存档在初始化时恢复到 session，避免用滞后的 activeSave 再判定一次。
+    /// 只有主动补卡才绑定日期。常规对局按最后一格填对的本地日期记一次。
+    func challengeDate(for game: GameSession, on day: String) -> String? {
+        let key = game.dailyDate ?? day
+        return dailyRecords[key]?.status == .completed ? nil : key
+    }
+
     private func unfinishedDaily(_ date: String) -> GameSession? {
-        guard let s = session, s.mode == .daily, s.dailyDate == date, !s.isCompleted else { return nil }
+        guard let s = session, !s.isCompleted, challengeDate(for: s, on: todayKey) == date else { return nil }
         return s
     }
 
@@ -905,22 +921,15 @@ public final class AppModel: ObservableObject {
             continueGame()
             return
         }
-        guard let puzzle = bank.dailyPuzzle(dateKey: dateKey, difficulty: difficulty) else {
-            flashToast("题库中缺少该难度的题目")
-            return
-        }
         // 覆盖有进度的对局前先确认。
         if let s = session, !s.isCompleted, s.hasBoardProgress {
             guard replacing else {
                 pendingDaily = (dateKey, difficulty)
                 return
             }
-            // 重新验证日期和题目后再替换，避免确认期间跨日或取题失败丢失存档。
-            StatsEngine.recordAbandoned(difficulty: s.puzzle.difficulty, stats: &stats)
         }
-        loadGame(puzzle: puzzle, mode: .daily, dailyDate: dateKey)
+        startPuzzle(difficulty: difficulty, makeupDate: dateKey == todayKey ? nil : dateKey)
         if let date = DateKey.date(from: dateKey) { dailyCalendarMonth = date }
-        route = .game
     }
 
     public func confirmDailyReplace() {
@@ -932,12 +941,6 @@ public final class AppModel: ObservableObject {
     public func dailyStatus(for dateKey: String) -> DailyStatus {
         if dailyRecords[dateKey]?.status == .completed { return .completed }
         return unfinishedDaily(dateKey)?.hasBoardProgress == true ? .inProgress : .notStarted
-    }
-
-    public func dailyPlayedSeconds(for dateKey: String) -> Int {
-        if let r = dailyRecords[dateKey] { return r.seconds }
-        if let s = session, s.mode == .daily, s.dailyDate == dateKey { return s.elapsedSeconds }
-        return 0
     }
 
     public func daysInMonth(of date: Date) -> [Date] {

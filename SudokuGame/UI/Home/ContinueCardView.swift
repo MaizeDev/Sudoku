@@ -21,7 +21,7 @@ struct ContinueCardView: View {
                               givens: session.initialBoard.values.map { Int($0) })
                     .frame(width: 54, height: 54)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(session.mode == .daily ? "继续每日挑战" : "继续游戏")
+                    Text(challengeDate != nil ? "继续每日挑战" : "继续游戏")
                         .font(.headline)
                         .foregroundStyle(palette.textPrimary)
                     Text(subtitle)
@@ -46,10 +46,14 @@ struct ContinueCardView: View {
         .accessibilityIdentifier("home_continue")
     }
 
+    private var challengeDate: String? {
+        model.challengeDate(for: session, on: model.todayKey)
+    }
+
     private var subtitle: String {
         let givens = session.initialBoard.values.filter { $0 != 0 }.count
         let filled = session.board.values.filter { $0 != 0 }.count - givens
-        let mode = session.dailyDate.map { String($0.suffix(5)) } ?? session.puzzle.difficulty.displayName
+        let mode = challengeDate.map { String($0.suffix(5)) } ?? session.puzzle.difficulty.displayName
         return "\(mode) · \(TimeText.format(session.elapsedSeconds)) · \(filled)/\(81 - givens) 格"
     }
 }

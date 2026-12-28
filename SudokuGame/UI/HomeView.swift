@@ -8,16 +8,22 @@
 
 import SwiftUI
 
-/// 每日挑战提示结束后，普通开局进入难度弹层。
-typealias NewGameAction = (Difficulty, @escaping () -> Void) -> Void
-
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    let onSelectDay: (String) -> Void
-    let onNewGame: NewGameAction
+    let onResult: (String) -> Void
+    @State private var picker: DifficultyRequest?
+
+    private func selectDay(_ date: String) {
+        switch model.dailyStatus(for: date) {
+        case .completed: onResult(date)
+        case .inProgress: model.continueGame()
+        case .notStarted:
+            picker = DifficultyRequest(makeupDate: date == model.todayKey ? nil : date)
+        }
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -26,7 +32,7 @@ struct HomeView: View {
                 let layout = wide ? AnyLayout(HStackLayout(spacing: 24))
                                   : AnyLayout(VStackLayout(spacing: 24))
                 layout {
-                    MonthCalendarView(onSelectDay: onSelectDay)
+                    MonthCalendarView(onSelectDay: selectDay)
                     GlassEffectContainer(spacing: 8) { actions }
                 }
                 .padding(.horizontal, 18)
@@ -43,7 +49,7 @@ struct HomeView: View {
     }
 
     private var actions: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 24) {
             if let s = model.session, !s.isCompleted {
                 ContinueCardView(session: s)
             }
@@ -54,7 +60,7 @@ struct HomeView: View {
                 }
                 .accessibilityIdentifier("home_generating")
             }
-            DifficultySheetButton(onNewGame: onNewGame)
+            DifficultySheetButton(request: $picker)
         }
     }
 }

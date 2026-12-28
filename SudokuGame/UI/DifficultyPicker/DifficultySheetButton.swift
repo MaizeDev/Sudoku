@@ -7,23 +7,25 @@
 
 import SwiftUI
 
+struct DifficultyRequest: Identifiable {
+    let id = UUID()
+    let makeupDate: String?
+}
+
 struct DifficultySheetButton: View {
-    let onNewGame: NewGameAction
+    @Binding var request: DifficultyRequest?
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
-    @State private var showSheet = false
-    @State private var picked: Difficulty?
+    @State private var picked: (difficulty: Difficulty, makeupDate: String?)?
 
     var body: some View {
-        NewGameButton {
-            onNewGame(model.settings.lastPickedDifficulty) { showSheet = true }
-        }
+        NewGameButton { request = DifficultyRequest(makeupDate: nil) }
             .accessibilityIdentifier("home_new_game")
-            // 等弹层收起后再开局，避免「放弃当前对局」确认框被弹层挡住
-            .sheet(isPresented: $showSheet, onDismiss: startPicked) {
-                DifficultySheetContent { d in
-                    picked = d
-                    showSheet = false
+            // 等弹层收起后再开局，避免挡住替换确认框。取消不会产生选择。
+            .sheet(item: $request, onDismiss: startPicked) { target in
+                DifficultySheetContent { difficulty in
+                    picked = (difficulty, target.makeupDate)
+                    request = nil
                 }
                 .environmentObject(model)
                 .environment(\.palette, palette)
@@ -31,9 +33,12 @@ struct DifficultySheetButton: View {
     }
 
     private func startPicked() {
-        guard let d = picked else { return }
+        guard let choice = picked else { return }
         picked = nil
-        model.settings.lastPickedDifficulty = d
-        SessionStarter.start(difficulty: d, model: model)
+        if let date = choice.makeupDate {
+            model.startDailyGame(dateKey: date, difficulty: choice.difficulty)
+        } else {
+            SessionStarter.start(difficulty: choice.difficulty, model: model)
+        }
     }
 }

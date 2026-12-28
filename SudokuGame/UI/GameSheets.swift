@@ -27,7 +27,7 @@ public struct CompletionSheet: View {
                 VStack(spacing: 18) {
                     Spacer(minLength: 0)
                     medal
-                    Text(summary.mode == .daily ? "每日挑战完成" : "恭喜完成")
+                    Text(summary.dailyDate != nil ? "每日挑战完成" : "恭喜完成")
                         .font(.largeTitle.weight(.heavy))
                         .foregroundStyle(palette.textPrimary)
                         .accessibilityAddTraits(.isHeader)
@@ -92,7 +92,7 @@ public struct CompletionSheet: View {
 
     private var buttons: some View {
         VStack(spacing: 10) {
-            // 每日挑战同一天只能完成一次，不提供「再来一局」。
+            // 历史补卡同一天只能完成一次，不提供「再来一局」。
             if summary.mode != .daily {
                 Button { model.playAgain() } label: {
                     Text("再来一局").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)

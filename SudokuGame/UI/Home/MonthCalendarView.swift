@@ -2,7 +2,7 @@
 //  MonthCalendarView.swift
 //  SudokuGame / UI
 //
-//  首页整月日历：点日期在原地确认挑战或查看成绩。
+//  首页整月日历：点日期选择难度、续玩或查看成绩。
 //
 
 import SwiftUI

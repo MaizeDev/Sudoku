@@ -33,9 +33,9 @@ struct SudokuGameApp: App {
             if let name = environment["SUDOKU_TEST_THEME"], let theme = ThemeMode(rawValue: name) {
                 model.settings.themeMode = theme
             }
-            // 在内存中预置只差一格的真实每日题，UI 用例不用逐个点击几十格。
+            // 在内存中预置只差一格的真实对局，UI 用例不用逐个点击几十格。
             if environment["SUDOKU_TEST_LAST_CELL"] == "1" {
-                model.startDailyGame(dateKey: model.todayKey, difficulty: .easy)
+                model.startNewGame(difficulty: .easy)
                 if var game = model.session {
                     let empty = (0..<81).filter { game.initialBoard.values[$0] == 0 }
                     for cell in empty.dropLast() {

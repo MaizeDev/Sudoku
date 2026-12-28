@@ -682,7 +682,7 @@ final class StateAndPolicyTests: XCTestCase {
         for daily in [false, true] {
             let model = makeModel(startTimer: false)
             model.settings.hintLimit = 1
-            if daily { model.startDailyGame(dateKey: model.todayKey, difficulty: .easy) }
+            if daily { model.startDailyGame(dateKey: DateKey.adding(days: -1, to: model.todayKey), difficulty: .easy) }
             else { model.startNewGame(difficulty: .easy) }
             model.requestHint(.area)
             model.requestHint(.technique)
@@ -698,6 +698,32 @@ final class StateAndPolicyTests: XCTestCase {
             XCTAssertEqual(restored.session?.remainingHints, 0)
             XCTAssertTrue(restored.toastMessage?.contains("提示次数已用完") == true)
         }
+    }
+
+    @MainActor
+    func testFirstWinCreditsFinishDateAndKeepsFirstResult() throws {
+        var puzzle = samplePuzzle()
+        puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
+        let model = AppModel(repository: LocalRepository(store: MemoryStore()),
+                             bank: PuzzleBank(puzzles: [puzzle]), startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        let game = try XCTUnwrap(model.session)
+        let today = model.todayKey
+        let tomorrow = DateKey.adding(days: 1, to: today)
+        XCTAssertEqual(model.challengeDate(for: game, on: tomorrow), tomorrow)
+        XCTAssertTrue(model.dailyRecords.isEmpty)
+        model.selectCell(0)
+        model.selectDigit(4)
+        let first = try XCTUnwrap(model.dailyRecords[today])
+        XCTAssertEqual(model.completionSummary?.dailyDate, today)
+        XCTAssertEqual(model.currentStreak, 1)
+        model.playAgain()
+        model.selectCell(0)
+        model.selectDigit(4)
+        XCTAssertNil(model.completionSummary?.dailyDate)
+        XCTAssertEqual(model.dailyRecords, [today: first])
+        XCTAssertEqual(model.stats.all.completed, 2)
+        XCTAssertEqual(model.currentStreak, 1)
     }
 
     @MainActor
@@ -717,6 +743,7 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(DateKey.key(for: model.dailyCalendarMonth), past)
         XCTAssertEqual(model.dailyStatus(for: past), .completed)
         XCTAssertEqual(model.currentStreak, 0)
+        XCTAssertNil(model.dailyRecords[model.todayKey])
         let restored = AppModel(repository: model.repository, bank: model.bank, startTimer: false)
         XCTAssertEqual(restored.dailyStatus(for: past), .completed)
         restored.startDailyGame(dateKey: past, difficulty: .easy)
@@ -762,7 +789,7 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(restored.session?.dailyDate, date)
         restored.startDailyGame(dateKey: restored.todayKey, difficulty: restored.mainDifficulty)
         restored.confirmDailyReplace()
-        XCTAssertEqual(restored.session?.dailyDate, restored.todayKey)
+        XCTAssertNil(restored.session?.dailyDate)
         XCTAssertEqual(restored.dailyStatus(for: date), .notStarted)
     }
 
