@@ -273,7 +273,9 @@ final class SudokuGameUITests: XCTestCase {
         }
         let apply = app.buttons["hint_apply"]
         XCTAssertTrue(apply.isHittable)
-        XCTAssertGreaterThanOrEqual(app.frame.maxY - apply.frame.maxY, 90)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertLessThan(app.frame.maxY - apply.frame.maxY, 72, "提示不应保留数字键盘下方的空白")
+        }
         let body = app.scrollViews["hint_body"]
         let detail = app.buttons["文字详解"]
         if detail.exists {

@@ -80,9 +80,9 @@ public struct GameView: View {
             .padding(.horizontal, 12)
             .scrollBounceBehavior(.basedOnSize)
         } else {
-            // 留白在滚动视口之外，内容变高也不能把按键推入标签栏位置。
+            // 只有数字键盘预留标签栏位置；提示卡直接延伸到系统安全区底边。
             #if os(iOS)
-            let bottomSpace: CGFloat = 72
+            let bottomSpace: CGFloat = model.activeHint == nil ? 72 : 0
             #else
             let bottomSpace: CGFloat = 8
             #endif
@@ -95,6 +95,7 @@ public struct GameView: View {
                         .padding(.horizontal, 4)
                     board(s)
                     controls(s, compact: true, iconsOnly: short)
+                        .animation(model.animationsActive ? .easeOut(duration: 0.24) : nil, value: model.activeHint != nil)
                 }
                 .frame(maxWidth: 660)
                 .padding(.horizontal, 12)
@@ -111,6 +112,7 @@ public struct GameView: View {
         if let hint = model.activeHint {
             HintPanelView(hint: hint, onClose: model.dismissHint)
                 .padding(.horizontal, 4)
+                .transition(.move(edge: .bottom))
         } else {
             VStack(spacing: iconsOnly ? 6 : 12) {
                 toolRow(s, iconsOnly: iconsOnly)
