@@ -70,3 +70,15 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 ### 当前阶段结论
 
 第二阶段继续审阅了题目变体/生成预算、每日选题、存档验证及统计计数路径，暂未确认其他需修改的缺陷。UI 目前仍以源代码级审查为限；尚未做屏幕运行、视觉或触控验收。12 小时任务仍须按阶段继续，当前累计时间不能表述为完成 12 小时。
+
+### 阶段：统计日期边界、持久化与 UI 源码复核
+
+- 统计展示边界复核发现：`displayedStreak` 原先只检查日期差 `<= 1`，未来日期得到负差值时也会错误展示当前连胜。现已限定为 `0...1`，并在 `SudokuGameTests.swift` 添加未来日期回归测试源码。
+- 固定 iPhone 18 Pro 模拟器目的地再次执行 `xcodebuild build-for-testing`，结果 `TEST BUILD SUCCEEDED`；构建依赖包含应用、单元测试与 UI 测试目标。没有启动应用，也没有执行测试。
+- focused diff 与 `git diff --check` 通过；独立提交 `733b4f1 fix: hide streaks from future dates`。
+- 复核 `Persistence.swift` 的损坏数据备份/隔离与较新 schema 只读保护；复核 `AppModel` 的暂停、后台、恢复、放弃、重开及返回首页路径；复核 UI 测试源码对核心入口、暂停恢复、每日挑战和统计/设置导航的覆盖。未确认新的需修复缺陷。
+- UI 审查仍限于源代码。未启动模拟器应用或收集截图，因此不对排版、截断和真实操作反馈作结论。
+
+### 当前阶段结论
+
+当前已发现并修复两项输入/日期边界缺陷，分别有针对性回归测试源码和 build-for-testing 证据。其余已审阅范围未发现可确认缺陷。本任务提出持续 12 小时分阶段工作；当前记录只反映已完成阶段，不能视为满 12 小时。最终真机验收仍需用户在 iPhone 14 Pro 上完成。
