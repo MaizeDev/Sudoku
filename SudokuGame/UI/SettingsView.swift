@@ -47,8 +47,6 @@ public struct SettingsView: View {
                     Text("统一样式").tag(ContinueCardStyle.unified)
                 }
                 .accessibilityIdentifier("settings_continue_card")
-                Toggle("显示题目来源", isOn: $model.settings.showPuzzleSource)
-                    .accessibilityIdentifier("settings_puzzle_source")
                 LabeledContent("配色", value: ThemePalette.ocean.displayName)
                     .accessibilityIdentifier("settings_palette")
             }

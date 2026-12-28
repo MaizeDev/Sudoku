@@ -166,9 +166,7 @@ public struct GameView: View {
 
     @ViewBuilder
     private func statusTitle(_ s: GameSession) -> some View {
-        if let d = activeLockedDigit {
-            lockStatusRow(d)
-        } else if s.mode == .daily, let date = s.dailyDate {
+        if s.mode == .daily, let date = s.dailyDate {
             Text("每日挑战 · \(date.suffix(5))")
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
@@ -179,26 +177,24 @@ public struct GameView: View {
 
     private func statsBar(_ s: GameSession) -> some View {
         HStack(spacing: 0) {
-            stat("难度", s.puzzle.difficulty.displayName, id: "game_difficulty",
-                 source: model.settings.showPuzzleSource ? model.bank.sourceLabel(for: s.puzzle) : nil)
+            stat("难度", s.puzzle.difficulty.displayName, id: "game_difficulty")
             stat("用时", TimeText.format(s.elapsedSeconds), id: "game_timer")
             stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", id: "game_mistakes")
             stat("得分", "\(liveScore(s))", id: "game_score")
         }
     }
 
-    private func stat(_ title: String, _ value: String, id: String, source: String? = nil) -> some View {
+    private func stat(_ title: String, _ value: String, id: String) -> some View {
         VStack(spacing: 3) {
-            Text(title).font(.caption)
-            let detail = Text(source.map { " · \($0)" } ?? "").font(.caption.monospacedDigit())
-            Text("\(Text(value))\(detail)")
+            Text(title).font(.caption2).foregroundStyle(palette.textSecondary)
+            Text(value)
                 .contentTransition(.numericText())
-                .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
+                .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
         }
-        .foregroundStyle(palette.textSecondary)
-        .frame(minWidth: source == nil ? nil : 120, maxWidth: .infinity)
+        .foregroundStyle(palette.textPrimary)
+        .frame(minWidth: 0, maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }
@@ -345,16 +341,6 @@ public struct GameView: View {
     }
 
     // MARK: 数字键盘
-
-    private func lockStatusRow(_ d: Int) -> some View {
-        Text("已锁定 \(d) · 再点解锁")
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(palette.textSecondary)
-            .accessibilityIdentifier("lock_status")
-            .accessibilityLabel("已锁定数字 \(d)，点棋盘空格连续填写，再点一次解锁")
-    }
 
     private func numPad(_ s: GameSession, compact: Bool) -> some View {
         // 已填满的数字隐藏但保留原位，其他按键不挪动、不变宽；撤销/擦除后自然重新出现。
