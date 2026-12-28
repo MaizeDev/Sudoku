@@ -22,8 +22,15 @@ public enum ReleaseStage: String, Codable, Sendable {
 
 /// 提示策略的唯一事实来源（Single Source of Truth）。
 public enum HintPolicy {
-    /// 应用始终使用正式策略；测试可显式注入其他阶段。
+    /// 只有专项 Debug 构建的整局 UI 测试使用不限次数策略。
+    #if DEBUG && HINT_PLAYTHROUGH
+    public static let stage: ReleaseStage = {
+        let env = ProcessInfo.processInfo.environment
+        return env["SUDOKU_UITEST"] == "1" && env["SUDOKU_HINT_PLAYTHROUGH"] == "1" ? .testing : .release
+    }()
+    #else
     public static let stage: ReleaseStage = .release
+    #endif
 
     /// 正式发布时每局允许的提示次数。
     public static let releaseLimit = 3

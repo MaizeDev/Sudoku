@@ -9,14 +9,54 @@
 import XCTest
 
 final class SudokuGameUITests: XCTestCase {
+    #if os(iOS) && DEBUG && HINT_PLAYTHROUGH
+    /// 专项构建才启用：不修改正式提示配额，不写入日常存档。
+    @MainActor
+    func testExtremeHintPlaythrough() async throws {
+        let app = launch(theme: "LIGHT", hintPlaythrough: true)
+        let hint = app.buttons["tool_hint"]
+        let apply = app.buttons["hint_apply"]
+        let next = app.buttons["hint_next"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 10))
+        capture("Start", in: app)
+        var sawChain = false
+        for i in 1...63 {
+            XCTAssertTrue(hint.isEnabled)
+            hint.tap()
+            let title = app.staticTexts["hint_title"].label
+            print("Hint \(i): \(title)")
+            if title.contains("AIC") {
+                sawChain = true
+                for frame in 0..<20 {
+                    capture("AIC-\(frame)", in: app)
+                    if !next.exists { break }
+                    next.tap()
+                }
+            }
+            XCTAssertTrue(apply.waitForExistence(timeout: 4), "第 \(i) 步无应用按钮")
+            XCTAssertTrue(apply.isHittable)
+            if i == 1 || i == 63 || !["唯一余数", "隐性唯一"].contains(title) {
+                capture("Step-\(i)-\(title)", in: app)
+            }
+            apply.tap()
+        }
+        XCTAssertTrue(sawChain)
+        XCTAssertTrue(app.staticTexts["每日挑战完成"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '失误 0' AND label CONTAINS '提示 63'")).firstMatch.exists)
+        try await Task.sleep(for: .seconds(2))
+        capture("Completion", in: app)
+    }
+    #endif
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
     @MainActor
-    private func launch(completedToday: Bool = false, lastCell: Bool = false, theme: String? = nil) -> XCUIApplication {
+    private func launch(completedToday: Bool = false, lastCell: Bool = false, theme: String? = nil, hintPlaythrough: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SUDOKU_UITEST"] = "1"
+        if hintPlaythrough { app.launchEnvironment["SUDOKU_HINT_PLAYTHROUGH"] = "1" }
         if let theme { app.launchEnvironment["SUDOKU_TEST_THEME"] = theme }
         if lastCell { app.launchEnvironment["SUDOKU_TEST_LAST_CELL"] = "1" }
         if completedToday { app.launchEnvironment["SUDOKU_TEST_DAILY_COMPLETED"] = "1" }

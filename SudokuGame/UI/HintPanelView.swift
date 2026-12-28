@@ -158,7 +158,16 @@ public struct HintPanelView: View {
         // 自动播放；手动翻页或展开详解后停止。
         .task(id: index) {
             guard !voiceOver, autoPlay, !showDetail, model.animationsActive, index < beats.count - 1 else { return }
+            #if DEBUG && HINT_PLAYTHROUGH
+            if HintPolicy.isUnlimited {
+                guard hint.step.technique != .aic else { return }
+                try? await Task.sleep(for: .milliseconds(85))
+            } else {
+                try? await Task.sleep(for: .seconds(3))
+            }
+            #else
             try? await Task.sleep(for: .seconds(3))
+            #endif
             if !Task.isCancelled && autoPlay && !showDetail { show(index + 1) }
         }
     }

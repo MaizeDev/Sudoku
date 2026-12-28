@@ -297,10 +297,11 @@ public struct GameView: View {
             toolButton(iconsOnly, model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
             toolButton(iconsOnly, "一键笔记", "square.grid.3x3", enabled: true, id: "tool_autonotes") { model.requestAutoNotes() }
-            toolButton(iconsOnly, "提示", "lightbulb", enabled: s.canRequestHint, badge: s.remainingHints, id: "tool_hint") {
+            let remaining = s.remainingHints(for: HintPolicy.stage)
+            toolButton(iconsOnly, "提示", "lightbulb", enabled: s.canRequestHint, badge: remaining, id: "tool_hint") {
                 model.requestHint(.technique)
             }
-                .accessibilityLabel("提示，剩余 \(s.remainingHints) 次")
+                .accessibilityLabel(remaining.map { "提示，剩余 \($0) 次" } ?? "提示，不限次数")
         }
     }
 

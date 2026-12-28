@@ -30,6 +30,12 @@ struct SudokuGameApp: App {
                     status: .completed, difficulty: .hard, seconds: 493, mistakes: 1)])
             }
             let model = AppModel(repository: repository)
+            #if HINT_PLAYTHROUGH
+            if HintPolicy.isUnlimited, let puzzle = model.bank.puzzle(id: "ext_001_001") {
+                model.generatedPuzzles[.extreme] = [puzzle]
+                model.startNewGame(difficulty: .extreme)
+            }
+            #endif
             if let name = environment["SUDOKU_TEST_THEME"], let theme = ThemeMode(rawValue: name) {
                 model.settings.themeMode = theme
             }
