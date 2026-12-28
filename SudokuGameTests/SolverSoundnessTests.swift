@@ -89,6 +89,52 @@ final class SolverSoundnessTests: XCTestCase {
 
     // MARK: - 截图盘面
 
+    /// 从截图原题的新局开始。候选参照盘只执行提示明确列出的动作，不按答案补数。
+    func testExtremeGameUsingOnlyHints() throws {
+        let puzzle = try XCTUnwrap(loadPuzzles().first { $0.puzzleId == "ext_001_001" })
+        var game = GameSession(puzzle: puzzle)
+        let proof = BruteSolver.countSolutions(game.board, limit: 2)
+        XCTAssertEqual(proof.solutionCount, 1)
+        let solution = try XCTUnwrap(proof.solution)
+        XCTAssertTrue(game.prepareSolutionSteps())
+        var reference = CandidateGrid(board: game.board)
+        var counts: [String: Int] = [:]
+        var removed = 0
+        for index in 1...150 where !game.isCompleted {
+            let hint = try XCTUnwrap(game.requestHint(level: .technique, stage: .testing), "第 \(index) 步停滞")
+            let step = hint.step
+            let label = "第 \(index) 步 \(step.technique.rawValue)"
+            counts[step.technique.rawValue, default: 0] += 1
+            let walk = try XCTUnwrap(HintWalkthrough(hint: hint, notes: game.notes), label)
+            XCTAssertEqual(walk.grid, reference, label)
+            let last = try XCTUnwrap(walk.frames.last)
+            XCTAssertTrue(last.reveals, label)
+            for frame in walk.frames {
+                XCTAssertFalse(frame.caption.isEmpty, label)
+                for (cell, marks) in frame.marks {
+                    for digit in marks.keys { XCTAssertTrue(walk.has(cell, digit), label) }
+                }
+            }
+            let red = last.marks.flatMap { cell, marks in
+                marks.compactMap { digit, tone in tone == .out ? cell * 9 + digit : nil }
+            }
+            let deletions = step.eliminations.flatMap { e in e.digits.map { e.cell * 9 + $0 } }
+            XCTAssertEqual(red.sorted(), deletions.sorted(), label)
+            removed += deletions.count
+            XCTAssertTrue(apply(step, to: &reference, solution: solution), label)
+            XCTAssertTrue(game.applyRevealedHint(hint), label)
+            XCTAssertEqual(game.board.values, reference.values, label)
+            for e in step.eliminations { XCTAssertEqual(game.notes[e.cell], reference.cand[e.cell], label) }
+            XCTAssertEqual(game.hintsUsed, index)
+        }
+        print("全提示通关：\(game.hintsUsed) 步，删除 \(removed) 个候选，\(counts)")
+        XCTAssertNotNil(counts[Technique.aic.rawValue])
+        XCTAssertTrue(game.isCompleted)
+        XCTAssertEqual(game.board, solution)
+        XCTAssertEqual(game.mistakes, 0)
+        XCTAssertNil(game.requestHint(level: .technique, stage: .testing))
+    }
+
     func testScreenshotPuzzleStepsNeverContradictUniqueSolution() throws {
         let board = Board(string: "000080001009700040408600300140008200000000084200070105001800030600001000050000002")
         let expected = Board(string: "362984571519732648478615329147598263935126784286473195721859436693241857854367912")

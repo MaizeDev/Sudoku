@@ -39,6 +39,8 @@ public enum HintLevel: Int, Codable, CaseIterable, Sendable {
 public struct HintResult: Equatable, Sendable {
     public var level: HintLevel
     public var step: SolveStep
+    /// 本步推理时的候选快照，供文字、棋盘和应用动作共用。
+    var evidenceGrid: CandidateGrid?
     public var text: String
     /// 高亮的单元下标（0...26），用于区域提示。
     public var highlightUnits: [Int]
@@ -135,11 +137,13 @@ public enum HintEngine {
     /// 内部入口：允许测试直接注入构造样例的候选网格。
     static func present(step: SolveStep, level: HintLevel, grid: CandidateGrid?) -> HintResult {
         let presentation = HintExplanation.make(step: step, level: level, grid: grid)
-        return HintResult(level: level, step: step,
+        var result = HintResult(level: level, step: step,
                           title: presentation.title, lead: presentation.lead,
                           reasoning: presentation.reasoning, conclusion: presentation.conclusion,
                           highlightUnits: presentation.highlightUnits,
                           highlightCells: presentation.highlightCells)
+        result.evidenceGrid = grid
+        return result
     }
 
     /// 无可用步骤时的诚实说明：不构造 HintResult，也不编造推理。

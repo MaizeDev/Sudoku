@@ -418,28 +418,20 @@ public struct GameSession: Equatable, Sendable {
     /// 仅实际展示（返回非 nil）的提示才计入 `hintsUsed`。
     public mutating func requestHint(level: HintLevel, stage: ReleaseStage) -> HintResult? {
         guard canRequestHint(for: stage), firstWrongCell == nil else { return nil }
-        var h: HintResult?
-        // 先按玩家现有笔记推理。
-        if let step = stepFromNotes() {
-            h = HintEngine.present(step: step, level: level, grid: notedGrid)
-        }
-        if h == nil, let steps = solutionSteps {
-            let grid = CandidateGrid(board: board)
-            while hintCursor < steps.count {
-                let step = steps[hintCursor]
-                // 已经应用过的步骤跳过
-                if isStepApplied(step, in: grid) { hintCursor += 1; continue }
-                if isStepReachable(step, in: grid) {
-                    // 统一由 HintEngine 构建（三级提示均带推理说明）；传入当前盘面让推理说明能引用盘面候选证据。
-                    h = HintEngine.present(step: step, level: level, board: board)
+        let grid = notedGrid
+        // 缓存只作线索。手动填数、撤回或删候选后，必须能在当前网格重现整步证据。
+        var next: SolveStep?
+        if !notes.contains(where: { $0 != 0 }), let steps = solutionSteps {
+            while hintCursor < steps.count, isStepApplied(steps[hintCursor], in: grid) { hintCursor += 1 }
+            if hintCursor < steps.count {
+                let cached = steps[hintCursor]
+                if TechniqueFinder.find(cached.technique, in: grid)?.toStep() == cached, isSafe(cached) {
+                    next = cached
                 }
-                break
             }
         }
-        if h == nil {
-            h = HintEngine.hint(board: board, level: level)
-        }
-        guard let result = h else { return nil }
+        guard let step = next ?? nextStep(in: grid) else { return nil }
+        let result = HintEngine.present(step: step, level: level, grid: grid)
         // 仅统计实际展示给用户的次数（返回 nil 不计数）。
         hintsUsed += 1
         if level == .result { usedRevealHint = true }
@@ -450,11 +442,11 @@ public struct GameSession: Equatable, Sendable {
     /// 用户在提示卡里确认「应用这一步」：视为使用了结果级提示。
     @discardableResult
     public mutating func applyRevealedHint(_ hint: HintResult) -> Bool {
+        guard applyHintResult(hint) else { return false }
         usedRevealHint = true
-        return applyHintResult(hint)
+        return true
     }
 
-    /// 步骤是否已经在盘面上体现（填数已等于目标值 / 待删候选均已不存在）。
     /// 自动候选再按玩家笔记收窄；漏记了正确数字的笔记不采用。
     private var notedGrid: CandidateGrid {
         var g = CandidateGrid(board: board)
@@ -465,21 +457,16 @@ public struct GameSession: Equatable, Sendable {
         return g
     }
 
-    private func stepFromNotes() -> SolveStep? {
-        guard notes.contains(where: { $0 != 0 }) else { return nil }
-        let g = notedGrid
-        for t in HumanSolver.techniqueOrder {
-            guard let m = TechniqueFinder.find(t, in: g) else { continue }
-            let safe = m.placements.allSatisfy { Int(solution.values[$0.cell]) == $0.digit }
-                && m.eliminations.allSatisfy { $0.mask & SudokuConstants.bit(Int(solution.values[$0.cell])) == 0 }
-            guard safe else { continue }
-            return SolveStep(technique: t, digit: m.digit,
-                             pattern: SolvePattern(cells: m.patternCells, units: m.patternUnits.map { UnitLabel.label($0) }),
-                             eliminations: m.eliminations.map { Elimination(cell: $0.cell, digits: SudokuConstants.digits($0.mask)) },
-                             placements: m.placements, chain: m.chain, chainClosed: m.chainClosed,
-                             chainType: m.chainType, score: t.weight)
+    private func nextStep(in grid: CandidateGrid) -> SolveStep? {
+        for technique in HumanSolver.techniqueOrder {
+            if let step = TechniqueFinder.find(technique, in: grid)?.toStep(), isSafe(step) { return step }
         }
         return nil
+    }
+
+    private func isSafe(_ step: SolveStep) -> Bool {
+        step.placements.allSatisfy { Int(solution.values[$0.cell]) == $0.digit }
+            && step.eliminations.allSatisfy { !$0.digits.contains(Int(solution.values[$0.cell])) }
     }
 
     private func isStepApplied(_ step: SolveStep, in grid: CandidateGrid) -> Bool {
@@ -492,36 +479,23 @@ public struct GameSession: Equatable, Sendable {
         }
     }
 
-    /// 步骤在逻辑上是否与前序推进一致：填入目标格候选包含目标数字 / 删除数字确实作为候选存在。
-    private func isStepReachable(_ step: SolveStep, in grid: CandidateGrid) -> Bool {
-        if let p = step.placements.first {
-            if grid.values[p.cell] != 0 { return isStepApplied(step, in: grid) }
-            return grid.cand[p.cell] & SudokuConstants.bit(p.digit) != 0
-        }
-        var any = false
-        for e in step.eliminations {
-            let m = grid.cand[e.cell]
-            for d in e.digits where m & SudokuConstants.bit(d) != 0 { any = true }
-        }
-        return any
-    }
-
     /// 应用 3 级提示给出的结果（填入数字或删除候选）。
     @discardableResult
     public mutating func applyHintResult(_ result: HintResult) -> Bool {
         guard status == .playing, !isCompleted else { return false }
         let step = result.step
+        if let evidence = result.evidenceGrid, evidence != notedGrid { return false }
         var changes: [CellChange] = []
         var progressed = false
         for p in step.placements where board.values[p.cell] == 0 && initialBoard.values[p.cell] == 0 {
             place(digit: p.digit, at: p.cell, changes: &changes)
             progressed = true
         }
-        let candidates = board.candidates(addGivenDigit: false)
+        let candidates = result.evidenceGrid?.cand ?? notedGrid.cand
         for e in step.eliminations where board.values[e.cell] == 0 {
             let prev = notes[e.cell]
             // 该格还没记笔记时，先按合法候选补全再删除，让结果在盘面上可见。
-            var m = prev != 0 ? prev : candidates[e.cell]
+            var m = candidates[e.cell]
             for d in e.digits { m &= ~SudokuConstants.bit(d) }
             if m != prev {
                 changes.append(CellChange(kind: .setNotes, cell: e.cell, previousValue: 0, newValue: 0, previousNotes: prev, newNotes: m))
