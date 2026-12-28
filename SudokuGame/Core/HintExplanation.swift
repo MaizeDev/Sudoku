@@ -736,7 +736,7 @@ enum HintExplanation {
             var rs: [String] = []
             rs.append("看 \(HintFacts.coord(cell))：它与\(unitsText.isEmpty ? "同行、同列、同宫" : unitsText)中已填的数字冲突的数字都会被排除——1 到 9 中每一个已经出现在这些同伴里的数字都不能再放。")
             if let c = f.cand(cell), c == [d] {
-                rs.append("逐一核对后，\(HintFacts.coord(cell)) 的候选只剩 \(HintFacts.digits(c))：其余数字 \(HintFacts.digitsSet((1...9).filter { $0 != d })) 都已由同行、同列、同宫的已填数或当前候选笔记排除。")
+                rs.append("逐一核对后，\(HintFacts.coord(cell)) 的候选只剩 \(HintFacts.digits(c))：其余数字 \(HintFacts.digitsSet((1...9).filter { $0 != d })) 都已在它的\(unitsText.isEmpty ? "行/列/宫" : unitsText)中出现，恰好排掉了 8 个。")
                 rs.append("格子必须填一个仍为候选的数字；唯一剩下的候选是 \(d)，也就是结论。")
             } else if level == .technique {
                 rs.append("把 1–9 每个数字都与 \(HintFacts.coord(cell)) 的同行、同列、同宫已填数字逐项比对，只会剩下 1 个数字没有冲突；这一格的候选数恰好为 1。")
@@ -758,7 +758,7 @@ enum HintExplanation {
                 let filled = SudokuConstants.units[uIdx].filter { g.values[$0] != 0 }.count
                 let others = SudokuConstants.units[uIdx].filter { g.values[$0] == 0 && $0 != cell }.count
                 if others > 0 {
-                    rs.append("检查 \(d) 在\(u)的所有未填格：\(u)已填 \(filled) 格、另有 \(others) 个空格，其中除 \(HintFacts.coord(cell)) 外的其余空格都不能再放 \(d)——已填数或当前候选笔记已将 \(d) 排除。")
+                    rs.append("检查 \(d) 在\(u)的所有未填格：\(u)已填 \(filled) 格、另有 \(others) 个空格，其中除 \(HintFacts.coord(cell)) 外的其余空格都不能再放 \(d)——它们各自与已填的 \(d) 同行、同列或同宫。")
                 } else {
                     rs.append("\(u)已有 \(filled) 格填入数字，只剩 \(HintFacts.coord(cell)) 这 1 个空格；所有其他位置都已经落定，不再有空位。")
                 }

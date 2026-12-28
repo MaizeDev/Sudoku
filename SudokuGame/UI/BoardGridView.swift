@@ -78,7 +78,7 @@ public struct BoardGridView: View {
     }
 
     private var walkthrough: HintWalkthrough? {
-        hint.flatMap { HintWalkthrough(hint: $0, notes: session.notes) }
+        hint.flatMap { HintWalkthrough(step: $0.step, board: session.board, notes: session.notes) }
     }
 
     public var body: some View {

@@ -38,7 +38,7 @@ public struct HintPanelView: View {
     /// 逐步拆解；与盘面对不上时为 nil。
     private var walk: HintWalkthrough? {
         guard let s = model.session else { return nil }
-        return HintWalkthrough(hint: hint, notes: s.notes)
+        return HintWalkthrough(step: hint.step, board: s.board, notes: s.notes)
     }
 
     private var beats: [Beat] {
