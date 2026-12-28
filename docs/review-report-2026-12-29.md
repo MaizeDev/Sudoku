@@ -47,3 +47,26 @@ xcodebuild build-for-testing -project SudokuGame.xcodeproj -scheme SudokuGame \
 - 未启动应用，未做模拟器截图或视觉验收。
 - 未做 iPhone 14 Pro 真机验收，由用户完成。
 - 任务提出 12 小时分阶段工作；本报告只记录当前已完成阶段，不声称已经历满 12 小时。
+
+## 后续阶段补充（2026-12-29）
+
+### 阶段：棋盘输入域与求解器边界
+
+- 复核 `Board`、`BruteSolver`、`LogicSolver`、题目生成/变体和 `PuzzleBank` 的核心调用路径。
+- 确认并修复：`Board(values:)` 是公开入口，而 `Board.isValid` 原先会直接把任意非零字节转成候选位。大于 9 的输入不属于 Sudoku 数字域，却可能被误判为有效。现在先拒绝所有大于 9 的值；`BruteSolver.countSolutions` 等基于 `isValid` 的入口也因此安全拒绝该盘面。
+- 在 `SolverSoundnessTests.swift` 增加回归测试源码，覆盖 `isValid`、`isComplete` 与解计数结果。遵循仓库约束，仅编译，不执行测试。
+- focused diff 通过 `git diff --check`，提交：`c00daac fix: reject out-of-range sudoku values`。
+
+### 针对性构建
+
+```sh
+xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
+  -destination 'platform=iOS Simulator,id=725F4E92-009C-4BEA-B3B8-0A35F159FBAA' \
+  build-for-testing
+```
+
+结果：`TEST BUILD SUCCEEDED`。目标依赖图包含应用、单元测试与 UI 测试 target；命令没有运行测试或启动应用。该次命令未设置 `CODE_SIGNING_ALLOWED=NO`，模拟器构建使用本地 ad-hoc 签名。
+
+### 当前阶段结论
+
+第二阶段继续审阅了题目变体/生成预算、每日选题、存档验证及统计计数路径，暂未确认其他需修改的缺陷。UI 目前仍以源代码级审查为限；尚未做屏幕运行、视觉或触控验收。12 小时任务仍须按阶段继续，当前累计时间不能表述为完成 12 小时。
