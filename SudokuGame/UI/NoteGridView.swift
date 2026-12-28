@@ -2,7 +2,7 @@
 //  NoteGridView.swift
 //  SudokuGame / UI
 //
-//  格内 3×3 候选笔记。当前高亮数字：实心色块 + 特粗反白字。
+//  格内 3×3 候选笔记。当前高亮数字：浅色圆底 + 加粗数字。
 //
 
 import SwiftUI
@@ -30,25 +30,28 @@ public struct NoteGridView: View {
         .frame(width: size, height: size)
     }
 
+    @ViewBuilder
     private func note(_ digit: Int, step: CGFloat) -> some View {
         let present = mask & SudokuConstants.bit(digit) != 0
         let eliminated = eliminations.contains(digit)
         let highlighted = present && !eliminated && digit == highlight
-        return ZStack {
-            if highlighted {
-                Circle().fill((inverted ? palette.onAccent : palette.accent).opacity(0.22))
-            }
-            if present || eliminated {
-                Text("\(digit)")
-                    .font(.system(size: step * (highlighted ? 0.86 : 0.76),
-                                  weight: highlighted ? .black : (eliminated ? .bold : .semibold),
-                                  design: .rounded))
-                    .foregroundStyle(eliminated ? palette.wrong
-                                     : (inverted ? palette.onAccent : (highlighted ? palette.accent : palette.note)))
-                    .strikethrough(eliminated, color: palette.wrong)
-                    .minimumScaleFactor(0.5)
-            }
+        if present || eliminated {
+            Text("\(digit)")
+                .font(.system(size: step * (highlighted ? 0.86 : 0.76),
+                              weight: highlighted ? .black : (eliminated ? .bold : .semibold),
+                              design: .rounded))
+                .foregroundStyle(eliminated ? palette.wrong
+                                 : (inverted ? palette.onAccent : (highlighted ? palette.accent : palette.note)))
+                .strikethrough(eliminated, color: palette.wrong)
+                .minimumScaleFactor(0.5)
+                // 圆底跟随数字的固定格位，切换高亮时不改变布局或插值文字样式。
+                .frame(width: step, height: step, alignment: .center)
+                .background {
+                    Circle().fill((inverted ? palette.onAccent : palette.accent).opacity(highlighted ? 0.22 : 0))
+                }
+                .transaction { $0.animation = nil }
+        } else {
+            Color.clear.frame(width: step, height: step)
         }
-        .frame(width: step, height: step)
     }
 }
