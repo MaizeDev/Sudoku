@@ -117,8 +117,13 @@ final class SudokuGameUITests: XCTestCase {
         let styles = app.segmentedControls["game_digit_highlight"]
         XCTAssertTrue(styles.buttons["底色"].waitForExistence(timeout: 5))
         XCTAssertTrue(styles.buttons["底色"].isSelected)
-        styles.buttons["圆底"].tap()
-        XCTAssertTrue(styles.buttons["圆底"].isSelected)
+        let disc = styles.buttons["圆底"]
+        disc.tap()
+        guard disc.wait(for: \.isSelected, toEqual: true, timeout: 5) else {
+            capture("Light · Highlight selection failed", in: app)
+            XCTFail("点击后 5 秒内“圆底”未选中：\(styles.debugDescription)")
+            return
+        }
         let limit = app.switches["game_mistake_limit"].firstMatch
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
         XCTAssertEqual(limit.value as? String, "1")
