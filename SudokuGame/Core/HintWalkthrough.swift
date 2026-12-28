@@ -10,7 +10,7 @@ import Foundation
 
 final class HintWalkthrough {
     /// key：依据；alt：第二组依据；out：要删掉的候选。
-    enum Tone { case key, alt, out }
+    enum Tone { case key, alt, endpoint, out }
 
     struct Block: Hashable {
         let source: Int
@@ -31,6 +31,7 @@ final class HintWalkthrough {
         var newCount = 0                  // 本帧新增项数，用于错开动画
         var marks: [Int: [Int: Tone]] = [:]
         var links: [Link] = []
+        var currentLink: Link?
         var reveals = false
     }
 
@@ -108,6 +109,7 @@ final class HintWalkthrough {
         var f = frames.last ?? Frame(caption: "")
         f.caption = caption
         f.newCount = 0
+        f.currentLink = nil
         change(&f)
         frames.append(f)
     }

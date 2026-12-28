@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// 盖在格子上的实际候选（不依赖玩家笔记）。
+/// 显示与推理完全一致的候选。连线在数字下方，避免把穿过的候选误认成链节点。
 struct HintCandidateCell: View {
     @Environment(\.palette) private var palette
     let candidates: [Int]
@@ -24,25 +24,25 @@ struct HintCandidateCell: View {
             }
         }
         .frame(width: size - 2, height: size - 2)
-        .background(palette.surface)
     }
 
     private func digit(_ n: Int) -> some View {
         let tone = marks[n]
         return Text(candidates.contains(n) ? "\(n)" : " ")
             .font(.system(size: size * 0.23, weight: tone == nil ? .regular : .heavy, design: .rounded))
-            .foregroundStyle(tone == nil ? palette.textSecondary : .white)
+            .foregroundStyle(tone == nil ? palette.textSecondary : tone == .endpoint ? Color.purple : .white)
             .frame(width: size * 0.29, height: size * 0.29)
-            .background(Circle().fill(color(tone)).scaleEffect(tone == nil ? 0.2 : 1))
+            .background(Circle().fill(candidates.contains(n) ? color(tone) : .clear))
+            .overlay { if tone == .endpoint { Circle().strokeBorder(.purple, lineWidth: 1.4) } }
             .animation(animate ? .spring(duration: 0.35, bounce: 0.4) : nil, value: tone)
     }
 
     private func color(_ tone: HintWalkthrough.Tone?) -> Color {
         switch tone {
-        case .key: return .green
-        case .alt: return .orange
-        case .out: return .red
-        case nil: return .clear
+        case .key: return Color(red: 0.06, green: 0.48, blue: 0.28)
+        case .alt: return Color(red: 0.75, green: 0.34, blue: 0.04)
+        case .out: return Color(red: 0.82, green: 0.12, blue: 0.18)
+        case .endpoint, nil: return palette.surface
         }
     }
 }
@@ -52,19 +52,26 @@ struct HintLinkLine: View {
     let from: CGPoint, to: CGPoint
     let inset: CGFloat
     let strong: Bool
+    let subdued: Bool
     let animate: Bool
     @State private var drawn = false
 
     var body: some View {
         let dx = to.x - from.x, dy = to.y - from.y
         let k = inset / max(1, hypot(dx, dy))
-        Path { p in
+        let path = Path { p in
             p.move(to: CGPoint(x: from.x + dx * k, y: from.y + dy * k))
             p.addLine(to: CGPoint(x: to.x - dx * k, y: to.y - dy * k))
         }
         .trim(from: 0, to: drawn || !animate ? 1 : 0)
-        .stroke((strong ? palette.chainStrong : palette.chainWeak).opacity(0.75),
-                style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: strong ? [] : [6, 5]))
+        ZStack {
+            // 浅色隔离带让交叉线互不粘连；已讲过的链段退到背景。
+            path.stroke(palette.surface, lineWidth: subdued ? 3 : 4.5)
+            path.stroke(strong ? palette.chainStrong : palette.chainWeak,
+                        style: StrokeStyle(lineWidth: subdued ? 1.4 : 2.2, lineCap: .round,
+                                           dash: strong ? [] : [4, 4]))
+                .opacity(subdued ? 0.42 : 0.95)
+        }
         .onAppear { withAnimation(.easeInOut(duration: 0.6)) { drawn = true } }
     }
 }

@@ -18,13 +18,19 @@ struct HintWalkthroughOverlay: View {
     var body: some View {
         ZStack {
             ForEach(frame.marks.keys.sorted(), id: \.self) { cell in
-                HintCandidateCell(candidates: walk.candidates(cell), marks: frame.marks[cell] ?? [:],
-                                  size: cellSize, animate: animate)
+                Rectangle().fill(palette.surface)
+                    .frame(width: cellSize - 2, height: cellSize - 2)
                     .position(BoardGeometry.center(cell, cellSize))
             }
             ForEach(frame.links, id: \.self) { link in
                 HintLinkLine(from: point(link.from, link.fromDigit), to: point(link.to, link.toDigit),
-                             inset: cellSize * 0.14, strong: link.strong, animate: animate)
+                             inset: cellSize * 0.14, strong: link.strong,
+                             subdued: frame.currentLink != nil && frame.currentLink != link, animate: animate)
+            }
+            ForEach(frame.marks.keys.sorted(), id: \.self) { cell in
+                HintCandidateCell(candidates: walk.candidates(cell), marks: frame.marks[cell] ?? [:],
+                                  size: cellSize, animate: animate)
+                    .position(BoardGeometry.center(cell, cellSize))
             }
             ForEach(Array(frame.blocks.enumerated()), id: \.element.target) { i, block in
                 HintBlockMark(from: BoardGeometry.center(block.source, cellSize),

@@ -9,28 +9,56 @@ import Foundation
 
 extension HintWalkthrough {
     func chain() -> Bool {
-        let c = step.chain ?? []
-        guard c.count >= 4, let head = c.first, let tail = c.last else { return false }
-        related = Set(c.map(\.cell))
-        add("先假设 \(name(head.cell)) 的 \(head.digit) 不成立") { f in
+        let nodes = step.chain ?? []
+        guard nodes.count >= 4, nodes.count.isMultiple(of: 2),
+              let head = nodes.first, let tail = nodes.last, tail.linkToNext == nil,
+              nodes.allSatisfy({ has($0.cell, $0.digit) }) else { return false }
+        related = Set(nodes.map(\.cell))
+        add("假设 \(name(head.cell)) 不是 \(head.digit)。橙色表示排除，绿色表示推得成立。") { f in
             f.marks[head.cell, default: [:]][head.digit] = .alt
         }
-        for (a, b) in zip(c, c.dropFirst()) {
-            let strong = a.linkToNext == .strong
-            let rule = strong ? "至少一个成立" : "不能同时成立"
-            add("\(name(a.cell))的 \(a.digit) 与 \(name(b.cell))的 \(b.digit)：\(rule)") { f in
-                // 强弱交替着色：橙色为假，绿色随之为真
-                if f.marks[b.cell]?[b.digit] == nil {
-                    f.marks[b.cell, default: [:]][b.digit] = strong ? .key : .alt
-                }
-                f.links.append(Link(from: a.cell, fromDigit: a.digit, to: b.cell, toDigit: b.digit, strong: strong))
+        for (i, pair) in zip(nodes, nodes.dropFirst()).enumerated() {
+            let (a, b) = pair
+            let strong = i.isMultiple(of: 2)
+            guard a.linkToNext == (strong ? .strong : .weak) else { return false }
+            let premise: String
+            if a.cell == b.cell {
+                guard a.digit != b.digit, !strong || candidates(a.cell).count == 2 else { return false }
+                premise = strong ? "这格只剩两个候选" : "一格只能填一个数"
+            } else {
+                guard a.digit == b.digit,
+                      let unit = SudokuConstants.unitsOfCell[a.cell].first(where: {
+                          SudokuConstants.units[$0].contains(b.cell) && (!strong || grid.positions(of: a.digit, in: $0).count == 2)
+                      }) else { return false }
+                let house = HintFacts.unit(unit)
+                premise = strong ? "\(house)只有两处能填 \(a.digit)" : "\(house)不能重复填 \(a.digit)"
+            }
+            let from = "\(name(a.cell))\(strong ? "不是" : "是") \(a.digit)"
+            let to = "\(name(b.cell))\(strong ? "必是" : "不是") \(b.digit)"
+            add("\(premise)。\(from)，所以\(to)。") { f in
+                f.marks[b.cell, default: [:]][b.digit] = strong ? .key : .alt
+                let link = Link(from: a.cell, fromDigit: a.digit, to: b.cell, toDigit: b.digit, strong: strong)
+                f.links.append(link)
+                f.currentLink = link
             }
         }
-        add("顺着链推下来：两个端点至少有一个成立") { f in
-            f.marks[head.cell, default: [:]][head.digit] = .key
-            f.marks[tail.cell, default: [:]][tail.digit] = .key
+        add("若起点不成立，终点就成立。所以紫圈两端至少有一个成立。") { f in
+            // 撤销假设分支的真假颜色；端点只表示二者的析取，不表示各自为真。
+            f.marks = [:]
+            for node in [head, tail] { f.marks[node.cell, default: [:]][node.digit] = .endpoint }
+            f.links = []
         }
-        finishEliminations("和两个端点都冲突的候选，一定是错的")
+        add("红色候选若成立，会同时排除两个紫圈，产生矛盾。") { f in
+            for e in step.eliminations {
+                for d in e.digits {
+                    f.marks[e.cell, default: [:]][d] = .out
+                    for end in [head, tail] {
+                        f.links.append(Link(from: e.cell, fromDigit: d, to: end.cell, toDigit: end.digit, strong: false))
+                    }
+                }
+            }
+        }
+        add("删掉与两端都冲突的红色候选") { $0.reveals = true }
         return true
     }
 
@@ -54,7 +82,7 @@ extension HintWalkthrough {
                 queue.append(b)
             }
         }
-        guard color.count == cells.count else { return false }
+        guard Set(color.keys) == Set(cells) else { return false }
         related = Set(cells)
         add("盯住数字 \(d)：只有两个位置的地方，必有一个成立")
         for (a, b) in edges {

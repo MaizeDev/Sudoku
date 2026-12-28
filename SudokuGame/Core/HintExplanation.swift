@@ -1216,7 +1216,7 @@ enum HintExplanation {
                         relation = "同一格"
                     }
                     if link == .strong {
-                        let why = a.cell == b.cell ? "同格异数，不能同假" : "所在单元中该数字只剩这两处候选（共轭对），必有一真、不能同假"
+                        let why = a.cell == b.cell ? "该格只剩这两个候选，不能同假" : "所在单元中该数字只剩这两处候选（共轭对），必有一真、不能同假"
                         stepsTxt.append("\(HintFacts.coord(a.cell))(\(a.digit)) → 强链 → \(HintFacts.coord(b.cell))(\(b.digit))：\(relation)，\(why)")
                     } else {
                         let why: String
@@ -1227,21 +1227,14 @@ enum HintExplanation {
                     }
                 }
                 rs.append(contentsOf: stepsTxt.map { "链段：\($0)。" })
-                rs.append("推理：起点假/真两支。若起点 \(HintFacts.coord(first.cell))(\(first.digit)) 为假，沿第一条强链其邻点必须为真；真节点通过弱链压假下一节点，假节点又由强链逼真下一节点……强弱交替传到最后一条强链，终点 \(HintFacts.coord(last.cell))(\(last.digit)) 必为真。若起点为真则至少首端为真。总之两端（含起点）至少一端为真；终点不能为假。")
-                if isAIC && first.cell == last.cell {
-                    rs.append("此处首尾同格 \(HintFacts.coord(first.cell))：\(first.digit) 与 \(last.digit) 两个候选至少有一个为真；每格只能填一个数，因此该格的其他候选都不能与这两个已必占的候选同时成立，全部可删。")
-                    if let e = f.step.eliminations.first {
-                        rs.append("本步要删的就是 \(HintFacts.coord(e.cell)) 的其余候选 \(HintFacts.digits(e.digits))。")
+                rs.append("若起点 \(HintFacts.coord(first.cell))(\(first.digit)) 为假，强链迫使下一点为真，弱链又排除再下一点。交替推到终点 \(HintFacts.coord(last.cell))(\(last.digit))，它必为真。若起点为真，则无需判断终点。两端至少一端为真。")
+                for e in f.step.eliminations {
+                    for digit in e.digits {
+                        let reasons = [first, last].map { end in
+                            "与 \(HintFacts.coord(end.cell))(\(end.digit)) \(f.relationship(e.cell, end.cell))" + (end.cell == e.cell ? "异数" : "同数")
+                        }
+                        rs.append("\(HintFacts.coord(e.cell))(\(digit)) \(reasons.joined(separator: "，"))。它会同时排除两个端点，故可删除。")
                     }
-                } else if let d0 = f.digit {
-                    let e = f.step.eliminations.first
-                    if let e, let cell = f.step.eliminations.first?.cell {
-                        let ends = (first.cell, last.cell)
-                        let relation = (isAIC && first.cell == last.cell) ? "同格" : "同时看见两端"
-                        rs.append("被删格 \(HintFacts.coord(cell))（候选 \(HintFacts.digits(e.digits))）：它\(f.sees(cell, ends.0) ? "看见首端 \(HintFacts.coord(ends.0))" : "不看见首端")，\(f.sees(cell, ends.1) ? "看见尾端 \(HintFacts.coord(ends.1))" : "不看见尾端")；对应候选与为真的端点在同一约束单元内冲突。")
-                        _ = relation
-                    }
-                    rs.append("结论：若把被排除的候选 \(d0)（或该格所列候选）当真，它会与首尾至少一个为真的端点冲突；因此该候选不成立。")
                 }
                 return wrap(lead, rs, resultLevel ? "" : "下一步：从起点沿链核对每段是强链还是弱链（可在棋盘实线/虚线看），再找链两端 \(HintFacts.coord(first.cell)) 与 \(HintFacts.coord(last.cell)) 的候选如何同时威胁某个格。")
             } else {

@@ -120,6 +120,30 @@ final class SolverSoundnessTests: XCTestCase {
             }
             let deletions = step.eliminations.flatMap { e in e.digits.map { e.cell * 9 + $0 } }
             XCTAssertEqual(red.sorted(), deletions.sorted(), label)
+            if step.technique == .aic {
+                let chain = try XCTUnwrap(step.chain)
+                let links = walk.frames.compactMap(\.currentLink)
+                XCTAssertEqual(links.count, chain.count - 1, label)
+                for (offset, link) in links.enumerated() {
+                    let a = chain[offset], b = chain[offset + 1]
+                    XCTAssertEqual(link, HintWalkthrough.Link(from: a.cell, fromDigit: a.digit,
+                                                             to: b.cell, toDigit: b.digit,
+                                                             strong: offset.isMultiple(of: 2)), label)
+                }
+                let ends = [try XCTUnwrap(chain.first), try XCTUnwrap(chain.last)]
+                for end in ends { XCTAssertEqual(last.marks[end.cell]?[end.digit], .endpoint, label) }
+                XCTAssertTrue(last.marks.values.allSatisfy { marks in
+                    marks.values.allSatisfy { $0 == .out || $0 == .endpoint }
+                }, label)
+                XCTAssertEqual(last.links.count, 2 * deletions.count, label)
+                for link in last.links {
+                    XCTAssertFalse(link.strong, label)
+                    XCTAssertEqual(last.marks[link.from]?[link.fromDigit], .out, label)
+                    XCTAssertEqual(last.marks[link.to]?[link.toDigit], .endpoint, label)
+                    XCTAssertTrue(link.from == link.to ? link.fromDigit != link.toDigit
+                                  : link.fromDigit == link.toDigit && walk.sees(link.from, link.to), label)
+                }
+            }
             removed += deletions.count
             XCTAssertTrue(apply(step, to: &reference, solution: solution), label)
             XCTAssertTrue(game.applyRevealedHint(hint), label)
