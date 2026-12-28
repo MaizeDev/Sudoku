@@ -11,6 +11,8 @@ struct ContinueCardView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var today = DateKey.key(for: Date())
     let session: GameSession
 
     var body: some View {
@@ -44,10 +46,15 @@ struct ContinueCardView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("home_continue")
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in today = model.todayKey }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { today = model.todayKey }
+        }
     }
 
     private var challengeDate: String? {
-        model.challengeDate(for: session, on: model.todayKey)
+        guard model.settings.continueCardStyle == .classic else { return nil }
+        return model.challengeDate(for: session, on: today)
     }
 
     private var subtitle: String {

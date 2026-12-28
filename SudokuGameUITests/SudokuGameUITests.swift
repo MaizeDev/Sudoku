@@ -286,6 +286,23 @@ final class SudokuGameUITests: XCTestCase {
 
     #if os(iOS)
     @MainActor
+    func testSwitchContinueCardStyle() {
+        let app = launch(lastCell: true, theme: "LIGHT")
+        let card = app.buttons["home_continue"]
+        XCTAssertTrue(card.waitForExistence(timeout: 6))
+        XCTAssertTrue(card.label.contains("继续每日挑战"))
+        capture("Light · Classic", in: app)
+        tab("设置", in: app).tap()
+        app.buttons["settings_continue_card"].tap()
+        app.buttons["统一样式"].tap()
+        tab("首页", in: app).tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.label.contains("继续游戏"))
+        XCTAssertTrue(card.label.contains("入门"))
+        capture("Light · Unified", in: app)
+    }
+
+    @MainActor
     func testDailyLastCellOpensSummaryAndMarksCalendar() {
         let app = launch(lastCell: true, theme: "DARK")
         let resume = app.buttons["home_continue"]

@@ -42,6 +42,14 @@ final class StateAndPolicyTests: XCTestCase {
         return AppModel(repository: repo, bank: bank, startTimer: startTimer)
     }
 
+    func testContinueCardPreferenceDefaultsAndPersists() throws {
+        var settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertEqual(settings.continueCardStyle, .classic)
+        settings.continueCardStyle = .unified
+        let data = try JSONEncoder().encode(settings)
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data), settings)
+    }
+
     func testDigitHighlightPersistsAndUnknownStylesPreserveOtherSettings() throws {
         let decoder = JSONDecoder()
         for json in [#"{"soundEnabled":false}"#, #"{"digitHighlight":"future","soundEnabled":false}"#] {

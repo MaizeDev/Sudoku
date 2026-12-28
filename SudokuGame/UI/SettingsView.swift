@@ -42,6 +42,11 @@ public struct SettingsView: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
+                Picker("继续游戏卡片", selection: $model.settings.continueCardStyle) {
+                    Text("经典样式").tag(ContinueCardStyle.classic)
+                    Text("统一样式").tag(ContinueCardStyle.unified)
+                }
+                .accessibilityIdentifier("settings_continue_card")
                 LabeledContent("配色", value: ThemePalette.ocean.displayName)
                     .accessibilityIdentifier("settings_palette")
             }
