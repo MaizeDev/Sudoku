@@ -2,14 +2,14 @@
 //  HomeView.swift
 //  SudokuGame / UI
 //
-//  首页：整月日历 → 继续游戏 → 难度选择（样式可在设置中切换）。
+//  首页：整月日历 → 继续游戏 → 新游戏按钮。
 //  竖屏单列，横屏双列。
 //
 
 import SwiftUI
 
-/// 首页新游戏的次选操作保留各入口原来的普通开局流程。
-typealias NewGameAction = (Difficulty, @escaping (Difficulty) -> Void) -> Void
+/// 每日挑战提示结束后，普通开局进入难度弹层。
+typealias NewGameAction = (Difficulty, @escaping () -> Void) -> Void
 
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
@@ -54,7 +54,7 @@ struct HomeView: View {
                 }
                 .accessibilityIdentifier("home_generating")
             }
-            DifficultyPickerView(onNewGame: onNewGame)
+            DifficultySheetButton(onNewGame: onNewGame)
         }
     }
 }

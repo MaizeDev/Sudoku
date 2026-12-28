@@ -56,20 +56,25 @@ final class SudokuGameUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
         XCTAssertTrue(tab("统计", in: app).exists)
-        XCTAssertTrue(app.buttons["start_EASY"].exists)
-        XCTAssertTrue(app.buttons["pick_EXTREME"].exists)
+        XCTAssertTrue(app.buttons["home_new_game"].exists)
+        XCTAssertFalse(app.buttons["start_EASY"].exists)
         XCTAssertTrue(app.buttons["home_today_action"].exists)
-        #if os(iOS)
-        XCTAssertEqual(app.buttons["start_EASY"].label, "新游戏")
-        #endif
+    }
+
+    @MainActor
+    private func startEasy(in app: XCUIApplication) {
+        let start = app.buttons["home_new_game"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.selectControl(in: app)
+        let easy = app.buttons["start_EASY"]
+        XCTAssertTrue(easy.waitForExistence(timeout: 5))
+        easy.selectControl(in: app)
     }
 
     @MainActor
     func testStartEasyInputPauseResumeRestartAbandon() {
         let app = launch(completedToday: true)
-        let start = app.buttons["start_EASY"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.selectControl(in: app)
+        startEasy(in: app)
         // 对局页
         XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["digit_1"].exists)
@@ -97,10 +102,6 @@ final class SudokuGameUITests: XCTestCase {
     func testSheetHomeAndInGameMistakeSetting() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         let app = launch(theme: "LIGHT")
-        tab("设置", in: app).tap()
-        app.buttons["settings_difficulty_style"].tap()
-        app.buttons["按钮弹层"].tap()
-        tab("首页", in: app).tap()
         let start = app.buttons["home_new_game"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertEqual(start.label, "新游戏")
@@ -109,6 +110,11 @@ final class SudokuGameUITests: XCTestCase {
         start.tap()
         XCTAssertTrue(app.buttons["daily_primary"].waitForExistence(timeout: 5))
         app.buttons["daily_ordinary"].tap()
+        XCTAssertTrue(app.buttons["start_EASY"].waitForExistence(timeout: 5))
+        for level in ["MEDIUM", "HARD", "EXPERT", "EXTREME"] {
+            XCTAssertTrue(app.buttons["start_\(level)"].exists)
+        }
+        capture("Light · Difficulty", in: app)
         app.buttons["start_EASY"].tap()
         let more = app.buttons["game_more"]
         XCTAssertTrue(more.waitForExistence(timeout: 8))
@@ -145,7 +151,7 @@ final class SudokuGameUITests: XCTestCase {
     @MainActor
     func testLongPressSwitchesEdgeKeysWithoutMovingKeypad() {
         let app = launch(completedToday: true)
-        app.buttons["start_EASY"].tap()
+        startEasy(in: app)
         let first = app.buttons["digit_1"]
         let last = app.buttons["digit_9"]
         XCTAssertTrue(first.waitForExistence(timeout: 8))
@@ -165,7 +171,7 @@ final class SudokuGameUITests: XCTestCase {
     func testPhoneKeypadClearanceAndUnlockInNotes() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         let app = launch(completedToday: true)
-        app.buttons["start_EASY"].tap()
+        startEasy(in: app)
         let one = app.buttons["digit_1"]
         XCTAssertTrue(one.waitForExistence(timeout: 8))
         XCTAssertGreaterThanOrEqual(app.frame.maxY - one.frame.maxY, 90)
@@ -195,7 +201,7 @@ final class SudokuGameUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment = ["SUDOKU_UITEST": "1", "SUDOKU_TEST_RELAUNCH": "reset", "SUDOKU_TEST_DAILY_COMPLETED": "1"]
         app.launch()
-        app.buttons["start_EASY"].tap()
+        startEasy(in: app)
         let cell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'")).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 8))
         let target = app.buttons[cell.identifier]
@@ -229,9 +235,7 @@ final class SudokuGameUITests: XCTestCase {
                 XCTAssertTrue(app.buttons["tool_notes"].isHittable)
             }
         }
-        let start = app.buttons["start_EASY"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
+        startEasy(in: app)
         let cell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'" )).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 6))
         let target = app.buttons[cell.identifier]
@@ -328,7 +332,7 @@ final class SudokuGameUITests: XCTestCase {
         let today = app.buttons["home_daily"]
         XCTAssertTrue(today.waitForExistence(timeout: 5))
         XCTAssertTrue(today.label.contains("进行中"))
-        app.buttons["start_EASY"].tap()
+        app.buttons["home_new_game"].tap()
         XCTAssertTrue(app.buttons["daily_ordinary"].waitForExistence(timeout: 5))
         XCTAssertEqual(start.label, "继续挑战")
         start.tap()
@@ -366,7 +370,7 @@ final class SudokuGameUITests: XCTestCase {
         tab("设置", in: app).selectControl(in: app)
         let settings = app.descendants(matching: .any)
         XCTAssertTrue(settings["settings_sound"].waitForExistence(timeout: 6))
-        XCTAssertTrue(settings["settings_difficulty_style"].exists)
+        XCTAssertFalse(settings["settings_difficulty_style"].exists)
         XCTAssertTrue(settings["settings_note_behavior"].exists)
         XCTAssertTrue(settings["settings_mistake_limit"].exists)
         // 小屏上「重置」可能在屏幕外，Form 懒加载需先滚动

@@ -17,20 +17,17 @@ struct RootTabView: View {
     private struct Prompt {
         let date: String
         var level: Difficulty? = nil
-        var ordinary: ((Difficulty) -> Void)? = nil
+        var ordinary: (() -> Void)? = nil
     }
 
     @State private var prompt: Prompt?
 
-    private func newGame(_ level: Difficulty, ordinary: @escaping (Difficulty) -> Void) {
+    private func newGame(_ level: Difficulty, ordinary: @escaping () -> Void) {
         let today = model.todayKey
         if model.dailyStatus(for: today) == .completed {
-            ordinary(level)
+            ordinary()
         } else {
-            let locked = model.dailyLockedDifficulty(dateKey: today) != nil
-            prompt = Prompt(date: today, level: level) { choice in
-                ordinary(locked ? level : choice)
-            }
+            prompt = Prompt(date: today, level: level, ordinary: ordinary)
         }
     }
 

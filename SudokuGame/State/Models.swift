@@ -416,8 +416,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var reduceMotionFollowsSystem: Bool = true
     public var themeMode: ThemeMode = .system
     public var palette: ThemePalette = .ocean
-    public var homeDifficultyStyle: HomeDifficultyStyle = .card
-    /// 难度卡记住的上次选择。
     public var lastPickedDifficulty: Difficulty = .easy
 
     public init() {}
@@ -425,7 +423,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case schemaVersion, digitHighlight, oneClickNoteBehavior, hintLimit, soundEnabled, hapticsEnabled,
              animationsEnabled, reduceMotionFollowsSystem, themeMode, palette, mistakeLimitEnabled,
-             homeDifficultyStyle, lastPickedDifficulty
+             lastPickedDifficulty
     }
 
     private enum LegacyKeys: String, CodingKey {
@@ -449,7 +447,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         palette = (try? c.decode(ThemePalette.self, forKey: .palette))
             ?? (try? legacy.decode(ThemePalette.self, forKey: .lastStandardPalette))
             ?? .ocean
-        homeDifficultyStyle = (try? c.decode(HomeDifficultyStyle.self, forKey: .homeDifficultyStyle)) ?? .card
         lastPickedDifficulty = (try? c.decode(Difficulty.self, forKey: .lastPickedDifficulty)) ?? .easy
     }
 }

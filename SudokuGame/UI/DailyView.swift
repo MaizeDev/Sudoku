@@ -13,7 +13,7 @@ struct DailyChallengePrompt: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let dateKey: String
     @State var difficulty: Difficulty
-    let ordinary: ((Difficulty) -> Void)?
+    let ordinary: (() -> Void)?
     let dismiss: () -> Void
 
     private var status: DailyStatus { model.dailyStatus(for: dateKey) }
@@ -76,7 +76,7 @@ struct DailyChallengePrompt: View {
                 if let ordinary {
                     Button("改玩普通游戏") {
                         dismiss()
-                        ordinary(difficulty)
+                        ordinary()
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("daily_ordinary")

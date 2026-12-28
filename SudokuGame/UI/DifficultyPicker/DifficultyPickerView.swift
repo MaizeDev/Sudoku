@@ -2,23 +2,10 @@
 //  DifficultyPickerView.swift
 //  SudokuGame / UI
 //
-//  按设置分发到对应样式，并放置三种样式共用的小组件。
+//  新游戏按钮与难度弹层的展示组件。
 //
 
 import SwiftUI
-
-struct DifficultyPickerView: View {
-    let onNewGame: NewGameAction
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        switch model.settings.homeDifficultyStyle {
-        case .card: DifficultyCardView(onNewGame: onNewGame)
-        case .grid: DifficultyGridView(onNewGame: onNewGame)
-        case .sheet: DifficultySheetButton(onNewGame: onNewGame)
-        }
-    }
-}
 
 /// 继续游戏优先时，新游戏改为无色玻璃，短按钮居中显示。
 struct NewGameButton: View {

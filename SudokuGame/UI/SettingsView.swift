@@ -42,12 +42,6 @@ public struct SettingsView: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
-                Picker("首页难度样式", selection: $model.settings.homeDifficultyStyle) {
-                    ForEach(HomeDifficultyStyle.allCases, id: \.self) { style in
-                        Text(style.displayName).tag(style)
-                    }
-                }
-                .accessibilityIdentifier("settings_difficulty_style")
                 LabeledContent("配色", value: ThemePalette.ocean.displayName)
                     .accessibilityIdentifier("settings_palette")
             }
