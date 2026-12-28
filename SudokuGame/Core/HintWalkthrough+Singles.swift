@@ -30,7 +30,14 @@ extension HintWalkthrough {
                 f.newCount = found.count
             }
         }
-        guard frames[frames.count - 1].struck.count == 8 else { return false }
+        guard candidates(t) == [d], let last = frames.last else { return false }
+        let excluded = (1...9).filter { $0 != d && !last.struck.contains($0) }
+        if !excluded.isEmpty {
+            add("这格的候选笔记还排除了 \(list(excluded))") { f in
+                f.struck += excluded
+                f.newCount = excluded.count
+            }
+        }
         add("只剩 \(d)，这一格填 \(d)") { $0.reveals = true }
         return true
     }
@@ -45,13 +52,19 @@ extension HintWalkthrough {
         let noted = notes.count == 81 && empties.allSatisfy { notes[$0] == grid.cand[$0] }
         add(noted ? "看\(label)的笔记：\(d) 只出现了一次" : "看\(label)：数字 \(d) 能放在哪？")
 
+        guard grid.positions(of: d, in: unit) == [t] else { return false }
         var open = Set(empties.filter { $0 != t })
         let sources = (0..<81).filter { Int(grid.values[$0]) == d }
         var first = true
         while !open.isEmpty {
             // 每次挑挡住空格最多的那个 d，步骤最少
             let ranked = sources.map { s in (s, open.filter { sees(s, $0) }.sorted()) }
-            guard let best = ranked.max(by: { $0.1.count < $1.1.count }), !best.1.isEmpty else { return false }
+            guard let best = ranked.max(by: { $0.1.count < $1.1.count }), !best.1.isEmpty else {
+                add("其余 \(open.count) 个空格的候选笔记已排除 \(d)") { f in
+                    for c in open { f.marks[c] = [:] }
+                }
+                break
+            }
             let lead = first && noted ? "因为" : ""
             add("\(lead)这个 \(d) 挡住了\(first ? "" : "另外") \(best.1.count) 个空格") { f in
                 f.evidence.append(best.0)

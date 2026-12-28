@@ -42,9 +42,24 @@ final class StateAndPolicyTests: XCTestCase {
         return AppModel(repository: repo, bank: bank, startTimer: startTimer)
     }
 
-    func testContinueCardPreferenceDefaultsAndPersists() throws {
+    func testPuzzleSourceUsesSortedIDsWithinDifficulty() {
+        var other = samplePuzzle()
+        other.difficulty = .hard
+        other.puzzleId = "a"
+        var first = samplePuzzle()
+        first.puzzleId = "b"
+        let bank = PuzzleBank(puzzles: [samplePuzzle(), other, first])
+        XCTAssertEqual(bank.sourceLabel(for: other), "题库 #001")
+        XCTAssertEqual(bank.sourceLabel(for: samplePuzzle()), "题库 #002")
+        first.puzzleId = "generated"
+        XCTAssertEqual(bank.sourceLabel(for: first), "动态生成")
+    }
+
+    func testAppearancePreferencesDefaultAndPersist() throws {
         var settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         XCTAssertEqual(settings.continueCardStyle, .classic)
+        XCTAssertTrue(settings.showPuzzleSource)
+        settings.showPuzzleSource = false
         settings.continueCardStyle = .unified
         let data = try JSONEncoder().encode(settings)
         XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data), settings)

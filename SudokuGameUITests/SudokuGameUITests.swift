@@ -175,6 +175,7 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.frame.maxY - one.frame.maxY, 90)
         let stats = app.staticTexts["game_difficulty"]
         XCTAssertTrue(stats.label.contains("入门"))
+        XCTAssertTrue(stats.label.contains("题库 #"))
         XCTAssertEqual(stats.frame.midY, app.staticTexts["game_timer"].frame.midY, accuracy: 2)
         XCTAssertLessThan(stats.frame.maxY, app.buttons["cell_0"].frame.minY)
         XCTAssertLessThan(app.buttons["cell_80"].frame.maxY, app.buttons["tool_undo"].frame.minY)
@@ -295,11 +296,17 @@ final class SudokuGameUITests: XCTestCase {
         tab("设置", in: app).tap()
         app.buttons["settings_continue_card"].tap()
         app.buttons["统一样式"].tap()
+        app.switches["settings_puzzle_source"].firstMatch.tap()
         tab("首页", in: app).tap()
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertTrue(card.label.contains("继续游戏"))
         XCTAssertTrue(card.label.contains("入门"))
         capture("Light · Unified", in: app)
+        card.tap()
+        let difficulty = app.staticTexts["game_difficulty"]
+        XCTAssertTrue(difficulty.waitForExistence(timeout: 5))
+        XCTAssertTrue(difficulty.label.contains("入门"))
+        XCTAssertFalse(difficulty.label.contains("题库"))
     }
 
     @MainActor

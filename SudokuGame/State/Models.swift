@@ -419,13 +419,14 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var animationsEnabled: Bool = true
     public var reduceMotionFollowsSystem: Bool = true
     public var themeMode: ThemeMode = .system
+    public var showPuzzleSource: Bool = true
     public var continueCardStyle: ContinueCardStyle = .classic
     public var palette: ThemePalette = .ocean
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, continueCardStyle, digitHighlight, oneClickNoteBehavior, hintLimit, soundEnabled, hapticsEnabled,
+        case schemaVersion, showPuzzleSource, continueCardStyle, digitHighlight, oneClickNoteBehavior, hintLimit, soundEnabled, hapticsEnabled,
              animationsEnabled, reduceMotionFollowsSystem, themeMode, palette, mistakeLimitEnabled
     }
 
@@ -445,6 +446,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         animationsEnabled = try c.decodeIfPresent(Bool.self, forKey: .animationsEnabled) ?? true
         reduceMotionFollowsSystem = try c.decodeIfPresent(Bool.self, forKey: .reduceMotionFollowsSystem) ?? true
         // 已停用的外观值不影响其他偏好；优先恢复旧存档记录的常规配色。
+        showPuzzleSource = (try? c.decode(Bool.self, forKey: .showPuzzleSource)) ?? true
         continueCardStyle = (try? c.decode(ContinueCardStyle.self, forKey: .continueCardStyle)) ?? .classic
         themeMode = (try? c.decode(ThemeMode.self, forKey: .themeMode)) ?? .system
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)

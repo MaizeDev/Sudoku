@@ -46,6 +46,15 @@ public struct PuzzleBank: Sendable {
         byDifficulty[difficulty] ?? []
     }
 
+    /// 题库按 ID 稳定排序，每个难度分别从 001 编号，不受抽题顺序影响。
+    func sourceLabel(for puzzle: Puzzle) -> String {
+        let pool = pool(for: puzzle.difficulty)
+        guard let index = pool.firstIndex(where: { $0.puzzleId == puzzle.puzzleId }) else {
+            return "动态生成"
+        }
+        return String(format: "题库 #%03d", index + 1)
+    }
+
     /// 每日挑战：优先用预生成的日程表（若有），否则用固定算法从该难度题库抽取。
     public func dailyPuzzle(dateKey: String, difficulty: Difficulty) -> Puzzle? {
         if let idx = dayIndexByDate[dateKey], let id = idx.puzzleIds[difficulty.rawValue],

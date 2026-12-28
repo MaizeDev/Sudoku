@@ -43,10 +43,11 @@ final class HintWalkthrough {
     var digit: Int?
     var isNakedSingle: Bool { step.technique == .nakedSingle }
 
-    init?(step: SolveStep, board: Board, notes: [CellMask]) {
-        guard board.isValid else { return nil }
+    init?(hint: HintResult, notes: [CellMask]) {
+        guard let grid = hint.evidenceGrid else { return nil }
+        let step = hint.step
         self.step = step
-        self.grid = CandidateGrid(board: board)
+        self.grid = grid
         for p in step.placements {
             guard has(p.cell, p.digit) else { return nil }
         }

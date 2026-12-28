@@ -179,24 +179,26 @@ public struct GameView: View {
 
     private func statsBar(_ s: GameSession) -> some View {
         HStack(spacing: 0) {
-            stat("难度", s.puzzle.difficulty.displayName, id: "game_difficulty")
+            stat("难度", s.puzzle.difficulty.displayName, id: "game_difficulty",
+                 source: model.settings.showPuzzleSource ? model.bank.sourceLabel(for: s.puzzle) : nil)
             stat("用时", TimeText.format(s.elapsedSeconds), id: "game_timer")
             stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", id: "game_mistakes")
             stat("得分", "\(liveScore(s))", id: "game_score")
         }
     }
 
-    private func stat(_ title: String, _ value: String, id: String) -> some View {
+    private func stat(_ title: String, _ value: String, id: String, source: String? = nil) -> some View {
         VStack(spacing: 3) {
             Text(title).font(.caption)
-            Text(value)
+            let detail = Text(source.map { " · \($0)" } ?? "").font(.caption.monospacedDigit())
+            Text("\(Text(value))\(detail)")
                 .contentTransition(.numericText())
                 .font(.system(.subheadline, design: .rounded).weight(.semibold).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
         }
         .foregroundStyle(palette.textSecondary)
-        .frame(maxWidth: .infinity)
+        .frame(minWidth: source == nil ? nil : 120, maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }
