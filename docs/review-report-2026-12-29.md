@@ -88,4 +88,17 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 - `Board.values` 是公开可变数组，虽然初始化器要求 81 格，调用方仍可在之后缩短或扩长数组。`isValid` 之前只检查数字范围，短数组可能在行遍历时越界；`candidates()` 及 `CandidateGrid(board:)` 也会按 81 格访问。现在 `Board` 共用 `hasValidCells` 检查长度恰为 81 且每个值都在 0...9，非法盘面被判无效、候选统一为零；`CandidateGrid` 防止数组长度异常时越界，基础逻辑求解器也会拒绝无效盘面。
 - `Board.string` 对大于 9 的字节现在按格位写出 `?`，不再将任意值加到 ASCII 起点形成非预期 Unicode 字符；加入扩长/缩短数组与大字节回归测试源码。
 - 固定 iPhone 18 Pro 目的地执行 `xcodebuild build-for-testing` 两次，第二次覆盖全部边界防护，`SudokuGame`、`SudokuGameTests`、`SudokuGameUITests` 均进入构建，结果 `TEST BUILD SUCCEEDED`。仅编译，未运行测试或启动应用。出现 App Intents metadata skipped 提示（项目无 AppIntents.framework 依赖），未影响构建。
-- `git diff --check` 通过；本阶段 focused diff 已复核，修复提交为 `142a08a fix: guard malformed board storage`。
+- `git diff --check` 通过；本阶段 focused diff 已复核，修复提交为 `60cdeab fix: guard malformed board storage`。
+
+
+### 阶段：对局交互与 UI 测试源码复核
+
+- 核对 `GameView.swift` 的暂停/错误次数遮罩、恢复入口、对局工具行、数字锁定有效性、键盘输入门禁和提示面板切换。
+- 核对 `BoardGridView.swift` 的选格、同数/冲突/提示状态展示，以及无障碍标识的生成路径。
+- 抽查 UI 测试源码覆盖的锁定数字在笔记模式下解除、数字键盘底部留白、提示面板滚动、暂停恢复和每日挑战完成流程。
+- 以上均为源码审查，没有启动应用、运行 UI 测试或采集截图；因此不对视觉观感、实际触控反馈或设备适配下结论。未确认需修复的新缺陷。
+- 更正前一阶段记录中的提交号：Board 可变存储边界修复实际提交为 `60cdeab`（此前误记为 `142a08a`）。
+
+### 当前阶段结论
+
+本阶段没有代码改动，focused diff 仅涉及审查报告；当前审阅结论限于上述静态源码范围。12 小时分阶段任务继续进行，最终仍需在全部请求范围完成后复核历史与工作树并推送，再由用户在 iPhone 14 Pro 真机验收。
