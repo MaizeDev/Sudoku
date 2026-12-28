@@ -188,14 +188,14 @@ public struct GameView: View {
 
     private func stat(_ title: String, _ value: String, id: String) -> some View {
         VStack(spacing: 3) {
-            Text(title).font(.caption2).foregroundStyle(palette.textSecondary)
+            Text(title).font(.caption)
             Text(value)
                 .contentTransition(.numericText())
-                .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
+                .font(.system(.footnote, design: .rounded).weight(.medium).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
         }
-        .foregroundStyle(palette.textPrimary)
+        .foregroundStyle(palette.textSecondary)
         .frame(minWidth: 0, maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
