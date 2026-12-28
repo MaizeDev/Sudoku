@@ -581,6 +581,12 @@ final class SudokuGameTests: XCTestCase {
         XCTAssertEqual(broken.longest, 5)
     }
 
+    func testFutureStreakDateIsNotDisplayedAsCurrent() {
+        var stats = StatsData()
+        stats.dailyStreak = DailyStreak(current: 4, longest: 4, lastCompletedDate: "2026-12-30")
+        XCTAssertEqual(StatsEngine.displayedStreak(stats: stats, todayKey: "2026-12-29", timeZone: TimeZone(secondsFromGMT: 0)!), 0)
+    }
+
     func testSuggestedHigherDifficulty() {
         var stats = StatsData()
         for i in 0..<3 {

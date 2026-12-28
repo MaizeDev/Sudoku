@@ -98,7 +98,7 @@ public enum StatsEngine {
         let streak = stats.dailyStreak
         guard let last = streak.lastCompletedDate else { return 0 }
         let gap = DateKey.dayDistance(from: last, to: todayKey, timeZone: timeZone) ?? 99
-        if gap <= 1 { return streak.current }
+        if (0...1).contains(gap) { return streak.current }
         return 0
     }
 }
