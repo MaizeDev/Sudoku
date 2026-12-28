@@ -87,7 +87,7 @@ final class SolverSoundnessTests: XCTestCase {
         return hs
     }
 
-    // MARK: - 截图盘面
+    // MARK: - 棋盘输入边界
 
     func testBoardRejectsValuesOutsideSudokuDigitRange() {
         var values = Board.empty.values
@@ -97,7 +97,29 @@ final class SolverSoundnessTests: XCTestCase {
         XCTAssertFalse(invalid.isValid)
         XCTAssertFalse(invalid.isComplete)
         XCTAssertEqual(BruteSolver.countSolutions(invalid).solutionCount, 0)
+        XCTAssertEqual(invalid.candidates(), Array(repeating: 0, count: 81))
+        XCTAssertEqual(invalid.string.first, "?")
+
+        values[0] = .max
+        XCTAssertEqual(Board(values: values).string, "?" + String(repeating: "0", count: 80))
     }
+
+    func testBoardRejectsResizedCellStorage() {
+        for count in [80, 82] {
+            var board = Board.empty
+            board.values = Array(repeating: 0, count: count)
+            XCTAssertFalse(board.isValid)
+            XCTAssertFalse(HumanSolver.solveSinglesOnly(board))
+            XCTAssertEqual(CandidateGrid(board: board).values.count, 81)
+            XCTAssertEqual(CandidateGrid(board: board).cand, Array(repeating: 0, count: 81))
+            XCTAssertFalse(HumanSolver.solve(board).solved)
+            XCTAssertFalse(HumanSolver.solveFast(board).solved)
+            XCTAssertEqual(board.candidates(addGivenDigit: false), Array(repeating: 0, count: 81))
+            XCTAssertEqual(BruteSolver.countSolutions(board).solutionCount, 0)
+        }
+    }
+
+    // MARK: - 截图盘面
 
     /// 从截图原题的新局开始。候选参照盘只执行提示明确列出的动作，不按答案补数。
     func testExtremeGameUsingOnlyHints() throws {

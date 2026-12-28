@@ -133,8 +133,14 @@ public struct Board: Equatable, Hashable, Sendable {
 
     public static let empty = Board(values: [UInt8](repeating: 0, count: 81))
 
+    // values 可由调用方直接修改，构造后的长度与数字范围也需要校验。
+    private var hasValidCells: Bool {
+        values.count == SudokuConstants.cells && values.allSatisfy { $0 <= 9 }
+    }
+
+    /// 非法字节保留格位，用非数字标记，避免被当作有效存档。
     public var string: String {
-        String(values.map { Character(UnicodeScalar(UInt8(48 + Int($0)))) })
+        String(decoding: values.map { $0 <= 9 ? UInt8(ascii: "0") + $0 : UInt8(ascii: "?") }, as: UTF8.self)
     }
 
     public subscript(cell: Int) -> UInt8 {
@@ -143,7 +149,11 @@ public struct Board: Equatable, Hashable, Sendable {
     }
 
     /// 每格的候选数位掩码：空格为 1...9 减去同伴中已填数字；已填格为其数字本身。
+    /// 长度或数字越界时所有格均无候选。
     public func candidates(addGivenDigit: Bool = true) -> [CellMask] {
+        guard hasValidCells else {
+            return [CellMask](repeating: 0, count: SudokuConstants.cells)
+        }
         var cand = [CellMask](repeating: SudokuConstants.allDigits, count: 81)
         var rowUsed = [CellMask](repeating: 0, count: 9)
         var colUsed = [CellMask](repeating: 0, count: 9)
@@ -171,9 +181,7 @@ public struct Board: Equatable, Hashable, Sendable {
 
     /// 是否无冲突（已填数字在每行/列/宫不重复）。
     public var isValid: Bool {
-        // Board(values:) is public, so callers can supply bytes outside the Sudoku domain.
-        // Reject them before converting a digit to a bit position.
-        guard values.allSatisfy({ $0 <= 9 }) else { return false }
+        guard hasValidCells else { return false }
         for u in SudokuConstants.units {
             var seen: CellMask = 0
             for cell in u {

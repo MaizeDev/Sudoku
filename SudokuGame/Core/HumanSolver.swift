@@ -40,6 +40,7 @@ public enum HumanSolver {
 
     /// 只用基础技巧（Naked/Hidden Single）求解——用于快速裁剪。
     public static func solveSinglesOnly(_ board: Board) -> Bool {
+        guard board.isValid else { return false }
         var g = CandidateGrid(board: board)
         while true {
             if let m = TechniqueFinder.find(.nakedSingle, in: g) {

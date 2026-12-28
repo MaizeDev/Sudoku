@@ -82,3 +82,10 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 ### 当前阶段结论
 
 当前已发现并修复两项输入/日期边界缺陷，分别有针对性回归测试源码和 build-for-testing 证据。其余已审阅范围未发现可确认缺陷。本任务提出持续 12 小时分阶段工作；当前记录只反映已完成阶段，不能视为满 12 小时。最终真机验收仍需用户在 iPhone 14 Pro 上完成。
+
+### 阶段：Board 可变存储边界
+
+- `Board.values` 是公开可变数组，虽然初始化器要求 81 格，调用方仍可在之后缩短或扩长数组。`isValid` 之前只检查数字范围，短数组可能在行遍历时越界；`candidates()` 及 `CandidateGrid(board:)` 也会按 81 格访问。现在 `Board` 共用 `hasValidCells` 检查长度恰为 81 且每个值都在 0...9，非法盘面被判无效、候选统一为零；`CandidateGrid` 防止数组长度异常时越界，基础逻辑求解器也会拒绝无效盘面。
+- `Board.string` 对大于 9 的字节现在按格位写出 `?`，不再将任意值加到 ASCII 起点形成非预期 Unicode 字符；加入扩长/缩短数组与大字节回归测试源码。
+- 固定 iPhone 18 Pro 目的地执行 `xcodebuild build-for-testing` 两次，第二次覆盖全部边界防护，`SudokuGame`、`SudokuGameTests`、`SudokuGameUITests` 均进入构建，结果 `TEST BUILD SUCCEEDED`。仅编译，未运行测试或启动应用。出现 App Intents metadata skipped 提示（项目无 AppIntents.framework 依赖），未影响构建。
+- `git diff --check` 通过；本阶段 focused diff 已复核，修复提交为 `142a08a fix: guard malformed board storage`。
