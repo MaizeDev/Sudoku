@@ -40,19 +40,33 @@ struct DigitKeyButton: View {
     /// 长按判定阈值。
     static var longPressDelay: TimeInterval { 0.35 }
 
+    @EnvironmentObject private var model: AppModel
     @State private var phase: Phase = .idle
     @State private var pressTask: Task<Void, Never>? = nil
 
     var body: some View {
+        let animate = model.animationsActive
+        let previewing = phase == .longPressed && isLocked
         Visual
+            .opacity(phase == .pressing ? 0.82 : 1)
+            .scaleEffect(animate && phase == .pressing ? 0.95 : 1)
+            .animation(animate ? .easeOut(duration: 0.1) : nil, value: phase == .pressing)
             .contentShape(RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous))
             // overlay（而非 background）：事件桥位于最上层，直接收到真实触摸，不依赖 SwiftUI 命中穿透。
             .overlay(
                 PressEventBridge(onPressDown: pressDown, onPressUp: pressUp, onPressCancel: pressCancel)
             )
-            .opacity(phase == .pressing ? 0.82 : 1)
-            .scaleEffect(phase == .pressing ? 0.95 : 1)
-            .animation(.easeOut(duration: 0.1), value: phase)
+            // 预览不参与键盘布局和触摸判定，抬手后即使仍锁定也收起。
+            .overlay(alignment: .top) {
+                if previewing {
+                    keyPreview
+                        .transition(.scale(scale: 0.55, anchor: .bottom).combined(with: .opacity))
+                        .offset(y: -78)
+                }
+            }
+            .animation(animate ? (previewing ? .spring(duration: 0.18, bounce: 0.12)
+                                             : .easeOut(duration: 0.11)) : nil, value: previewing)
+            .zIndex(previewing ? 1 : 0)
             // 辅助功能元素：VoiceOver 激活 / XCUI `tap()` 都等价于一次单点。
             // 真实触摸由下面的 UIKit/AppKit 事件桥读取；长按是视觉用户的加速手势。
             .accessibilityElement(children: .ignore)
@@ -63,7 +77,20 @@ struct DigitKeyButton: View {
             .accessibilityAction(named: Text(isLocked ? "解除锁定" : "锁定数字")) {
                 if isLocked { onTap() } else { onLongPress() }
             }
-            .onDisappear { cancelPending() }
+            .onDisappear { pressCancel() }
+    }
+
+    private var keyPreview: some View {
+        // 两端略向内收，避免圆角贴到屏幕边缘。
+        let inset: CGFloat = compact ? 10 : 0
+        return Text(title)
+            .font(.system(size: 46, weight: .semibold, design: .rounded))
+            .foregroundStyle(palette.accent)
+            .frame(width: 64, height: 72)
+            .glassSurface(radius: 20)
+            .offset(x: title == "1" ? inset : (title == "9" ? -inset : 0))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private func pressDown() {
@@ -105,7 +132,7 @@ struct DigitKeyButton: View {
         // 锁定：玻璃底不变，数字变主题色，下方一个圆点。普通选中：整键着色。
         let filled = isSelected && !isLocked
         Text(title)
-            .font(.system(size: compact ? 28 : 30, weight: isLocked ? .heavy : .semibold, design: .rounded))
+            .font(.system(size: compact ? 28 : 30, weight: .semibold, design: .rounded))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity)
@@ -118,9 +145,9 @@ struct DigitKeyButton: View {
                     .padding(.bottom, 6)
                     .scaleEffect(isLocked ? 1 : 0.01)
                     .opacity(isLocked ? 1 : 0)
+                    .animation(model.animationsActive ? .spring(duration: 0.18, bounce: 0.12) : nil, value: isLocked)
                     .accessibilityHidden(true)
             }
-            .animation(.spring(duration: 0.3, bounce: 0.5), value: isLocked)
             .glassSurface(radius: compact ? 14 : 16, tint: filled ? palette.accent : nil)
     }
 }

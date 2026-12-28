@@ -143,6 +143,25 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
+    func testLongPressSwitchesEdgeKeysWithoutMovingKeypad() {
+        let app = launch(completedToday: true)
+        app.buttons["start_EASY"].tap()
+        let first = app.buttons["digit_1"]
+        let last = app.buttons["digit_9"]
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        XCTAssertTrue(last.exists)
+        let initialFrames = [first.frame, last.frame]
+        first.press(forDuration: 0.8)
+        XCTAssertEqual(first.value as? String, "已锁定")
+        last.press(forDuration: 0.8)
+        XCTAssertFalse(first.isSelected)
+        XCTAssertEqual(last.value as? String, "已锁定")
+        last.tap()
+        XCTAssertFalse(last.isSelected)
+        XCTAssertEqual([first.frame, last.frame], initialFrames)
+    }
+
+    @MainActor
     func testPhoneKeypadClearanceAndUnlockInNotes() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         let app = launch(completedToday: true)
