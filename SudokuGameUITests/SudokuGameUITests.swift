@@ -263,6 +263,26 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(target.label.contains("空"))
         app.buttons["tool_hint"].tap()
         XCTAssertTrue(app.buttons["hint_close"].waitForExistence(timeout: 5))
+        let corners = [app.buttons["cell_0"], app.buttons["cell_80"]]
+        let frames = corners.map(\.frame)
+        let next = app.buttons["hint_next"]
+        for _ in 0..<20 where next.exists {
+            XCTAssertTrue(next.isHittable)
+            next.tap()
+            XCTAssertEqual(corners.map(\.frame), frames)
+        }
+        let apply = app.buttons["hint_apply"]
+        XCTAssertTrue(apply.isHittable)
+        XCTAssertGreaterThanOrEqual(app.frame.maxY - apply.frame.maxY, 90)
+        let body = app.scrollViews["hint_body"]
+        let detail = app.buttons["文字详解"]
+        if detail.exists {
+            if !detail.isHittable { body.swipeUp() }
+            detail.tap()
+            body.swipeUp()
+            XCTAssertEqual(corners.map(\.frame), frames)
+            XCTAssertTrue(apply.isHittable)
+        }
         review("Hint", keypad: false)
         app.buttons["hint_close"].tap()
         XCTAssertTrue(app.buttons["tool_hint"].label.contains("剩余 2 次"))

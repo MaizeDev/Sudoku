@@ -71,6 +71,7 @@ public struct GameView: View {
                     VStack(spacing: 12) {
                         if wide && model.activeHint == nil { sidePanel(s) }
                         controls(s, compact: false)
+                            .frame(height: model.activeHint == nil ? nil : max(220, size.height - 24))
                     }
                     .padding(.vertical, 12)
                 }
@@ -87,7 +88,8 @@ public struct GameView: View {
             #endif
             let short = size.height < 660
             ScrollView {
-                PortraitGameLayout(availableHeight: max(0, size.height - bottomSpace - 8)) {
+                PortraitGameLayout(availableHeight: max(0, size.height - bottomSpace - 8),
+                                   showingHint: model.activeHint != nil) {
                     topBar(s, spacing: short ? 4 : 12)
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .padding(.horizontal, 4)
@@ -500,10 +502,18 @@ public struct GameView: View {
 /// 不把棋盘挤到无法操作的尺寸，超出的内容由外层 ScrollView 承接。
 private struct PortraitGameLayout: Layout {
     let availableHeight: CGFloat
+    let showingHint: Bool
 
     private func metrics(width: CGFloat, subviews: Subviews) -> (top: CGFloat, side: CGFloat, gap: CGFloat, height: CGFloat) {
         let proposal = ProposedViewSize(width: width, height: nil)
         let top = subviews[0].sizeThatFits(proposal).height
+        // 提示只使用棋盘下方的固定视口，不按每一步的文字高度重新测量棋盘。
+        if showingHint {
+            let gap: CGFloat = 8
+            let remaining = max(392, availableHeight - top - 2 * gap)
+            let side = min(width, max(0, remaining - 212), remaining * 0.65)
+            return (top, side, gap, top + remaining + 2 * gap)
+        }
         let controls = subviews[2].sizeThatFits(proposal).height
         let remaining = availableHeight - top - controls
         let minGap: CGFloat = availableHeight < 580 ? 8 : 14
@@ -524,6 +534,9 @@ private struct PortraitGameLayout: Layout {
         subviews[0].place(at: bounds.origin, proposal: row)
         subviews[1].place(at: CGPoint(x: bounds.midX, y: boardY), anchor: .top,
                           proposal: ProposedViewSize(width: m.side, height: m.side))
-        subviews[2].place(at: CGPoint(x: bounds.minX, y: boardY + m.side + m.gap), proposal: row)
+        let controlsY = boardY + m.side + m.gap
+        let height = showingHint ? max(0, bounds.maxY - controlsY) : nil
+        subviews[2].place(at: CGPoint(x: bounds.minX, y: controlsY),
+                          proposal: ProposedViewSize(width: bounds.width, height: height))
     }
 }
