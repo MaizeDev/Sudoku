@@ -104,10 +104,37 @@ final class SudokuGameUITests: XCTestCase {
     @MainActor
     private func startEasy(in app: XCUIApplication) {
         let start = app.buttons["home_new_game"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        #if os(iOS)
+        let wasForeground = app.state == .runningForeground
+        var canTapStart = wasForeground && start.wait(for: \.isHittable, toEqual: true, timeout: 10)
+        let state = app.state
+        if state == .runningBackground || state == .runningBackgroundSuspended {
+            // 仅在确认退到后台时恢复一次，不重新启动或无条件重试点击。
+            app.activate()
+        }
+        if !wasForeground || state != .runningForeground {
+            canTapStart = app.wait(for: .runningForeground, timeout: 5)
+                && start.wait(for: \.isHittable, toEqual: true, timeout: 10)
+        }
+        guard app.state == .runningForeground else {
+            XCTFail("无法点击「新游戏」：数独不在前台")
+            return
+        }
+        guard canTapStart else {
+            XCTFail("数独在前台，但「新游戏」按钮不可点击（home_new_game）")
+            return
+        }
+        #else
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "首页未显示「新游戏」按钮")
+        #endif
         start.selectControl(in: app)
         let easy = app.buttons["start_EASY"]
-        XCTAssertTrue(easy.waitForExistence(timeout: 5))
+        guard easy.waitForExistence(timeout: 5) else {
+            XCTFail(app.state == .runningForeground
+                ? "点击「新游戏」后未显示「入门」难度选项（start_EASY）"
+                : "点击「新游戏」后失去前台，未等到难度选项")
+            return
+        }
         easy.selectControl(in: app)
     }
 
