@@ -139,3 +139,10 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 - 两个求解入口现在共用安全截止时间计算：非正数和非有限输入立即到期，过大的有限超时饱和到时钟整数上限。新增回归测试源码覆盖负数、NaN 和正无穷两种求解路径。
 - 固定 iPhone 18 Pro 模拟器目的地执行 `xcodebuild build-for-testing`，结果 `TEST BUILD SUCCEEDED`，应用、单元测试和 UI 测试目标均编译；未运行测试或启动应用。
 - `git diff --check` 通过；focused diff 已复核并提交：`dada6d2 fix: clamp solver timeout deadlines`。
+
+### 阶段：求解器技巧档位跳跃边界
+
+- 继续复核 `solveFast` 参数边界时发现，`bandJump` 直接参与整数加法。外部传入极大值时，求解先推进到较高技巧档后再次跳级，可能发生 `Int` 溢出。
+- 将有效跳幅限制在技巧表数量内，并扩展高阶技巧求解回归用例使用 `Int.max` 输入。
+- 固定 iPhone 18 Pro 模拟器目的地执行 `xcodebuild build-for-testing`，结果 `TEST BUILD SUCCEEDED`；没有运行测试或启动应用。
+- `git diff --check` 通过；focused diff 已复核并提交：`6201300 fix: bound solver band jumps`。
