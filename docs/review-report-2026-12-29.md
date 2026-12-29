@@ -114,3 +114,14 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 ### 当前阶段结论
 
 导航与日期状态的主要源码路径相互一致。实际跨日刷新时机、日历触控与统计/设置布局仍需用户运行 UI 测试并在 iPhone 14 Pro 验收。分阶段任务继续进行。
+
+### 阶段：公开提示步骤输入校验
+
+- 复核 `GameSession.applyHintResult`：`HintResult` / `SolveStep` 可由外部公开构造，原应用路径依赖步骤有效且可能对无效格位索引候选数组。新增应用前校验：步骤必须包含动作；模式格位和动作格位需在棋盘范围内；placement 只能填当前空白非题目格、数字需在 1...9、数字必须仍为候选且与题目解答一致；elimination 只能删除当前候选且不能删除解答数字；拒绝重复 placement/elimination 以及 placement 与 elimination 共用格位；证据网格必须匹配当前候选状态。
+- 在 `StateAndPolicyTests.swift` 加入回归测试源码，覆盖越界格位、数字 0、与解答不符的 placement、删除解答数字、重复 placement 和动作格位重叠；逐项断言操作失败且会话状态完全不变。既有成功路径 fixture 的填数与样例解答相符。
+- `git diff --check` 通过。按固定 iPhone 18 Pro Simulator 目的地执行 `xcodebuild build-for-testing`，应用、单元测试和 UI 测试目标构建成功（`TEST BUILD SUCCEEDED`）。没有运行测试或启动应用。
+- 本阶段 focused diff 包含 `GameSession.swift` 与 `StateAndPolicyTests.swift`，验证通过；独立提交：`340fd0a fix: validate externally supplied hint steps`。
+
+### 当前阶段结论
+
+提示步骤边界防护已加入，编译验证通过；回归测试尚未执行，需用户在 Xcode 执行。无模拟器视觉检查或 iPhone 14 Pro 真机验收结论。
