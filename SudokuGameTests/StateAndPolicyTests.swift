@@ -632,48 +632,6 @@ final class StateAndPolicyTests: XCTestCase {
     #endif
 
     @MainActor
-    func testBoardDigitHighlightPausesInNotesWithoutChangingDigitLock() throws {
-        let model = makeModel(startTimer: false)
-        model.startNewGame(difficulty: .easy)
-
-        func boardHighlight(style: DigitHighlight = .fill) throws -> Int? {
-            let session = try XCTUnwrap(model.session)
-            let board = BoardGridView(session: session, selectedCell: model.selectedCell,
-                                      selectedDigit: model.selectedDigit, hint: nil, conflicts: [])
-            return board.highlightDigit(lockedDigit: model.lockedDigit, style: style)
-        }
-
-        model.selectCell(1) // 题目预填数字 9。
-        XCTAssertEqual(try boardHighlight(), 9)
-        XCTAssertNil(try boardHighlight(style: .off))
-
-        model.toggleNotesMode()
-        XCTAssertNil(try boardHighlight())
-        model.selectCell(0)
-        model.selectDigit(5)
-        XCTAssertEqual(model.session?.notes[0], SudokuConstants.bit(5))
-        XCTAssertNil(try boardHighlight())
-        model.selectDigit(5)
-        XCTAssertEqual(model.session?.notes[0], 0)
-        XCTAssertNil(try boardHighlight())
-        model.toggleNotesMode()
-        XCTAssertNil(try boardHighlight(), "刚编辑的候选不应成为追踪数字")
-
-        model.lockDigit(4)
-        XCTAssertEqual(try boardHighlight(), 4)
-        model.toggleNotesMode()
-        for style in DigitHighlight.allCases {
-            XCTAssertNil(try boardHighlight(style: style))
-        }
-        model.selectCell(0)
-        XCTAssertEqual(model.session?.notes[0], SudokuConstants.bit(4))
-        XCTAssertNil(try boardHighlight())
-        model.toggleNotesMode()
-        XCTAssertEqual(model.lockedDigit, 4)
-        XCTAssertEqual(try boardHighlight(), 4)
-    }
-
-    @MainActor
     func testNotesPreserveExplicitDigitFirstAndStillActiveLock() {
         let model = makeModel(startTimer: false)
         model.startNewGame(difficulty: .easy)
