@@ -16,6 +16,11 @@ struct HomeView: View {
     let onResult: (String) -> Void
     @State private var picker: DifficultyRequest?
 
+    private var resumableSession: GameSession? {
+        guard let session = model.session, !session.isCompleted else { return nil }
+        return session
+    }
+
     private func selectDay(_ date: String) {
         switch model.dailyStatus(for: date) {
         case .completed: onResult(date)
@@ -28,15 +33,22 @@ struct HomeView: View {
     var body: some View {
         GeometryReader { geo in
             let wide = geo.size.width >= 690 && geo.size.width > geo.size.height && !typeSize.isAccessibilitySize
+            let session = resumableSession
+            let centerActions = !wide && session == nil
+            let verticalPadding: CGFloat = 16
             ScrollView {
                 let layout = wide ? AnyLayout(HStackLayout(spacing: 24))
-                                  : AnyLayout(VStackLayout(spacing: 24))
+                                  : AnyLayout(VStackLayout(spacing: centerActions ? 0 : 24))
                 layout {
                     MonthCalendarView(onSelectDay: selectDay)
-                    GlassEffectContainer(spacing: 8) { actions }
+                    // 没有继续卡时，将剩余高度平分；日历更高时仍可滚动。
+                    if centerActions { Spacer(minLength: 24) }
+                    GlassEffectContainer(spacing: 8) { actions(session: session) }
+                    if centerActions { Spacer(minLength: 8) }
                 }
+                .frame(minHeight: centerActions ? max(0, geo.size.height - 2 * verticalPadding) : nil)
                 .padding(.horizontal, 18)
-                .padding(.vertical, 16)
+                .padding(.vertical, verticalPadding)
                 .frame(maxWidth: wide ? 920 : 520)
                 .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: wide ? .center : .top)
             }
@@ -48,10 +60,10 @@ struct HomeView: View {
         #endif
     }
 
-    private var actions: some View {
+    private func actions(session: GameSession?) -> some View {
         VStack(spacing: 24) {
-            if let s = model.session, !s.isCompleted {
-                ContinueCardView(session: s)
+            if let session {
+                ContinueCardView(session: session)
             }
             if model.isGeneratingPuzzle {
                 HStack(spacing: 6) {

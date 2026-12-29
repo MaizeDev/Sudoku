@@ -166,6 +166,26 @@ final class SudokuGameUITests: XCTestCase {
 
     #if os(iOS)
     @MainActor
+    func testNewGameCentersBelowCalendarWithoutContinueCard() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let app = launch(completedToday: true, theme: "DARK")
+        let start = app.buttons["home_new_game"]
+        let calendarFooter = app.buttons["home_today_action"]
+        let homeTab = tab("首页", in: app)
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.isHittable)
+        XCTAssertTrue(calendarFooter.isHittable)
+        XCTAssertTrue(homeTab.isHittable)
+        XCTAssertFalse(app.buttons["home_continue"].exists)
+        XCTAssertGreaterThan(start.frame.minY, calendarFooter.frame.maxY)
+        XCTAssertLessThan(start.frame.maxY, homeTab.frame.minY)
+        let midpoint = (calendarFooter.frame.maxY + homeTab.frame.minY) / 2
+        // AX 框不包含日历卡片底部内边距及标签栏玻璃外沿。
+        XCTAssertEqual(start.frame.midY, midpoint, accuracy: 20)
+        capture("Dark · Home without Continue", in: app)
+    }
+
+    @MainActor
     func testSheetHomeAndInGameMistakeSetting() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         let app = launch(theme: "LIGHT")
