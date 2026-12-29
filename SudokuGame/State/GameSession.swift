@@ -493,11 +493,13 @@ public struct GameSession: Equatable, Sendable {
             place(digit: p.digit, at: p.cell, changes: &changes)
             progressed = true
         }
-        let candidates = grid.cand
+        // 证据来自填数前；混合步骤还要排除本次填数刚刚清掉的同伴候选。
+        let legalAfterPlacement = step.placements.isEmpty || step.eliminations.isEmpty ? nil : board.candidates()
         for e in step.eliminations where board.values[e.cell] == 0 {
             let prev = notes[e.cell]
             // 该格还没记笔记时，先按合法候选补全再删除，让结果在盘面上可见。
-            var m = candidates[e.cell]
+            var m = grid.cand[e.cell]
+            if let legalAfterPlacement { m &= legalAfterPlacement[e.cell] }
             for d in e.digits { m &= ~SudokuConstants.bit(d) }
             if m != prev {
                 changes.append(CellChange(kind: .setNotes, cell: e.cell, previousValue: 0, newValue: 0, previousNotes: prev, newNotes: m))

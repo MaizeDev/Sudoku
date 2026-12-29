@@ -1062,6 +1062,25 @@ final class StateAndPolicyTests: XCTestCase {
         }
     }
 
+    func testMixedHintDoesNotRestorePeerCandidatesOnApplyOrRedo() {
+        var session = GameSession(puzzle: samplePuzzle())
+        let before = SudokuConstants.bit(1) | SudokuConstants.bit(4) | SudokuConstants.bit(8)
+        session.notes[2] = before
+        let step = SolveStep(technique: .nakedSingle, digit: 4, pattern: SolvePattern(cells: [0]),
+                             eliminations: [Elimination(cell: 2, digits: [1])], placements: [Placement(cell: 0, digit: 4)],
+                             chain: nil, chainClosed: nil, chainType: nil, score: 0)
+        let hint = HintResult(level: .result, step: step, text: "", highlightUnits: [], highlightCells: [0, 2])
+        XCTAssertTrue(session.applyHintResult(hint))
+        XCTAssertEqual(session.board.values[0], 4)
+        XCTAssertEqual(session.notes[2], SudokuConstants.bit(8))
+        XCTAssertTrue(session.undo())
+        XCTAssertEqual(session.board, session.initialBoard)
+        XCTAssertEqual(session.notes[2], before)
+        XCTAssertTrue(session.redo())
+        XCTAssertEqual(session.board.values[0], 4)
+        XCTAssertEqual(session.notes[2], SudokuConstants.bit(8))
+    }
+
     func testMalformedHintStepsAreRejectedWithoutChangingSession() {
         let invalidSteps = [
             SolveStep(technique: .nakedSingle, digit: 4, pattern: SolvePattern(cells: [0]),
