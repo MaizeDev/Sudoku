@@ -34,10 +34,11 @@ public struct BoardGridView: View {
         return v == 0 ? nil : v
     }
 
+    /// 笔记模式暂停同号追踪，不改变选格或数字锁。
     /// 高亮数字优先级：锁定数字 > 选中格里的数字 > 键盘上点选的数字。
-    private var highlightDigit: Int? {
-        guard hint == nil, !session.isCompleted, model.settings.digitHighlight != .off else { return nil }
-        return model.lockedDigit ?? selectedValue ?? selectedDigit
+    func highlightDigit(lockedDigit: Int?, style: DigitHighlight) -> Int? {
+        guard hint == nil, !session.isCompleted, session.inputMode != .notes, style != .off else { return nil }
+        return lockedDigit ?? selectedValue ?? selectedDigit
     }
 
     private var hintStage: Int { model.hintStage }
@@ -83,6 +84,7 @@ public struct BoardGridView: View {
 
     public var body: some View {
         let walk = walkthrough
+        let highlightDigit = highlightDigit(lockedDigit: model.lockedDigit, style: model.settings.digitHighlight)
         // 需要保持明亮的格子：相关区域 + 已点亮的证据
         let lit = walk.map { $0.lit(model.hintLinks) }
         return GeometryReader { geo in
@@ -97,7 +99,7 @@ public struct BoardGridView: View {
                         HStack(spacing: 0) {
                             ForEach(0..<9, id: \.self) { c in
                                 let cell = r * 9 + c
-                                cellView(cell, size: cellSize, lit: lit)
+                                cellView(cell, size: cellSize, lit: lit, highlightDigit: highlightDigit)
                                     .frame(width: cellSize, height: cellSize)
                             }
                         }
@@ -137,7 +139,7 @@ public struct BoardGridView: View {
     }
 
     @ViewBuilder
-    private func cellView(_ cell: Int, size: CGFloat, lit: Set<Int>?) -> some View {
+    private func cellView(_ cell: Int, size: CGFloat, lit: Set<Int>?, highlightDigit: Int?) -> some View {
         let value = Int(session.board.values[cell])
         let given = session.initialBoard.values[cell] != 0
         // 看提示时关掉选中相关高亮，避免和提示颜色混在一起。
