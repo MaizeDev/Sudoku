@@ -974,6 +974,39 @@ final class StateAndPolicyTests: XCTestCase {
         }
     }
 
+    func testMalformedHintStepsAreRejectedWithoutChangingSession() {
+        let invalidSteps = [
+            SolveStep(technique: .nakedSingle, digit: 4, pattern: SolvePattern(cells: [0]),
+                      eliminations: [], placements: [Placement(cell: 81, digit: 4)],
+                      chain: nil, chainClosed: nil, chainType: nil, score: 0),
+            SolveStep(technique: .nakedSingle, digit: 0, pattern: SolvePattern(cells: [0]),
+                      eliminations: [], placements: [Placement(cell: 0, digit: 0)],
+                      chain: nil, chainClosed: nil, chainType: nil, score: 0),
+            SolveStep(technique: .nakedSingle, digit: 5, pattern: SolvePattern(cells: [0]),
+                      eliminations: [], placements: [Placement(cell: 0, digit: 5)],
+                      chain: nil, chainClosed: nil, chainType: nil, score: 0),
+            SolveStep(technique: .nakedSingle, digit: 4, pattern: SolvePattern(cells: [0]),
+                      eliminations: [Elimination(cell: 0, digits: [4])], placements: [],
+                      chain: nil, chainClosed: nil, chainType: nil, score: 0),
+            SolveStep(technique: .nakedSingle, digit: 4, pattern: SolvePattern(cells: [0]),
+                      eliminations: [], placements: [Placement(cell: 0, digit: 4), Placement(cell: 0, digit: 4)],
+                      chain: nil, chainClosed: nil, chainType: nil, score: 0),
+            SolveStep(technique: .nakedSingle, digit: 4, pattern: SolvePattern(cells: [0]),
+                      eliminations: [Elimination(cell: 0, digits: [5])], placements: [Placement(cell: 0, digit: 4)],
+                      chain: nil, chainClosed: nil, chainType: nil, score: 0)
+        ]
+
+        for step in invalidSteps {
+            var session = GameSession(puzzle: samplePuzzle())
+            session.notes[0] = SudokuConstants.bit(4) | SudokuConstants.bit(5)
+            let before = session
+            let hint = HintResult(level: .result, step: step, text: "", highlightUnits: [], highlightCells: [])
+
+            XCTAssertFalse(session.applyHintResult(hint))
+            XCTAssertEqual(session, before)
+        }
+    }
+
     // MARK: - 6. 旧存档 / 旧设置兼容
 
     func testLegacySettingsJSONStillDecodesAndHintLimitKeptForCompat() throws {

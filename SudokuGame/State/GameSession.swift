@@ -484,14 +484,16 @@ public struct GameSession: Equatable, Sendable {
     public mutating func applyHintResult(_ result: HintResult) -> Bool {
         guard status == .playing, !isCompleted else { return false }
         let step = result.step
-        if let evidence = result.evidenceGrid, evidence != notedGrid { return false }
+        let grid = notedGrid
+        guard isApplicableHintStep(step, in: grid) else { return false }
+        if let evidence = result.evidenceGrid, evidence != grid { return false }
         var changes: [CellChange] = []
         var progressed = false
         for p in step.placements where board.values[p.cell] == 0 && initialBoard.values[p.cell] == 0 {
             place(digit: p.digit, at: p.cell, changes: &changes)
             progressed = true
         }
-        let candidates = result.evidenceGrid?.cand ?? notedGrid.cand
+        let candidates = grid.cand
         for e in step.eliminations where board.values[e.cell] == 0 {
             let prev = notes[e.cell]
             // 该格还没记笔记时，先按合法候选补全再删除，让结果在盘面上可见。
@@ -514,6 +516,36 @@ public struct GameSession: Equatable, Sendable {
         }
         checkCompletion()
         return progressed
+    }
+
+    /// HintResult 和 SolveStep 有公开初始化器；在改动状态前重新校验外部传入的步骤。
+    private func isApplicableHintStep(_ step: SolveStep, in grid: CandidateGrid) -> Bool {
+        let placementCells = step.placements.map(\.cell)
+        let eliminationCells = step.eliminations.map(\.cell)
+        guard !step.placements.isEmpty || !step.eliminations.isEmpty,
+              step.pattern.cells.allSatisfy({ (0..<SudokuConstants.cells).contains($0) }),
+              Set(placementCells).count == placementCells.count,
+              Set(eliminationCells).count == eliminationCells.count,
+              Set(placementCells).isDisjoint(with: Set(eliminationCells)),
+              step.placements.allSatisfy({ placement in
+                  (0..<SudokuConstants.cells).contains(placement.cell)
+                      && (1...9).contains(placement.digit)
+                      && grid.values[placement.cell] == 0
+                      && initialBoard.values[placement.cell] == 0
+                      && grid.cand[placement.cell] & SudokuConstants.bit(placement.digit) != 0
+                      && Int(solution.values[placement.cell]) == placement.digit
+              }),
+              step.eliminations.allSatisfy({ elimination in
+                  (0..<SudokuConstants.cells).contains(elimination.cell)
+                      && !elimination.digits.isEmpty
+                      && elimination.digits.allSatisfy { digit in
+                          (1...9).contains(digit)
+                              && grid.values[elimination.cell] == 0
+                              && grid.cand[elimination.cell] & SudokuConstants.bit(digit) != 0
+                              && Int(solution.values[elimination.cell]) != digit
+                      }
+              }) else { return false }
+        return true
     }
 
     // MARK: - 完成
