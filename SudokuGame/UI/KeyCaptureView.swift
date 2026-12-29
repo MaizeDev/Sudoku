@@ -141,8 +141,8 @@ public struct KeyCaptureView: UIViewRepresentable {
         }
         public override var keyCommands: [UIKeyCommand]? {
             var commands: [UIKeyCommand] = []
-            let digits = (0...9).map(String.init) + ["w", "a", "s", "d", "n"]
-            for key in digits {
+            let shiftableKeys = (0...9).map(String.init) + ["w", "a", "s", "d", "n", " "]
+            for key in shiftableKeys {
                 commands.append(UIKeyCommand(input: key, modifierFlags: [], action: #selector(handleKey(_:))))
                 commands.append(UIKeyCommand(input: key, modifierFlags: .shift, action: #selector(handleKey(_:))))
             }
@@ -155,7 +155,6 @@ public struct KeyCaptureView: UIViewRepresentable {
             commands.append(UIKeyCommand(input: UIKeyCommand.inputLeftArrow, modifierFlags: [], action: #selector(handleKey(_:))))
             commands.append(UIKeyCommand(input: UIKeyCommand.inputRightArrow, modifierFlags: [], action: #selector(handleKey(_:))))
             commands.append(UIKeyCommand(input: UIKeyCommand.inputDelete, modifierFlags: [], action: #selector(handleKey(_:))))
-            commands.append(UIKeyCommand(input: " ", modifierFlags: [], action: #selector(handleKey(_:))))
             return commands
         }
 

@@ -681,10 +681,10 @@ public final class AppModel: ObservableObject {
 
     public func toggleDigitFirstMode() {
         guard var s = session, s.status == .playing, !s.isCompleted else { return }
+        guard s.inputMode != .notes else { return }
         // 切换输入方式会退出数字锁。
         lockedDigit = nil
         modeBeforeNotes = nil
-        if s.inputMode == .notes { return }
         if s.inputMode == .digitFirst {
             s.inputMode = .cellFirst
             selectedDigit = nil

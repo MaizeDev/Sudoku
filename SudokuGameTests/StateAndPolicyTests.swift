@@ -621,16 +621,30 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(model.session?.notes[2], 0)
     }
 
+    #if os(iOS)
+    @MainActor
+    func testHardwareKeyboardRegistersPlainAndShiftSpace() {
+        let commands = KeyCaptureView.KeyView().keyCommands ?? []
+        let spaces = commands.filter { $0.input == " " }
+        XCTAssertTrue(spaces.contains { $0.modifierFlags.isEmpty })
+        XCTAssertTrue(spaces.contains { $0.modifierFlags == .shift })
+    }
+    #endif
+
     @MainActor
     func testNotesPreserveExplicitDigitFirstAndStillActiveLock() {
         let model = makeModel(startTimer: false)
         model.startNewGame(difficulty: .easy)
         model.toggleDigitFirstMode()
         model.toggleNotesMode()
+        model.toggleDigitFirstMode()
+        XCTAssertEqual(model.inputMode, .notes)
         model.toggleNotesMode()
         XCTAssertEqual(model.inputMode, .digitFirst)
         model.lockDigit(4)
         model.toggleNotesMode()
+        model.toggleDigitFirstMode()
+        XCTAssertEqual(model.inputMode, .notes)
         model.toggleNotesMode()
         XCTAssertEqual(model.inputMode, .digitFirst)
         XCTAssertEqual(model.lockedDigit, 4)
