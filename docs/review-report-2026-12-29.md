@@ -132,3 +132,10 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 - 为这些方法添加存储长度、cell、digit 和 unit 范围检查；无效查询返回空/false/nil，避免非法输入导致越界。新增回归测试源码覆盖过短、过长数组及越界参数。
 - 固定 iPhone 18 Pro 模拟器目的地运行 `xcodebuild build-for-testing`，应用、单元测试和 UI 测试目标编译通过（`TEST BUILD SUCCEEDED`）。首次编译发现测试变量需要声明为 `var`，已修正后重编成功。未运行测试、未启动应用。
 - `git diff --check` 通过。修复和回归测试 focused diff 已审阅并提交：`38bbe80 fix: validate candidate grid inputs`。
+
+### 阶段：求解器超时参数边界
+
+- 检查 `HumanSolver.solve` 与 `solveFast` 的单调时钟截止时间创建。发现公开超时参数未经验证即转换为 `UInt64` 纳秒；负数、NaN、无穷大或过大值可能触发数值转换/加法陷阱。
+- 两个求解入口现在共用安全截止时间计算：非正数和非有限输入立即到期，过大的有限超时饱和到时钟整数上限。新增回归测试源码覆盖负数、NaN 和正无穷两种求解路径。
+- 固定 iPhone 18 Pro 模拟器目的地执行 `xcodebuild build-for-testing`，结果 `TEST BUILD SUCCEEDED`，应用、单元测试和 UI 测试目标均编译；未运行测试或启动应用。
+- `git diff --check` 通过；focused diff 已复核并提交：`dada6d2 fix: clamp solver timeout deadlines`。
