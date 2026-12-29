@@ -125,3 +125,10 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 ### 当前阶段结论
 
 提示步骤边界防护已加入，编译验证通过；回归测试尚未执行，需用户在 Xcode 执行。无模拟器视觉检查或 iPhone 14 Pro 真机验收结论。
+
+### 阶段：CandidateGrid 公共输入边界
+
+- 复核公开 `CandidateGrid(values:cand:)` 构造器及 `isUnsolved`、`unsolvedCells`、`positions`、`place`、`eliminate`、`singleCandidate`。发现数组长度不为 81 或 cell/digit/unit 参数越界时，部分公共方法会直接索引数组或调用位掩码函数，存在崩溃风险。
+- 为这些方法添加存储长度、cell、digit 和 unit 范围检查；无效查询返回空/false/nil，避免非法输入导致越界。新增回归测试源码覆盖过短、过长数组及越界参数。
+- 固定 iPhone 18 Pro 模拟器目的地运行 `xcodebuild build-for-testing`，应用、单元测试和 UI 测试目标编译通过（`TEST BUILD SUCCEEDED`）。首次编译发现测试变量需要声明为 `var`，已修正后重编成功。未运行测试、未启动应用。
+- `git diff --check` 通过。修复和回归测试 focused diff 已审阅并提交：`38bbe80 fix: validate candidate grid inputs`。
