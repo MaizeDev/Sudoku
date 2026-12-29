@@ -189,7 +189,7 @@ final class SudokuGameTests: XCTestCase {
     }
 
     func testHumanSolverHardPuzzleUsesHigherTechnique() {
-        let hs = HumanSolver.solveFast(Board(string: "090704500007000030105900000000600007508000000000090620000005208000100700074030000"), timeout: 3)
+        let hs = HumanSolver.solveFast(Board(string: "090704500007000030105900000000600007508000000000090620000005208000100700074030000"), timeout: 3, bandJump: Int.max)
         if hs.solved {
             XCTAssertEqual(hs.finalBoard, BruteSolver.solve(hs.finalBoard))
         }

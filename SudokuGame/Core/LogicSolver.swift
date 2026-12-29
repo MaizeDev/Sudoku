@@ -56,7 +56,8 @@ public extension HumanSolver {
             if move == nil {
                 // 当前档位（或全部）无可用：放宽（默认一档）
                 if band < order.count - 1 {
-                    band = min(order.count - 1, band + max(1, bandJump))
+                    let jump = min(max(1, bandJump), order.count)
+                    band = min(order.count - 1, band + jump)
                     continue
                 }
                 break
