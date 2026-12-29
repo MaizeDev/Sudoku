@@ -236,6 +236,35 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
+    func testLockedNoteSwipeWritesIntermediateCellsAndDoesNotTapOnRelease() throws {
+        let app = launch(completedToday: true)
+        startEasy(in: app)
+        let one = app.buttons["digit_1"]
+        XCTAssertTrue(one.waitForExistence(timeout: 8))
+        // 不依赖入门题库抽中哪道题；横扫同一行中首尾两个空格。
+        let row = try XCTUnwrap((0..<9).lazy.map { row in
+            (0..<9).map { app.buttons["cell_\(row * 9 + $0)"] }.filter { $0.label.hasSuffix("，空") }
+        }.first(where: { $0.count >= 3 }))
+        let first = try XCTUnwrap(row.first)
+        let last = try XCTUnwrap(row.last)
+        app.buttons["tool_notes"].tap()
+        one.press(forDuration: 0.8)
+        XCTAssertEqual(one.value as? String, "已锁定")
+
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let finish = last.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: finish, withVelocity: .fast, thenHoldForDuration: 0)
+        for cell in row { XCTAssertTrue(cell.label.hasSuffix("，笔记 1"), cell.label) }
+        finish.press(forDuration: 0.05, thenDragTo: start, withVelocity: .fast, thenHoldForDuration: 0)
+        for cell in row { XCTAssertTrue(cell.label.hasSuffix("，空"), cell.label) }
+
+        first.tap()
+        XCTAssertTrue(first.label.hasSuffix("，笔记 1"))
+        first.tap()
+        XCTAssertTrue(first.label.hasSuffix("，空"))
+    }
+
+    @MainActor
     func testLongPressSwitchesEdgeKeysWithoutMovingKeypad() {
         let app = launch(completedToday: true)
         startEasy(in: app)

@@ -418,6 +418,129 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(model.lockedDigit, 6)
     }
 
+    // MARK: - 锁号滑动
+
+    func testBoardStrokePathVisitsFastSweepsInOrder() {
+        let side: CGFloat = 90
+        func cells(_ x: CGFloat, _ y: CGFloat, _ endX: CGFloat, _ endY: CGFloat) -> [Int] {
+            BoardStrokePath.cells(from: CGPoint(x: x, y: y), to: CGPoint(x: endX, y: endY), side: side)
+        }
+        XCTAssertEqual(cells(5, 5, 85, 5), Array(0...8))
+        XCTAssertEqual(cells(85, 5, 5, 5), Array((0...8).reversed()))
+        XCTAssertEqual(cells(5, 5, 85, 85), [0, 10, 20, 30, 40, 50, 60, 70, 80])
+        XCTAssertEqual(cells(5, 5, 25, 14), [0, 1, 10, 11])
+        XCTAssertEqual(cells(5, 15, 10, 15), [9, 10]) // 抬手正好进入下一格
+        XCTAssertEqual(cells(-5, 25, 95, 25), Array(18...26)) // 出界到出界仍经过棋盘
+        XCTAssertEqual(cells(95, 35, 85, 35), [35]) // 从棋盘外回来
+        XCTAssertEqual(cells(-5, 90, 95, 90), [])
+    }
+
+    @MainActor
+    func testLockedNumberStrokeSkipsFilledCellsAndStopsAtFirstMistake() throws {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.selectCell(26)
+        model.selectDigit(8) // 预先留一个错数；滑过不能改，单点仍可以。
+        model.lockDigit(4)
+        let id = try XCTUnwrap(model.beginLockedStroke())
+        XCTAssertEqual(model.session?.board.values[0], 0, "按住尚未移动，不应填数")
+        model.continueLockedStroke(id, through: [1, 26, 0, 0, 31, 2, 43])
+        model.continueLockedStroke(id, through: [46])
+        model.endLockedStroke(id)
+        XCTAssertEqual(model.session?.board.values[1], 9)
+        XCTAssertEqual(model.session?.board.values[26], 8)
+        XCTAssertEqual(model.session?.board.values[0], 4)
+        XCTAssertEqual(model.session?.board.values[31], 4)
+        XCTAssertEqual(model.session?.board.values[2], 4)
+        XCTAssertEqual(model.session?.board.values[43], 0)
+        XCTAssertEqual(model.session?.board.values[46], 0)
+        XCTAssertEqual(model.session?.mistakes, 2)
+        XCTAssertEqual(model.lockedDigit, 4)
+
+        let tap = try XCTUnwrap(model.beginLockedStroke())
+        model.endLockedStroke(tap, tapping: 26)
+        XCTAssertEqual(model.session?.board.values[26], 4)
+    }
+
+    @MainActor
+    func testLockedNoteStrokeUsesFirstEditableCellAndPreservesOtherNotes() throws {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.toggleNotesMode()
+        model.selectCell(0)
+        model.selectDigit(5)
+        model.selectCell(2)
+        model.selectDigit(4)
+        model.lockDigit(4)
+        let four = SudokuConstants.bit(4), five = SudokuConstants.bit(5)
+
+        let add = try XCTUnwrap(model.beginLockedStroke())
+        model.continueLockedStroke(add, through: [1, 0, 2, 3])
+        model.continueLockedStroke(add, through: [2, 0])
+        model.endLockedStroke(add)
+        XCTAssertEqual(model.session?.notes[0], four | five)
+        XCTAssertEqual(model.session?.notes[1], 0)
+        XCTAssertEqual(model.session?.notes[2], four)
+        XCTAssertEqual(model.session?.notes[3], four)
+        XCTAssertEqual(model.session?.undoStack.count, 4, "只记录实际改动的格子")
+
+        let erase = try XCTUnwrap(model.beginLockedStroke())
+        model.continueLockedStroke(erase, through: [1, 3, 4, 2, 0, 2, 3])
+        model.endLockedStroke(erase)
+        XCTAssertEqual(model.session?.notes[0], five)
+        for cell in [1, 2, 3, 4] { XCTAssertEqual(model.session?.notes[cell], 0) }
+        XCTAssertEqual(model.session?.undoStack.count, 7)
+        XCTAssertEqual(model.session?.mistakes, 0)
+    }
+
+    @MainActor
+    func testLockedStrokeInvalidationDoesNotResumeOnSameTouch() throws {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        XCTAssertNil(model.beginLockedStroke())
+        model.lockDigit(4)
+        let cancelled = try XCTUnwrap(model.beginLockedStroke())
+        model.endLockedStroke(cancelled)
+        model.continueLockedStroke(cancelled, through: [0])
+
+        let changedMode = try XCTUnwrap(model.beginLockedStroke())
+        model.toggleNotesMode()
+        model.toggleNotesMode()
+        model.continueLockedStroke(changedMode, through: [0])
+        model.endLockedStroke(changedMode, tapping: 0)
+
+        let changedLock = try XCTUnwrap(model.beginLockedStroke())
+        model.lockDigit(5)
+        model.lockDigit(4)
+        model.continueLockedStroke(changedLock, through: [0])
+
+        let paused = try XCTUnwrap(model.beginLockedStroke())
+        model.pause()
+        XCTAssertNil(model.beginLockedStroke())
+        model.resume()
+        model.continueLockedStroke(paused, through: [0])
+        XCTAssertEqual(model.session?.board.values[0], 0)
+        XCTAssertEqual(model.session?.notes[0], 0)
+    }
+
+    @MainActor
+    func testLockedStrokeKeepsGoingThroughTimerUpdatesButStopsOnAutoUnlock() throws {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.lockDigit(4)
+        for cell in [0, 26, 31, 43, 46, 57] { model.selectCell(cell) }
+        let id = try XCTUnwrap(model.beginLockedStroke())
+        model.continueLockedStroke(id, through: [69])
+        model.session?.elapsedSeconds += 1
+        model.continueLockedStroke(id, through: [74, 2])
+        model.endLockedStroke(id)
+        XCTAssertEqual(model.session?.board.values[69], 4)
+        XCTAssertEqual(model.session?.board.values[74], 4)
+        XCTAssertNil(model.lockedDigit)
+        XCTAssertEqual(model.selectedCell, 74)
+        XCTAssertEqual(model.session?.board.values[2], 0)
+    }
+
     @MainActor
     func testSelectDigitSameKeyUnlocksDifferentKeySwitchesLock() {
         let model = makeModel(startTimer: false)

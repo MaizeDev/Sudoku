@@ -40,6 +40,10 @@ public final class AppModel: ObservableObject {
     @Published public var session: GameSession? {
         didSet {
             if session?.status != .playing { hintPreparation?.cancel() }
+            if session?.status != .playing || session?.isCompleted == true || isOutOfMistakes
+                || session?.inputMode != oldValue?.inputMode || session?.puzzle.puzzleId != oldValue?.puzzle.puzzleId {
+                lockedStroke = nil
+            }
             scheduleTimer()
         }
     }
@@ -66,7 +70,17 @@ public final class AppModel: ObservableObject {
 
     public var dismissOnNextBackground: Bool = false
     /// 数字锁：选中的待填数字（仅 playing 时有效，1...9）。用户可长按/再点解锁。
-    @Published public var lockedDigit: Int? = nil
+    @Published public var lockedDigit: Int? = nil {
+        didSet { if lockedDigit != oldValue { lockedStroke = nil } }
+    }
+    private struct LockedStroke {
+        let id = UUID()
+        let digit: Int
+        let mode: GameSession.InputMode
+        var visited: Set<Int> = []
+        var addingNotes: Bool?
+    }
+    private var lockedStroke: LockedStroke?
     /// 只记住用户主动选择的输入方式，不保存数字锁临时启用的 digitFirst。
     private var modeBeforeNotes: GameSession.InputMode? = nil
 
@@ -488,6 +502,50 @@ public final class AppModel: ObservableObject {
         selectedCell = cell
     }
 
+    var canStartLockedStroke: Bool {
+        guard let s = session, let digit = lockedDigit, (1...9).contains(digit) else { return false }
+        return s.status == .playing && !s.isCompleted && !isOutOfMistakes && activeHint == nil
+            && !s.completedDigits.contains(digit)
+    }
+
+    /// 指尖落下时固定数字和模式；直到确认拖动或抬手前不写盘。
+    func beginLockedStroke() -> UUID? {
+        guard canStartLockedStroke, let digit = lockedDigit, let s = session else { return nil }
+        let stroke = LockedStroke(digit: digit, mode: s.inputMode)
+        lockedStroke = stroke
+        return stroke.id
+    }
+
+    func continueLockedStroke(_ id: UUID, through cells: [Int]) {
+        for cell in cells {
+            // 每次写盘都可能触发错数上限、完成或自动解锁，必须重新确认这一笔还有效。
+            guard let stroke = lockedStroke, stroke.id == id else { return }
+            guard !isOutOfMistakes, let s = session else {
+                lockedStroke = nil
+                return
+            }
+            guard (0..<81).contains(cell), lockedStroke?.visited.insert(cell).inserted == true,
+                  s.initialBoard.values[cell] == 0, s.board.values[cell] == 0 else { continue }
+            if stroke.mode == .notes {
+                let hasNote = s.notes[cell] & SudokuConstants.bit(stroke.digit) != 0
+                let adding = stroke.addingNotes ?? !hasNote
+                lockedStroke?.addingNotes = adding
+                guard hasNote != adding else { continue }
+            }
+            selectedCell = cell
+            if applyInput(digit: stroke.digit, at: cell) == .placedWrong {
+                lockedStroke = nil
+                return
+            }
+        }
+    }
+
+    func endLockedStroke(_ id: UUID, tapping cell: Int? = nil) {
+        guard lockedStroke?.id == id else { return }
+        lockedStroke = nil
+        if let cell { tapCell(cell) }
+    }
+
     private func canFill(_ cell: Int, in s: GameSession) -> Bool {
         guard s.initialBoard.values[cell] == 0 else { return false }
         return s.board.values[cell] == 0 || s.isWrong(cell)
@@ -586,8 +644,9 @@ public final class AppModel: ObservableObject {
         applyInput(digit: digit, at: cell, asNote: true)
     }
 
-    private func applyInput(digit: Int, at cell: Int, asNote: Bool = false) {
-        guard var s = session, s.status == .playing, !s.isCompleted, (0..<81).contains(cell), !isOutOfMistakes else { return }
+    @discardableResult
+    private func applyInput(digit: Int, at cell: Int, asNote: Bool = false) -> InputOutcome {
+        guard var s = session, s.status == .playing, !s.isCompleted, (0..<81).contains(cell), !isOutOfMistakes else { return .ignored }
         if asNote || s.inputMode == .notes {
             let outcome = s.toggleNote(digit: digit, at: cell)
             session = s
@@ -595,7 +654,7 @@ public final class AppModel: ObservableObject {
                 sessionDidMutate(clearHint: true)
                 persistActiveSave()
             }
-            return
+            return outcome
         }
         let outcome = s.input(digit: digit, at: cell, settings: settings)
         session = s
@@ -622,6 +681,7 @@ public final class AppModel: ObservableObject {
             SoundEffect.shared.play(.tap, settings: settings)
             persistActiveSave()
         }
+        return outcome
     }
 
     public func eraseSelected() {
@@ -733,7 +793,9 @@ public final class AppModel: ObservableObject {
         showHintBanner(result)
     }
 
-    @Published public var activeHint: HintResult? = nil
+    @Published public var activeHint: HintResult? = nil {
+        didSet { if activeHint != nil { lockedStroke = nil } }
+    }
     /// 提示讲解进度：0 看区域，1 看关键格，2 看结论。
     @Published public var hintStage: Int = 0
     /// 分步讲解里当前画出几条链线。

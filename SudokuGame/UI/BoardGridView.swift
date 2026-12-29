@@ -11,6 +11,9 @@ public struct BoardGridView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
     @Environment(\.colorSchemeContrast) private var contrast
+    #if os(iOS)
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    #endif
     let session: GameSession
     let selectedCell: Int?
     let selectedDigit: Int?
@@ -127,10 +130,17 @@ public struct BoardGridView: View {
                 }
             }
             .frame(width: side, height: side)
+            #if os(iOS)
+            .overlay {
+                LockedBoardTouchView(model: model, acceptsNewTouches: interactive && hint == nil && !voiceOverEnabled)
+                    .accessibilityHidden(true)
+            }
+            #endif
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .stroke(palette.gridStrong, lineWidth: 1.6)
+                    .allowsHitTesting(false)
             )
         }
         .aspectRatio(1, contentMode: .fit)
