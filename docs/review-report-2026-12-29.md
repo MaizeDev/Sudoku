@@ -146,3 +146,10 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 - 将有效跳幅限制在技巧表数量内，并扩展高阶技巧求解回归用例使用 `Int.max` 输入。
 - 固定 iPhone 18 Pro 模拟器目的地执行 `xcodebuild build-for-testing`，结果 `TEST BUILD SUCCEEDED`；没有运行测试或启动应用。
 - `git diff --check` 通过；focused diff 已复核并提交：`6201300 fix: bound solver band jumps`。
+
+### 阶段：本地持久化与会话恢复复核
+
+- 复核 `LocalRepository` 对设置、活动存档、统计、每日记录、近期题目及近期盘面变体的读写；核对旧字段缺省迁移、未知未来 schema 保护、单 key 损坏隔离、坏数据副本保留及用户重置路径。
+- 复核 `SaveData.isValid(for:)` 与 `GameSession(puzzle:save:)`：覆盖棋盘/解盘对应关系、固定格、笔记范围、计时与计数边界、模式日期、撤销/重做操作坐标及完成状态；启动恢复会暂停会话并在“继续”时恢复计时，日切时每日局转普通局。
+- 检查现有持久化回归测试源码，包含旧版存档恢复、未来 schema 不覆盖、无效存档隔离且不影响其他键、损坏副本重置、每日记录和统计一致性。
+- 本阶段源码审查未发现足以确认的新缺陷，因此没有改动运行逻辑或新增测试。尚未运行应用或测试；也未执行构建，因为没有源码变更。实际恢复体验仍需按项目约束交由用户在 iPhone 14 Pro 验收。
