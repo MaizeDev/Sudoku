@@ -214,6 +214,28 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
+    func testLockHidesCellSelectionUntilUnlocked() {
+        let app = launch(completedToday: true)
+        startEasy(in: app)
+        let one = app.buttons["digit_1"]
+        XCTAssertTrue(one.waitForExistence(timeout: 8))
+        let givenOne = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'cell_' AND label ENDSWITH '给定数字 1'"
+        )).firstMatch
+        XCTAssertTrue(givenOne.exists)
+        givenOne.tap()
+        XCTAssertTrue(givenOne.isSelected)
+
+        one.press(forDuration: 0.8)
+        XCTAssertEqual(one.value as? String, "已锁定")
+        givenOne.tap()
+        XCTAssertFalse(givenOne.isSelected)
+
+        one.tap()
+        XCTAssertTrue(givenOne.isSelected)
+    }
+
+    @MainActor
     func testLongPressSwitchesEdgeKeysWithoutMovingKeypad() {
         let app = launch(completedToday: true)
         startEasy(in: app)

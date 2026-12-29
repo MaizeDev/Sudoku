@@ -140,12 +140,10 @@ public struct BoardGridView: View {
     private func cellView(_ cell: Int, size: CGFloat, lit: Set<Int>?) -> some View {
         let value = Int(session.board.values[cell])
         let given = session.initialBoard.values[cell] != 0
-        // 看提示时关掉选中相关高亮，避免和提示颜色混在一起。
-        let focused = hint == nil && !session.isCompleted
+        // 提示和锁号各有独立高亮，不叠加选中格或同行列宫底色。
+        let focused = hint == nil && !session.isCompleted && model.lockedDigit == nil
         let peer = focused && isPeer(cell)
-        // 锁定数字时，别的数字格不再显示实心选区
         let isSelected = focused && interactive && selectedCell == cell
-            && (model.lockedDigit == nil || value == 0 || value == model.lockedDigit)
         let isError = conflicts.contains(cell) || session.isWrong(cell)
         let style = model.settings.digitHighlight
         let sameDigit = !isError && !isSelected && value == highlightDigit
