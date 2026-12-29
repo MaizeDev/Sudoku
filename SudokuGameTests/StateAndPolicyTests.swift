@@ -761,6 +761,41 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testApplyingStaleRevealHintOnlyDismissesCard() {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        guard let session = model.session else {
+            return XCTFail("应创建对局")
+        }
+        guard let targetCell = (0..<81).first(where: { session.initialBoard.values[$0] != 0 }) else {
+            return XCTFail("题目应至少包含一个给定格")
+        }
+        let givenDigit = Int(session.initialBoard.values[targetCell])
+        let step = SolveStep(technique: .nakedSingle, digit: givenDigit,
+                             pattern: SolvePattern(cells: [targetCell]),
+                             eliminations: [],
+                             placements: [Placement(cell: targetCell, digit: givenDigit)],
+                             chain: nil, chainClosed: nil, chainType: nil, score: 0)
+        let hint = HintResult(level: .result, step: step, text: "", highlightUnits: [], highlightCells: [targetCell])
+        model.selectCell(2)
+        model.activeHint = hint
+        let beforeSession = model.session
+        let beforeSave = model.activeSave
+        let beforeSelection = model.selectedCell
+        let beforeToast = model.toastMessage
+        let beforeStats = model.stats
+
+        model.applyActiveHint()
+
+        XCTAssertNil(model.activeHint, "失效提示应关闭提示卡")
+        XCTAssertEqual(model.session, beforeSession, "失效提示不得改变棋盘或提示统计")
+        XCTAssertEqual(model.activeSave, beforeSave, "失效提示不得写入存档")
+        XCTAssertEqual(model.selectedCell, beforeSelection, "失效提示不得改变选中格")
+        XCTAssertEqual(model.toastMessage, beforeToast, "失效提示不得产生提示")
+        XCTAssertEqual(model.stats, beforeStats, "失效提示不得改变统计")
+    }
+
+    @MainActor
     func testHintBudgetSurvivesRelaunchInBothModes() {
         for daily in [false, true] {
             let model = makeModel(startTimer: false)

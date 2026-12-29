@@ -779,7 +779,10 @@ public final class AppModel: ObservableObject {
     /// 提示卡「应用这一步」。
     public func applyActiveHint() {
         guard let hint = activeHint, var s = session, s.status == .playing, !s.isCompleted else { return }
-        s.applyRevealedHint(hint)
+        guard s.applyRevealedHint(hint) else {
+            dismissHint()
+            return
+        }
         session = s
         sessionDidMutate(clearHint: true)
         if s.isCompleted {
