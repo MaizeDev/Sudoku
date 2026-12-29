@@ -561,6 +561,67 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testKeyboardDigitUsesCurrentModeUnlessShiftIsHeld() {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.selectCell(0)
+        model.inputKeyboardDigit(5, asNote: true)
+        XCTAssertEqual(model.session?.notes[0], SudokuConstants.bit(5))
+        XCTAssertEqual(model.inputMode, .cellFirst)
+        model.inputKeyboardDigit(4, asNote: false)
+        XCTAssertEqual(model.session?.board.values[0], 4)
+        model.selectCell(2)
+        model.toggleNotesMode()
+        model.inputKeyboardDigit(8, asNote: false)
+        model.inputKeyboardDigit(8, asNote: true)
+        XCTAssertEqual(model.session?.notes[2], 0)
+        XCTAssertEqual(model.inputMode, .notes)
+        XCTAssertEqual(model.session?.board.values[2], 0)
+    }
+
+    @MainActor
+    func testKeyboardNotesPreserveDigitSelectionAndLock() {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.toggleDigitFirstMode()
+        model.inputKeyboardDigit(4, asNote: false)
+        XCTAssertEqual(model.selectedDigit, 4)
+        model.inputKeyboardDigit(5, asNote: true)
+        XCTAssertNil(model.selectedCell)
+        XCTAssertEqual(model.session?.undoStack.count, 0)
+        model.lockDigit(4)
+        model.selectedCell = 0 // 方向键移动选框，不触发锁定填数。
+        for digit in [4, 5] {
+            model.inputKeyboardDigit(digit, asNote: true)
+            XCTAssertEqual(model.session?.notes[0], SudokuConstants.bit(digit))
+            XCTAssertEqual(model.session?.board.values[0], 0)
+            XCTAssertEqual(model.lockedDigit, 4)
+            XCTAssertEqual(model.selectedDigit, 4)
+            XCTAssertEqual(model.inputMode, .digitFirst)
+            XCTAssertEqual(model.session?.inputMode, .digitFirst)
+            XCTAssertEqual(model.session?.undoStack.count, 1)
+            model.undo()
+            XCTAssertEqual(model.session?.notes[0], 0)
+        }
+    }
+
+    @MainActor
+    func testKeyboardNotesRespectPauseAndMistakeLimit() {
+        let model = makeModel(startTimer: false)
+        model.startNewGame(difficulty: .easy)
+        model.selectCell(0)
+        model.pause()
+        model.inputKeyboardDigit(4, asNote: true)
+        XCTAssertEqual(model.session?.notes[0], 0)
+        model.resume()
+        for digit in [1, 2, 3] { model.selectDigit(digit) }
+        XCTAssertTrue(model.isOutOfMistakes)
+        model.selectedCell = 2
+        model.inputKeyboardDigit(8, asNote: true)
+        XCTAssertEqual(model.session?.notes[2], 0)
+    }
+
+    @MainActor
     func testNotesPreserveExplicitDigitFirstAndStillActiveLock() {
         let model = makeModel(startTimer: false)
         model.startNewGame(difficulty: .easy)

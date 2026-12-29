@@ -579,9 +579,16 @@ public final class AppModel: ObservableObject {
         normalizeLockedDigit()
     }
 
-    private func applyInput(digit: Int, at cell: Int) {
+    /// Shift + 数字只切换当前格的一条笔记，不重选格子或改变数字锁。
+    func inputKeyboardDigit(_ digit: Int, asNote: Bool) {
+        guard asNote else { return selectDigit(digit) }
+        guard let cell = selectedCell, (1...9).contains(digit) else { return }
+        applyInput(digit: digit, at: cell, asNote: true)
+    }
+
+    private func applyInput(digit: Int, at cell: Int, asNote: Bool = false) {
         guard var s = session, s.status == .playing, !s.isCompleted, (0..<81).contains(cell), !isOutOfMistakes else { return }
-        if s.inputMode == .notes {
+        if asNote || s.inputMode == .notes {
             let outcome = s.toggleNote(digit: digit, at: cell)
             session = s
             if outcome == .noteToggled {

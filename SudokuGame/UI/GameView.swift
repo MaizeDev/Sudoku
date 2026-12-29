@@ -459,7 +459,7 @@ public struct GameView: View {
         .transition(.opacity)
     }
 
-    // MARK: macOS 键盘
+    // MARK: 外接键盘
 
     private func handleKey(_ event: KeyEvent) {
         guard let s = model.session, s.status == .playing, !s.isCompleted else { return }
@@ -478,16 +478,8 @@ public struct GameView: View {
         case "delete": model.eraseSelected()
         case "n": model.toggleNotesMode()
         default:
-            if let n = Int(event.key), (1...9).contains(n), let cell = model.selectedCell {
-                if event.isShift {
-                    let wasNotes = model.session?.inputMode == .notes
-                    if !wasNotes { model.toggleNotesMode() }
-                    model.selectCell(cell)
-                    model.selectDigit(n)
-                    if !wasNotes { model.toggleNotesMode() }
-                } else {
-                    model.selectDigit(n)
-                }
+            if let digit = Int(event.key) {
+                model.inputKeyboardDigit(digit, asNote: event.isShift)
             }
         }
     }
