@@ -21,7 +21,7 @@
 - `UI/GameView.swift`：按关键调用点检查输入模式和数字锁状态的绑定；没有进行画面运行验收。
 - 现有状态/策略测试及 UI 测试源码：确认相关回归覆盖存在；没有执行测试。
 
-## 审查记录
+## 初审记录（早期阶段）
 
 1. **存档校验**：已检查存档版本、题目 ID、棋盘与掩码长度、计数范围、状态枚举、每日日期格式和完成状态与解盘匹配；操作记录只允许操作空白初始格，且数字和掩码限定在有效范围。未发现本轮可确认缺陷。
 2. **恢复与计时**：暂停存档恢复后会切回 playing，由首页继续路径进入对局；计时使用单调时间锚点，显示值不回退，并按间隔持久化。未发现可确认缺陷。
@@ -175,7 +175,7 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 以下提交均为独立 checkpoint，提交前已检查对应 focused diff 与空白字符；提交顺序保留了审查发现的因果关系：
 
 1. `c00daac`：拒绝超出 1–9 的 Sudoku 棋盘值，并覆盖求解入口的非法盘面回归。
-2. `60cdeab`：阻止非法棋盘状态进入持久化存档，避免坏状态污染恢复路径。
+2. `60cdeab`：在可变棋盘存储构造后重新校验长度和值，阻止异常棋盘状态继续进入会话和存档路径。
 3. `733b4f1`：限制每日连胜的未来日期，避免设备时钟异常扩大连胜。
 4. `340fd0a`：校验外部提示步骤的坐标、数字和前置状态，避免不可信提示直接改盘。
 5. `38bbe80`：为 `CandidateGrid` 的数组长度、cell、digit 与 unit 参数增加边界保护，避免公开入口越界崩溃。
@@ -184,7 +184,7 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 8. `37d3b5a`：让题目生成任务共享请求开始时的截止时刻，避免排队时间额外延长预算。
 9. `c2b523b`：修正键盘输入的笔记保留模式与数字锁定交互，保证用户已选择的输入意图不会被键盘路径静默丢失。
 10. `d34f687`：补齐 Shift+Space 行为并同步笔记模式切换，统一键盘与触控输入语义。
-11. `ef926cc`：让混合提示在候选网格变化后重新核对候选，避免过期提示继续应用。
+11. `ef926cc`：混合提示填数后按新盘面保留候选清除结果，避免旧步骤复活已经清除的候选。
 12. `a0626f6`：应用失效揭晓提示时检查实际应用结果；若提示已过期或无法安全应用，只关闭提示卡，不伪造棋盘修改或操作历史。
 
 最后一项同时新增了 `testApplyingStaleRevealHintOnlyDismissesCard()` 回归测试源码。首次针对性构建因该测试将 `UInt8` 直接传入需要 `Int` 的参数而失败；显式转换后重编译通过，说明本轮没有把编译错误留在工作树中。
@@ -200,8 +200,8 @@ xcodebuild -project SudokuGame.xcodeproj -scheme SudokuGame \
 最后一次成功命令为：
 
 ```sh
-xcodebuild build-for-testing -project SudokuGame.xcodeproj -scheme SudokuGame \\
-  -destination 'platform=iOS Simulator,id=725F4E92-009C-4BEA-B3B8-0A35F159FBAA' \\
+xcodebuild build-for-testing -project SudokuGame.xcodeproj -scheme SudokuGame \
+  -destination 'platform=iOS Simulator,id=725F4E92-009C-4BEA-B3B8-0A35F159FBAA' \
   CODE_SIGNING_ALLOWED=NO
 ```
 
@@ -214,5 +214,5 @@ xcodebuild build-for-testing -project SudokuGame.xcodeproj -scheme SudokuGame \\
 3. 生成超时与回退题：连续换题、不同难度和设备网络/负载下确认超时后仍能进入可玩的题目。
 4. 输入模式：触控数字、键盘数字、Shift+Space、笔记模式、数字锁定、删除、撤销与重做分别验证，并确认键盘不会悄悄改变已选模式。
 5. 提示安全性：候选变化后再应用普通提示、混合提示和揭晓提示；过期揭晓只应关闭卡片，不应改盘或伪造历史。
-6. 外观与布局：在浅色、深色、竖屏和横屏分别做全屏截图，检查棋盘、工具栏、数字键盘、提示卡和底部安全区没有遮挡、截断或不可点击区域。
+6. 外观与布局：在默认字号、默认显示区域下分别检查浅色和深色全屏截图，确认棋盘、工具栏、数字键盘、提示卡和底部安全区没有遮挡、截断或不可点击区域。
 7. 测试执行：由用户在 Xcode 按仓库约束运行单元测试与 UI 测试，并记录失败用例、设备型号、系统版本和日志；本阶段没有代为执行。
