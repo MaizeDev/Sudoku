@@ -27,7 +27,7 @@ final class PuzzleGeneration {
         requestID = id
         self.opensGame = opensGame
         let start = ContinuousClock.now
-        let deadline = start + .seconds(budget)
+        let deadline = PuzzleFactory.deadline(from: start, timeout: budget)
         let finish: @MainActor @Sendable (Puzzle?) -> Void = { [weak self] puzzle in
             guard let self, self.requestID == id else { return }
             self.cancel()
@@ -43,7 +43,7 @@ final class PuzzleGeneration {
             if !Task.isCancelled { finish(nil) }
         }
         worker = Task.detached(priority: opensGame ? .userInitiated : .utility) {
-            let puzzle = PuzzleFactory.generate(difficulty: difficulty, seed: .random(in: .min ... .max), timeout: budget)
+            let puzzle = PuzzleFactory.generate(difficulty: difficulty, seed: .random(in: .min ... .max), deadline: deadline)
             if !Task.isCancelled { await finish(puzzle) }
         }
     }

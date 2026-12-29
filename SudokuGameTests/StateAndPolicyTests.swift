@@ -801,11 +801,24 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertEqual(restored.dailyStatus(for: date), .notStarted)
     }
 
+    func testGenerationBudgetBoundsAndExpiredWorker() {
+        let start = ContinuousClock.now
+        for timeout in [0, -1, Double.nan, .infinity, -.infinity] {
+            XCTAssertEqual(PuzzleFactory.deadline(from: start, timeout: timeout), start)
+            XCTAssertNil(PuzzleFactory.generate(difficulty: .easy, seed: 1, timeout: timeout))
+        }
+        XCTAssertEqual(PuzzleFactory.deadline(from: start, timeout: 0.25), start + .milliseconds(250))
+        XCTAssertEqual(PuzzleFactory.deadline(from: start, timeout: 8), start + .seconds(8))
+        XCTAssertEqual(PuzzleFactory.deadline(from: start, timeout: .greatestFiniteMagnitude),
+                       start + .seconds(Int64.max / 1_000_000_000))
+        XCTAssertNil(PuzzleFactory.generate(difficulty: .easy, seed: 1, deadline: start))
+    }
+
     @MainActor
     func testGenerationDeadlineAndResetDiscardLateResults() async {
         let generation = PuzzleGeneration()
         let expired = expectation(description: "Deadline returns no puzzle")
-        generation.start(.expert, opensGame: true, budget: 0) { puzzle in
+        generation.start(.expert, opensGame: true, budget: .nan) { puzzle in
             XCTAssertNil(puzzle)
             expired.fulfill()
         }

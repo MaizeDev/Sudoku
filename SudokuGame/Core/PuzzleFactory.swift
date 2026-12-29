@@ -66,12 +66,22 @@ public enum PuzzleVariantEngine {
 public enum PuzzleFactory {
     public static let generationBudget: TimeInterval = 2
 
+    /// 无效预算立即到期；极大的有限值按可表示为 Int64 纳秒的整秒上限截断。
+    nonisolated static func deadline(from start: ContinuousClock.Instant, timeout: TimeInterval) -> ContinuousClock.Instant {
+        guard timeout.isFinite, timeout > 0 else { return start }
+        let maxSeconds = Double(Int64.max / 1_000_000_000)
+        return start + .seconds(min(timeout, maxSeconds))
+    }
+
     /// 仅在后台调用；所有候选评估共享同一个单调时钟预算。
     /// 思路：在随机终盘上贪心挖洞得到「逻辑上最难」的最小盘，再用不同的「线索恢复顺序」批量试探，
     /// 一次终盘就能覆盖多档难度（比纯随机挖洞命中高一个数量级）。
     nonisolated public static func generate(difficulty: Difficulty, seed: UInt64, timeout: TimeInterval) -> Puzzle? {
-        guard timeout.isFinite, timeout > 0 else { return nil }
-        let deadline = ContinuousClock.now + .seconds(timeout)
+        generate(difficulty: difficulty, seed: seed, deadline: deadline(from: .now, timeout: timeout))
+    }
+
+    /// 预生成任务与超时回调共用截止时间，调度延迟也计入预算。
+    nonisolated static func generate(difficulty: Difficulty, seed: UInt64, deadline: ContinuousClock.Instant) -> Puzzle? {
         func expired() -> Bool { Task.isCancelled || ContinuousClock.now >= deadline }
         var rng = SudokuGenerator.RNG(seed: seed)
         while !expired() {
