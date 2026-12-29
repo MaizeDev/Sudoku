@@ -13,8 +13,7 @@ public struct NoteGridView: View {
     let highlight: Int?
     let eliminations: [Int]
     let palette: Palette
-    /// 处在实心选中格上时反色。
-    var inverted: Bool = false
+    var selected: Bool = false
 
     public var body: some View {
         let step = size / 3.15
@@ -36,18 +35,21 @@ public struct NoteGridView: View {
         let eliminated = eliminations.contains(digit)
         let highlighted = present && !eliminated && digit == highlight
         if present || eliminated {
+            let baseColor = selected ? palette.onSelected : palette.note
+            let matchTint = selected ? palette.onSelected : palette.accent
+            let matchFill = palette.noteMatchFill ?? matchTint.opacity(0.22)
+            let matchText = palette.noteMatchFill == nil ? matchTint : palette.onAccent
             Text("\(digit)")
                 .font(.system(size: step * (highlighted ? 0.86 : 0.76),
                               weight: highlighted ? .black : (eliminated ? .bold : .semibold),
                               design: .rounded))
-                .foregroundStyle(eliminated ? palette.wrong
-                                 : (inverted ? palette.onAccent : (highlighted ? palette.accent : palette.note)))
+                .foregroundStyle(eliminated ? palette.wrong : (highlighted ? matchText : baseColor))
                 .strikethrough(eliminated, color: palette.wrong)
                 .minimumScaleFactor(0.5)
                 // 圆底跟随数字的固定格位，切换高亮时不改变布局或插值文字样式。
                 .frame(width: step, height: step, alignment: .center)
                 .background {
-                    Circle().fill((inverted ? palette.onAccent : palette.accent).opacity(highlighted ? 0.22 : 0))
+                    Circle().fill(highlighted ? matchFill : .clear)
                 }
                 .transaction { $0.animation = nil }
         } else {

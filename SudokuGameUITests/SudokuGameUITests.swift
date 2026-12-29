@@ -215,7 +215,7 @@ final class SudokuGameUITests: XCTestCase {
 
     @MainActor
     func testLockHidesCellSelectionUntilUnlocked() {
-        let app = launch(completedToday: true)
+        let app = launch(completedToday: true, theme: "DARK")
         startEasy(in: app)
         let one = app.buttons["digit_1"]
         XCTAssertTrue(one.waitForExistence(timeout: 8))
@@ -225,11 +225,13 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(givenOne.exists)
         givenOne.tap()
         XCTAssertTrue(givenOne.isSelected)
+        capture("Dark · Selected cell and matching digits", in: app)
 
         one.press(forDuration: 0.8)
         XCTAssertEqual(one.value as? String, "已锁定")
         givenOne.tap()
         XCTAssertFalse(givenOne.isSelected)
+        capture("Dark · Locked digit", in: app)
 
         one.tap()
         XCTAssertTrue(givenOne.isSelected)
@@ -377,6 +379,12 @@ final class SudokuGameUITests: XCTestCase {
         app.buttons["tool_notes"].tap()
         app.buttons["tool_autonotes"].tap()
         XCTAssertTrue(target.label.contains("笔记"))
+        let candidate = try XCTUnwrap(target.label.split(separator: " ").last.flatMap { Int($0) })
+        let givenMatch = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'cell_' AND label ENDSWITH %@", "给定数字 \(candidate)"
+        )).firstMatch
+        if givenMatch.exists { givenMatch.tap() }
+        review("Auto notes")
         app.buttons["tool_undo"].tap()
         XCTAssertTrue(target.label.contains("空"))
         app.buttons["tool_hint"].tap()

@@ -161,7 +161,7 @@ public struct BoardGridView: View {
         let hintUnit = lit?.contains(cell) ?? hintUnitCells.contains(cell)
         let isPlacement = hintPlacementCells.contains(cell)
         let elims = hintElimCells[cell] ?? []
-        let digitColor: Color = isSelected ? (isError ? .white : palette.onAccent)
+        let digitColor: Color = isSelected ? (isError ? palette.onAccent : palette.onSelected)
             : (isError && !given ? palette.wrong : (given || sameDigit ? palette.given : palette.user))
 
         ZStack {
@@ -171,10 +171,10 @@ public struct BoardGridView: View {
             if sameDigit && style == .disc {
                 Circle().fill(palette.sameDigitFill).padding(2)
             }
-            // 反白选区叠加内框，不只靠色相区分。
+            // 选中格使用独立于按钮强调色的底色，另加内框区分。
             if isSelected {
                 Rectangle()
-                    .fill(isError ? palette.wrong : palette.accent)
+                    .fill(isError ? palette.wrong : palette.selectedFill)
             }
             if value != 0 {
                 Text("\(value)")
@@ -185,23 +185,25 @@ public struct BoardGridView: View {
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             } else if notesMask != 0 || !elims.isEmpty {
                 NoteGridView(mask: notesMask, size: size, highlight: highlightDigit, eliminations: elims,
-                             palette: palette, inverted: isSelected)
+                             palette: palette, selected: isSelected)
             }
         }
         .overlay {
             if isSelected {
-                RoundedRectangle(cornerRadius: 4).strokeBorder(digitColor, lineWidth: 1.5).padding(2)
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(isError ? palette.onAccent : palette.selectedBorder, lineWidth: 1.5)
+                    .padding(2)
             } else if isPlacement || !elims.isEmpty {
                 Rectangle().strokeBorder(palette.textPrimary, style: StrokeStyle(lineWidth: 2, dash: [4, 2])).padding(2)
             } else if sameDigit && style == .outline {
-                Circle().strokeBorder(palette.accent, lineWidth: 1.5).padding(3)
+                Circle().strokeBorder(palette.sameDigitStroke, lineWidth: 1.5).padding(3)
             }
         }
         .overlay(alignment: .topTrailing) {
             if isError {
                 Image(systemName: "exclamationmark.circle.fill")
                     .font(.system(size: size * 0.28, weight: .bold))
-                    .foregroundStyle(isSelected ? .white : palette.wrong)
+                    .foregroundStyle(isSelected ? palette.onAccent : palette.wrong)
                     .padding(2)
             }
         }
