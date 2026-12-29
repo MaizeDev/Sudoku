@@ -414,6 +414,19 @@ final class SolverSoundnessTests: XCTestCase {
         XCTAssertEqual(skyscrapers, 20, "fuzz 样本不足，未覆盖到 20 次 SKYSCRAPER")
     }
 
+    func testHumanSolverTreatsInvalidTimeoutsAsImmediatelyExpired() {
+        let board = Board(values: [UInt8](repeating: 0, count: SudokuConstants.cells))
+        for timeout in [-1.0, .nan, .infinity] {
+            let gradual = HumanSolver.solve(board, timeout: timeout)
+            XCTAssertFalse(gradual.solved)
+            XCTAssertTrue(gradual.timedOut)
+
+            let fast = HumanSolver.solveFast(board, timeout: timeout)
+            XCTAssertFalse(fast.solved)
+            XCTAssertTrue(fast.timedOut)
+        }
+    }
+
     func testCandidateGridRejectsMalformedStorageAndOutOfRangeInputs() throws {
         var short = CandidateGrid(values: [0], cand: [SudokuConstants.bit(1)])
         XCTAssertFalse(short.isUnsolved(0))

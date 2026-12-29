@@ -29,6 +29,15 @@ public struct HumanSolution: Sendable {
 
 public enum HumanSolver {
 
+    /// 将调用方的秒数安全转换为单调时钟截止时间；非正数或非有限值立即到期。
+    static func deadline(start: UInt64, timeout: TimeInterval) -> UInt64 {
+        guard timeout.isFinite, timeout > 0 else { return start }
+        let remaining = UInt64.max - start
+        let requested = timeout * 1_000_000_000
+        guard requested.isFinite, requested < Double(remaining) else { return UInt64.max }
+        return start + UInt64(requested)
+    }
+
     /// 求解过程中允许使用的技巧清单（按尝试顺序，先易后难）。
     public static let techniqueOrder: [Technique] = [
         .nakedSingle, .hiddenSingle,
@@ -62,7 +71,7 @@ public enum HumanSolver {
     public static func solve(_ board: Board, allowed: Set<Technique> = Set(Technique.allCases),
                              timeout: TimeInterval = 5.0, bandJump: Int = 1) -> HumanSolution {
         let start = DispatchTime.now().uptimeNanoseconds
-        let deadline = start + UInt64(timeout * 1_000_000_000)
+        let deadline = Self.deadline(start: start, timeout: timeout)
         var grid = CandidateGrid(board: board)
         var steps: [SolveStep] = []
         var score = 0

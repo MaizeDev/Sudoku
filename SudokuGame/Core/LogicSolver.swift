@@ -15,7 +15,7 @@ public extension HumanSolver {
     static func solveFast(_ board: Board, allowed: Set<Technique> = Set(Technique.allCases),
                           timeout: TimeInterval = 2.0, useBands: Bool = true, bandJump: Int = 1) -> HumanSolution {
         let start = DispatchTime.now().uptimeNanoseconds
-        let deadline = start + UInt64(timeout * 1_000_000_000)
+        let deadline = Self.deadline(start: start, timeout: timeout)
         var grid = CandidateGrid(board: board)
         var steps: [SolveStep] = []
         var score = 0
