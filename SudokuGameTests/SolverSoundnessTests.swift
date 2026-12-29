@@ -414,6 +414,49 @@ final class SolverSoundnessTests: XCTestCase {
         XCTAssertEqual(skyscrapers, 20, "fuzz 样本不足，未覆盖到 20 次 SKYSCRAPER")
     }
 
+    func testCandidateGridRejectsMalformedStorageAndOutOfRangeInputs() throws {
+        var short = CandidateGrid(values: [0], cand: [SudokuConstants.bit(1)])
+        XCTAssertFalse(short.isUnsolved(0))
+        XCTAssertTrue(short.unsolvedCells().isEmpty)
+        XCTAssertTrue(short.positions(of: 1, in: 0).isEmpty)
+        XCTAssertFalse(short.place(1, at: 0))
+        XCTAssertFalse(short.eliminate(1, at: 0))
+        XCTAssertNil(try short.singleCandidate(of: 0))
+
+        let long = CandidateGrid(
+            values: [UInt8](repeating: 0, count: SudokuConstants.cells + 1),
+            cand: [CellMask](repeating: SudokuConstants.bit(1), count: SudokuConstants.cells + 1)
+        )
+        XCTAssertFalse(long.isUnsolved(0))
+        XCTAssertTrue(long.unsolvedCells().isEmpty)
+        XCTAssertTrue(long.positions(of: 1, in: 0).isEmpty)
+        var mutableLong = long
+        XCTAssertFalse(mutableLong.place(1, at: 0))
+        XCTAssertFalse(mutableLong.eliminate(1, at: 0))
+        XCTAssertNil(try long.singleCandidate(of: 0))
+
+        var valid = CandidateGrid(
+            values: [UInt8](repeating: 0, count: SudokuConstants.cells),
+            cand: [CellMask](repeating: SudokuConstants.bit(1), count: SudokuConstants.cells)
+        )
+        XCTAssertFalse(valid.isUnsolved(-1))
+        XCTAssertFalse(valid.isUnsolved(SudokuConstants.cells))
+        XCTAssertTrue(valid.positions(of: 0, in: 0).isEmpty)
+        XCTAssertTrue(valid.positions(of: 10, in: 0).isEmpty)
+        XCTAssertTrue(valid.positions(of: 1, in: -1).isEmpty)
+        XCTAssertTrue(valid.positions(of: 1, in: SudokuConstants.units.count).isEmpty)
+        XCTAssertFalse(valid.place(0, at: 0))
+        XCTAssertFalse(valid.place(10, at: 0))
+        XCTAssertFalse(valid.place(1, at: -1))
+        XCTAssertFalse(valid.place(1, at: SudokuConstants.cells))
+        XCTAssertFalse(valid.eliminate(0, at: 0))
+        XCTAssertFalse(valid.eliminate(10, at: 0))
+        XCTAssertFalse(valid.eliminate(1, at: -1))
+        XCTAssertFalse(valid.eliminate(1, at: SudokuConstants.cells))
+        XCTAssertNil(try valid.singleCandidate(of: -1))
+        XCTAssertNil(try valid.singleCandidate(of: SudokuConstants.cells))
+    }
+
     func testSkyscraperRegressionOnlyEliminatesCellsSeeingBothPincers() {
         // 已知合法构造：d=9，R6C9/R6C5 与 R7C5/R7C7 两行共轭，
         // 塔尖为 R6C9(53) 与 R7C7(60)，只有同时看见两塔尖的 R9C9(80) 可删 9；

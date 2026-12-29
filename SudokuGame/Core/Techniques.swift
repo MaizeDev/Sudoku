@@ -112,14 +112,22 @@ public struct CandidateGrid: Equatable, Sendable {
         self.cand = cand
     }
 
-    public func isUnsolved(_ cell: Int) -> Bool { values[cell] == 0 }
+    private var hasValidStorage: Bool {
+        values.count == SudokuConstants.cells && cand.count == SudokuConstants.cells
+    }
+
+    public func isUnsolved(_ cell: Int) -> Bool {
+        hasValidStorage && (0..<SudokuConstants.cells).contains(cell) && values[cell] == 0
+    }
 
     public func unsolvedCells() -> [Int] {
-        (0..<81).filter { values[$0] == 0 }
+        guard hasValidStorage else { return [] }
+        return (0..<SudokuConstants.cells).filter { values[$0] == 0 }
     }
 
     /// 单元内某数字的候选位置。
     public func positions(of digit: Int, in unit: Int) -> [Int] {
+        guard hasValidStorage, (1...9).contains(digit), (0..<SudokuConstants.units.count).contains(unit) else { return [] }
         let m = SudokuConstants.bit(digit)
         return SudokuConstants.units[unit].filter { values[$0] == 0 && cand[$0] & m != 0 }
     }
@@ -127,7 +135,7 @@ public struct CandidateGrid: Equatable, Sendable {
     /// 放置数字：返回是否成功。会清除同伴的对应候选数。
     @discardableResult
     public mutating func place(_ digit: Int, at cell: Int) -> Bool {
-        guard values[cell] == 0 else { return false }
+        guard hasValidStorage, (0..<SudokuConstants.cells).contains(cell), (1...9).contains(digit), values[cell] == 0 else { return false }
         let m = SudokuConstants.bit(digit)
         guard cand[cell] & m != 0 else { return false }
         values[cell] = UInt8(digit)
@@ -141,7 +149,7 @@ public struct CandidateGrid: Equatable, Sendable {
     /// 删除一个候选数：返回是否真的删除了。
     @discardableResult
     public mutating func eliminate(_ digit: Int, at cell: Int) -> Bool {
-        guard values[cell] == 0 else { return false }
+        guard hasValidStorage, (0..<SudokuConstants.cells).contains(cell), (1...9).contains(digit), values[cell] == 0 else { return false }
         let m = SudokuConstants.bit(digit)
         guard cand[cell] & m != 0 else { return false }
         cand[cell] &= ~m
@@ -150,7 +158,7 @@ public struct CandidateGrid: Equatable, Sendable {
 
     /// 某格是否只剩一个候选数（可直接填）。
     public func singleCandidate(of cell: Int) throws -> Int? {
-        guard values[cell] == 0 else { return nil }
+        guard hasValidStorage, (0..<SudokuConstants.cells).contains(cell), values[cell] == 0 else { return nil }
         let m = cand[cell]
         if m == 0 { throw SudokuError.contradiction }
         if m.nonzeroBitCount == 1 { return SudokuConstants.digit(m) }
