@@ -53,9 +53,10 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch(completedToday: Bool = false, lastCell: Bool = false, theme: String? = nil, hintPlaythrough: Bool = false) -> XCUIApplication {
+    private func launch(completedToday: Bool = false, lastCell: Bool = false, theme: String? = nil, stats: Bool = false, hintPlaythrough: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["SUDOKU_UITEST"] = "1"
+        if stats { app.launchEnvironment["SUDOKU_TEST_STATS"] = "1" }
         if hintPlaythrough { app.launchEnvironment["SUDOKU_HINT_PLAYTHROUGH"] = "1" }
         if let theme { app.launchEnvironment["SUDOKU_TEST_THEME"] = theme }
         if lastCell { app.launchEnvironment["SUDOKU_TEST_LAST_CELL"] = "1" }
@@ -552,6 +553,41 @@ final class SudokuGameUITests: XCTestCase {
     }
     #endif
 
+    #if os(iOS)
+    @MainActor
+    func testStatsOverviewAndHistoryInBothAppearances() {
+        for theme in ["LIGHT", "DARK"] {
+            let app = launch(theme: theme, stats: true)
+            let statsTab = tab("统计", in: app)
+            XCTAssertTrue(statsTab.waitForExistence(timeout: 10))
+            statsTab.tap()
+            XCTAssertTrue(app.buttons["stats_history"].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts["stats_completed"].label, "128")
+            XCTAssertEqual(app.staticTexts["stats_last"].label, "04:44")
+            XCTAssertTrue(app.buttons["stats_tab_EXTREME"].isHittable)
+            capture("Stats-Overview-\(theme)", in: app)
+
+            app.buttons["stats_tab_ALL"].tap()
+            XCTAssertTrue(app.navigationBars["全部统计"].waitForExistence(timeout: 5))
+            app.segmentedControls.buttons["进阶"].tap()
+            XCTAssertTrue(app.navigationBars["进阶统计"].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts["stats_average"].label, "06:04")
+            capture("Stats-Detail-\(theme)", in: app)
+
+            let more = app.buttons["stats_more_history"]
+            if !more.isHittable { app.swipeUp() }
+            more.tap()
+            XCTAssertTrue(app.navigationBars["最近完成"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.segmentedControls.buttons["进阶"].isSelected)
+            XCTAssertTrue(app.descendants(matching: .any)["stats_result_1"].label.contains("05:27"))
+            app.segmentedControls.buttons["全部"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["stats_result_1"].label.contains("08:27"))
+            capture("Stats-History-\(theme)", in: app)
+            app.terminate()
+        }
+    }
+    #endif
+
     @MainActor
     func testDailyAndStatsAndSettingsNavigation() {
         let app = launch()
@@ -565,9 +601,9 @@ final class SudokuGameUITests: XCTestCase {
         tab("统计", in: app).selectControl(in: app)
         XCTAssertTrue(app.buttons["stats_tab_ALL"].waitForExistence(timeout: 6))
         #if os(iOS)
-        XCTAssertTrue(app.buttons["stats_tab_ALL"].isSelected)
         app.buttons["stats_tab_EASY"].tap()
-        XCTAssertTrue(app.buttons["stats_tab_EASY"].isSelected)
+        XCTAssertTrue(app.navigationBars["入门统计"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["stats_empty"].waitForExistence(timeout: 5))
         #endif
         tab("设置", in: app).selectControl(in: app)
         let settings = app.descendants(matching: .any)

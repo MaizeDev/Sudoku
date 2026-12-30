@@ -2,187 +2,196 @@
 //  StatsView.swift
 //  SudokuGame / UI
 //
-//  个人记录：按难度分别统计 + 「全部」汇总。
-//
 
 import SwiftUI
 
 public struct StatsView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.palette) private var palette
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var selected: Difficulty? = nil // nil = 全部
 
     public init() {}
 
-    @State private var showRecent = false
-
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                Picker("页面", selection: $showRecent) {
-                    Text("概览").tag(false)
-                    Text("最近完成").tag(true)
+        StatsPage {
+            HStack {
+                Text("统计")
+                    .font(.largeTitle.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                NavigationLink {
+                    StatsHistoryView(difficulty: nil)
+                } label: {
+                    Label("最近完成", systemImage: "clock.arrow.circlepath")
+                        .font(.subheadline.weight(.medium))
+                        .frame(minHeight: 44)
                 }
-                .pickerStyle(.segmented)
-                if showRecent {
-                    recentCard
-                } else {
-                    picker
-                    summaryCard
-                    detailGrid
-                }
+                .accessibilityIdentifier("stats_history")
             }
-            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 8)
-            .frame(maxWidth: 640).frame(maxWidth: .infinity)
+            .padding(.horizontal, 3)
+
+            let total = model.stats.all
+            VStack(spacing: 0) {
+                StatsHero(stats: total)
+                StatsTimes(stats: total)
+            }
+            .background(palette.surface, in: .rect(cornerRadius: 24))
+
+            VStack(spacing: 6) {
+                HStack {
+                    Text("各难度表现").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    NavigationLink {
+                        StatsDetailView(difficulty: nil)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("全部统计")
+                            Image(systemName: "chevron.right").font(.caption.bold())
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("stats_tab_ALL")
+                }
+                .padding(.horizontal, 3)
+                DifficultyStandings(stats: model.stats)
+            }
+        }
+        .navigationTitle("统计")
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
+    }
+}
+
+struct StatsPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) { content }
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 18)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(AmbientBackground())
         #if os(iOS)
-        .navigationTitle("统计")
         .navigationBarTitleDisplayMode(.inline)
         #endif
     }
+}
 
-    private var rowLayout: AnyLayout {
-        typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
-    }
+struct StatsDifficultyLabel: View {
+    let difficulty: Difficulty
 
-    private var picker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip(nil, "全部")
-                ForEach(Difficulty.allCases, id: \.self) { d in
-                    chip(d, d.displayName)
-                }
-            }
-            .padding(.vertical, 2)
-        }
-    }
-
-    private func chip(_ d: Difficulty?, _ title: String) -> some View {
-        let active = selected == d
-        return Button {
-            selected = d
-        } label: {
-            Text(title)
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: difficulty.symbolName)
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .foregroundStyle(active ? palette.onAccent : palette.textPrimary)
-                .background(Capsule().fill(active ? palette.accent : palette.surface))
+                .frame(width: 30, height: 30)
+                .foregroundStyle(difficulty.tint)
+                .background(difficulty.tint.opacity(0.13), in: .rect(cornerRadius: 10))
+                .accessibilityHidden(true)
+            Text(difficulty.displayName).font(.subheadline.weight(.semibold))
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityIdentifier("stats_tab_\(d?.rawValue ?? "ALL")")
     }
+}
 
-    private var current: DifficultyStats { model.statsFor(selected) }
+private struct DifficultyStandings: View {
+    @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let stats: StatsData
 
-    private var summaryCard: some View {
-        let s = current
-        let title = selected?.displayName ?? "全部难度"
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(title).font(.headline).foregroundStyle(palette.textPrimary)
-                Spacer()
-                if let rate = Optional(s.completionRate), s.started > 0 {
-                    Text("完成率 \(Int((rate * 100).rounded()))%")
-                        .font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Capsule().fill(palette.accent.opacity(0.12)))
+    var body: some View {
+        VStack(spacing: 0) {
+            if typeSize < .xxLarge {
+                columns(header: true) {
+                    Text("难度")
+                } middle: {
+                    Text("完成 / 开始")
+                } trailing: {
+                    Text("最佳时间")
                 }
+                .font(.caption)
+                .foregroundStyle(palette.textSecondary)
+                .padding(.vertical, 10)
+                .accessibilityHidden(true)
+                Divider()
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
-                metric("最佳时间", s.bestSeconds.map(TimeText.format) ?? "--:--", "trophy.fill", palette.hint, "best")
-                metric("平均时间", s.averageSeconds.map(TimeText.format) ?? "--:--", "clock.fill", palette.accent, "average")
-                metric("完成 / 开始", "\(s.completed) / \(s.started)", "checkmark.circle.fill", palette.accent, "completed")
-                metric("最近一次", s.lastSeconds.map(TimeText.format) ?? "--:--", "arrow.clockwise.circle.fill", palette.textSecondary, "last")
-            }
-            Text("平均时间仅统计完成局，不含暂停时间；应用提示结果的对局不刷新最佳。")
-                .font(.caption2).foregroundStyle(palette.textSecondary)
-        }
-        .card()
-    }
-
-    private func metric(_ title: String, _ value: String, _ symbol: String, _ color: Color, _ id: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 5) {
-                Image(systemName: symbol).font(.caption).foregroundStyle(color)
-                Text(title).font(.caption).foregroundStyle(palette.textSecondary)
-            }
-            Text(value).font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(palette.textPrimary)
-                .accessibilityIdentifier("stats_\(id)")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12).fill(palette.surfaceAlt.opacity(0.55)))
-    }
-
-    private var detailGrid: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(selected == nil ? "各难度概览" : "明细").font(.headline).foregroundStyle(palette.textPrimary)
-            if selected == nil {
-                ForEach(Difficulty.allCases, id: \.self) { d in
-                    let st = model.stats.stats(for: d)
-                    rowLayout {
-                        Image(systemName: d.symbolName).foregroundStyle(palette.accent).frame(width: 22)
-                        Text(d.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(palette.textPrimary)
-                        Spacer()
-                        Text("完成 \(st.completed) / \(st.started)").font(.caption).foregroundStyle(palette.textSecondary)
-                        Text(st.bestSeconds.map(TimeText.format) ?? "--:--")
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(palette.textPrimary)
+            ForEach(Difficulty.allCases, id: \.self) { difficulty in
+                let record = stats.stats(for: difficulty)
+                let best = record.bestSeconds.map(TimeText.format) ?? "—"
+                NavigationLink {
+                    StatsDetailView(difficulty: difficulty)
+                } label: {
+                    Group {
+                        if typeSize >= .xxLarge {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    StatsDifficultyLabel(difficulty: difficulty)
+                                    Spacer()
+                                    chevron
+                                }
+                                Text("完成 \(record.completed) / 开始 \(record.started)")
+                                Text("最佳时间 \(best)")
+                            }
+                            .font(.subheadline)
+                            .padding(.vertical, 12)
+                        } else {
+                            columns {
+                                StatsDifficultyLabel(difficulty: difficulty)
+                            } middle: {
+                                completion(record)
+                            } trailing: {
+                                Text(best).font(.system(.body, design: .rounded, weight: .semibold))
+                            }
+                            .frame(minHeight: 55)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        }
                     }
-                    .padding(.vertical, 1)
-                    if d != Difficulty.allCases.last { Divider() }
+                    .contentShape(Rectangle())
                 }
-            } else {
-                row("开始局数", "\(current.started)")
-                row("完成局数", "\(current.completed)")
-                row("完成率", current.started > 0 ? "\(Int((current.completionRate * 100).rounded()))%" : "--")
-                row("完成总用时", TimeText.format(current.totalSeconds))
-                row("平均完成时间", current.averageSeconds.map(TimeText.format) ?? "--:--")
+                .buttonStyle(.plain)
+                .accessibilityLabel(difficulty.displayName)
+                .accessibilityValue("完成 \(record.completed) 局，开始 \(record.started) 局，最佳时间 \(best)")
+                .accessibilityIdentifier("stats_tab_\(difficulty.rawValue)")
+                if difficulty != Difficulty.allCases.last { Divider() }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .padding(.horizontal, 16)
+        .padding(.vertical, 5)
+        .background(palette.surface, in: .rect(cornerRadius: 22))
     }
 
-    private func row(_ title: String, _ value: String) -> some View {
-        rowLayout {
-            Text(title).font(.subheadline).foregroundStyle(palette.textSecondary)
-            Spacer()
-            Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(palette.textPrimary)
-        }
-        .padding(.vertical, 4)
+    private var chevron: some View {
+        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(palette.textSecondary)
     }
 
-    private var recentCard: some View {
-        let recent = Array(model.stats.recentCompleted.reversed().prefix(8))
-        return VStack(alignment: .leading, spacing: 8) {
-            Text("最近完成").font(.headline).foregroundStyle(palette.textPrimary)
-            if recent.isEmpty {
-                Text("还没有完成记录，开始第一局吧。").font(.caption).foregroundStyle(palette.textSecondary)
-            } else {
-                ForEach(Array(recent.enumerated()), id: \.offset) { _, r in
-                    rowLayout {
-                        Image(systemName: r.difficulty.symbolName).font(.caption).foregroundStyle(palette.accent)
-                        Text(r.difficulty.displayName).font(.subheadline).foregroundStyle(palette.textPrimary)
-                        Spacer()
-                        Text(r.date).font(.caption.monospacedDigit()).foregroundStyle(palette.textSecondary)
-                        Text(TimeText.format(r.seconds)).font(.subheadline.monospacedDigit()).foregroundStyle(palette.textPrimary)
-                    }
-                }
-            }
-            Divider()
-            HStack {
-                Label("当前主力难度", systemImage: "scope").font(.caption).foregroundStyle(palette.textSecondary)
-                Spacer()
-                Text(model.mainDifficulty.displayName).font(.caption.weight(.bold)).foregroundStyle(palette.accent)
-            }
-            Text("主力难度 = 最近 30 个已完成局中完成次数最多的难度（并列取较高者）；完成不足 3 局默认入门。")
-                .font(.caption2).foregroundStyle(palette.textSecondary)
+    private func columns(header: Bool = false, @ViewBuilder leading: () -> some View,
+                         @ViewBuilder middle: () -> some View,
+                         @ViewBuilder trailing: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            leading().frame(maxWidth: .infinity, alignment: .leading)
+            middle().frame(maxWidth: .infinity, alignment: .trailing)
+            trailing().frame(maxWidth: .infinity, alignment: .trailing)
+            chevron.opacity(header ? 0 : 1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+    }
+
+    private func completion(_ record: DifficultyStats) -> some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            HStack(spacing: 4) {
+                Text("\(record.completed)").fontWeight(.semibold)
+                Text("/ \(record.started)").foregroundStyle(palette.textSecondary)
+            }
+            .font(.footnote)
+            ProgressView(value: record.completionRate)
+                .progressViewStyle(.linear)
+                .tint(palette.accent)
+        }
     }
 }

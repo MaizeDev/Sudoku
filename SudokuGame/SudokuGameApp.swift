@@ -25,6 +25,9 @@ struct SudokuGameApp: App {
                 store = MemoryStore()
             }
             let repository = LocalRepository(store: store)
+            if environment["SUDOKU_TEST_STATS"] == "1", store is MemoryStore {
+                repository.saveStats(.previewRecords)
+            }
             if environment["SUDOKU_TEST_DAILY_COMPLETED"] == "1" {
                 repository.saveDailyRecords([DateKey.key(for: Date()): DailyRecord(
                     status: .completed, difficulty: .hard, seconds: 493, mistakes: 1)])
