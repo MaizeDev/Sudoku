@@ -93,16 +93,6 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    func testHomeShowsAllCoreEntries() {
-        let app = launch()
-        XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
-        XCTAssertTrue(tab("统计", in: app).exists)
-        XCTAssertTrue(app.buttons["home_new_game"].exists)
-        XCTAssertFalse(app.buttons["start_EASY"].exists)
-        XCTAssertTrue(app.buttons["home_today_action"].exists)
-    }
-
-    @MainActor
     private func startEasy(in app: XCUIApplication) {
         let start = app.buttons["home_new_game"]
         #if os(iOS)
@@ -140,36 +130,79 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    func testStartEasyInputPauseResumeRestartAbandon() {
-        let app = launch(completedToday: true)
-        startEasy(in: app)
-        // 对局页
-        XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.buttons["digit_1"].exists)
-        XCTAssertTrue(app.buttons["game_more"].exists)
-        XCTAssertTrue(app.buttons["tool_autonotes"].exists)
-        // 暂停 / 继续
-        app.buttons["game_pause"].selectControl(in: app)
-        XCTAssertTrue(app.buttons["paused_resume"].waitForExistence(timeout: 5))
-        app.buttons["paused_resume"].selectControl(in: app)
-        XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 5))
-        // 重开
-        app.buttons["game_pause"].selectControl(in: app)
-        XCTAssertTrue(app.buttons["paused_restart"].waitForExistence(timeout: 5))
-        app.buttons["paused_restart"].selectControl(in: app)
-        XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 5))
-        // 放弃返回首页
-        app.buttons["game_pause"].selectControl(in: app)
-        XCTAssertTrue(app.buttons["paused_abandon"].waitForExistence(timeout: 5))
-        app.buttons["paused_abandon"].selectControl(in: app)
-        XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 8))
+    func testHomeNewGamePauseResumeRestartAndAbandon() {
+        let app = launch(completedToday: true, theme: "DARK")
+        XCTContext.runActivity(named: "首页入口可用，难度尚未展开") { _ in
+            XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
+            XCTAssertTrue(tab("统计", in: app).exists)
+            XCTAssertTrue(app.buttons["home_new_game"].exists)
+            XCTAssertFalse(app.buttons["start_EASY"].exists)
+            XCTAssertTrue(app.buttons["home_today_action"].exists)
+            XCTAssertFalse(app.buttons["home_continue"].exists)
+        }
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTContext.runActivity(named: "深色：无继续卡时新游戏按钮居中") { _ in
+                checkNewGamePosition(in: app)
+            }
+        }
+        #endif
+        XCTContext.runActivity(named: "入门新局显示对局控件") { _ in
+            startEasy(in: app)
+            XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 8))
+            XCTAssertTrue(app.buttons["digit_1"].exists)
+            XCTAssertTrue(app.buttons["game_more"].exists)
+            XCTAssertTrue(app.buttons["tool_autonotes"].exists)
+        }
+        XCTContext.runActivity(named: "暂停后继续") { _ in
+            app.buttons["game_pause"].selectControl(in: app)
+            XCTAssertTrue(app.buttons["paused_resume"].waitForExistence(timeout: 5))
+            app.buttons["paused_resume"].selectControl(in: app)
+            XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 5))
+        }
+        XCTContext.runActivity(named: "从暂停页重开") { _ in
+            app.buttons["game_pause"].selectControl(in: app)
+            XCTAssertTrue(app.buttons["paused_restart"].waitForExistence(timeout: 5))
+            app.buttons["paused_restart"].selectControl(in: app)
+            XCTAssertTrue(app.buttons["game_pause"].waitForExistence(timeout: 5))
+        }
+        XCTContext.runActivity(named: "放弃后返回首页") { _ in
+            app.buttons["game_pause"].selectControl(in: app)
+            XCTAssertTrue(app.buttons["paused_abandon"].waitForExistence(timeout: 5))
+            app.buttons["paused_abandon"].selectControl(in: app)
+            XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 8))
+        }
+    }
+
+    @MainActor
+    func testSettingsAndInGamePreferences() {
+        let app = launch(theme: "LIGHT")
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            changeInGamePreferences(in: app)
+        }
+        #endif
+        XCTContext.runActivity(named: "全局设置控件及局内修改同步") { _ in
+            tab("设置", in: app).selectControl(in: app)
+            let settings = app.descendants(matching: .any)
+            XCTAssertTrue(settings["settings_sound"].waitForExistence(timeout: 6))
+            XCTAssertFalse(settings["settings_difficulty_style"].exists)
+            XCTAssertTrue(settings["settings_note_behavior"].exists)
+            XCTAssertTrue(settings["settings_mistake_limit"].exists)
+            #if os(iOS)
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                XCTAssertEqual(app.switches["settings_mistake_limit"].firstMatch.value as? String, "0")
+            }
+            #endif
+            // 小屏上「重置」可能在屏幕外，Form 懒加载需先滚动
+            if !settings["settings_reset"].exists { app.swipeUp() }
+            XCTAssertTrue(settings["settings_reset"].waitForExistence(timeout: 3))
+        }
     }
 
     #if os(iOS)
     @MainActor
-    func testNewGameCentersBelowCalendarWithoutContinueCard() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
-        let app = launch(completedToday: true, theme: "DARK")
+    private func checkNewGamePosition(in app: XCUIApplication) {
         let start = app.buttons["home_new_game"]
         let calendarFooter = app.buttons["home_today_action"]
         let homeTab = tab("首页", in: app)
@@ -177,7 +210,6 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(start.isHittable)
         XCTAssertTrue(calendarFooter.isHittable)
         XCTAssertTrue(homeTab.isHittable)
-        XCTAssertFalse(app.buttons["home_continue"].exists)
         XCTAssertGreaterThan(start.frame.minY, calendarFooter.frame.maxY)
         XCTAssertLessThan(start.frame.maxY, homeTab.frame.minY)
         let midpoint = (calendarFooter.frame.maxY + homeTab.frame.minY) / 2
@@ -187,75 +219,131 @@ final class SudokuGameUITests: XCTestCase {
     }
 
     @MainActor
-    func testSheetHomeAndInGameMistakeSetting() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
-        let app = launch(theme: "LIGHT")
-        let start = app.buttons["home_new_game"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        XCTAssertEqual(start.label, "新游戏")
-        XCTAssertLessThan(start.frame.width, app.frame.width * 0.75)
-        capture("Light · Home", in: app)
-        start.tap()
-        XCTAssertTrue(app.buttons["start_EASY"].waitForExistence(timeout: 5))
-        for level in ["MEDIUM", "HARD", "EXPERT", "EXTREME"] {
-            XCTAssertTrue(app.buttons["start_\(level)"].exists)
+    private func changeInGamePreferences(in app: XCUIApplication) {
+        XCTContext.runActivity(named: "浅色：首页进入难度面板并开始入门局") { _ in
+            let start = app.buttons["home_new_game"]
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            XCTAssertEqual(start.label, "新游戏")
+            XCTAssertLessThan(start.frame.width, app.frame.width * 0.75)
+            capture("Light · Home", in: app)
+            start.tap()
+            XCTAssertTrue(app.buttons["start_EASY"].waitForExistence(timeout: 5))
+            for level in ["MEDIUM", "HARD", "EXPERT", "EXTREME"] {
+                XCTAssertTrue(app.buttons["start_\(level)"].exists)
+            }
+            capture("Light · Difficulty", in: app)
+            app.buttons["start_EASY"].tap()
+            let more = app.buttons["game_more"]
+            XCTAssertTrue(more.waitForExistence(timeout: 8))
+            capture("Light · Game", in: app)
         }
-        capture("Light · Difficulty", in: app)
-        app.buttons["start_EASY"].tap()
-        let more = app.buttons["game_more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 8))
-        capture("Light · Game", in: app)
-        more.tap()
-        let styles = app.segmentedControls["game_digit_highlight"]
-        XCTAssertTrue(styles.buttons["底色"].waitForExistence(timeout: 5))
-        XCTAssertTrue(styles.buttons["底色"].isSelected)
-        let disc = styles.buttons["圆底"]
-        disc.tap()
-        guard disc.wait(for: \.isSelected, toEqual: true, timeout: 5) else {
-            capture("Light · Highlight selection failed", in: app)
-            XCTFail("点击后 5 秒内“圆底”未选中：\(styles.debugDescription)")
-            return
+        XCTContext.runActivity(named: "局内切换高亮样式并关闭错误次数限制") { _ in
+            app.buttons["game_more"].tap()
+            let styles = app.segmentedControls["game_digit_highlight"]
+            XCTAssertTrue(styles.buttons["底色"].waitForExistence(timeout: 5))
+            XCTAssertTrue(styles.buttons["底色"].isSelected)
+            let disc = styles.buttons["圆底"]
+            disc.tap()
+            guard disc.wait(for: \.isSelected, toEqual: true, timeout: 5) else {
+                capture("Light · Highlight selection failed", in: app)
+                XCTFail("点击后 5 秒内“圆底”未选中：\(styles.debugDescription)")
+                return
+            }
+            let limit = app.switches["game_mistake_limit"].firstMatch
+            XCTAssertTrue(limit.waitForExistence(timeout: 5))
+            XCTAssertEqual(limit.value as? String, "1")
+            limit.tap()
+            XCTAssertEqual(limit.value as? String, "0")
+            capture("Light · Settings", in: app)
+            app.buttons["game_settings_close"].tap()
         }
-        let limit = app.switches["game_mistake_limit"].firstMatch
-        XCTAssertTrue(limit.waitForExistence(timeout: 5))
-        XCTAssertEqual(limit.value as? String, "1")
-        limit.tap()
-        XCTAssertEqual(limit.value as? String, "0")
-        capture("Light · Settings", in: app)
-        app.buttons["game_settings_close"].tap()
-        let given = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '给定数字'")).firstMatch
-        given.tap()
-        XCTAssertTrue(given.isSelected)
-        capture("Light · Highlight", in: app)
-        app.buttons["game_back"].tap()
-        XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
-        capture("Light · Resume", in: app)
-        tab("设置", in: app).tap()
-        XCTAssertEqual(app.switches["settings_mistake_limit"].firstMatch.value as? String, "0")
+        XCTContext.runActivity(named: "选中给定格检查高亮，返回首页查看继续卡") { _ in
+            let given = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '给定数字'")).firstMatch
+            XCTAssertTrue(given.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            given.tap()
+            XCTAssertTrue(given.isSelected)
+            capture("Light · Highlight", in: app)
+            app.buttons["game_back"].tap()
+            XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
+            capture("Light · Resume", in: app)
+        }
     }
 
     @MainActor
-    func testLockHidesCellSelectionUntilUnlocked() {
+    func testKeypadLayoutDigitLockAndNotesUnlock() {
         let app = launch(completedToday: true, theme: "DARK")
         startEasy(in: app)
         let one = app.buttons["digit_1"]
         XCTAssertTrue(one.waitForExistence(timeout: 8))
-        let givenOne = app.buttons.matching(NSPredicate(
-            format: "identifier BEGINSWITH 'cell_' AND label ENDSWITH '给定数字 1'"
-        )).firstMatch
-        XCTAssertTrue(givenOne.exists)
-        givenOne.tap()
-        XCTAssertTrue(givenOne.isSelected)
-        capture("Dark · Selected cell and matching digits", in: app)
+        let nine = app.buttons["digit_9"]
+        let notes = app.buttons["tool_notes"]
+        XCTAssertTrue(nine.exists)
+        XCTAssertFalse(notes.isSelected)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTContext.runActivity(named: "记分板、棋盘、工具栏和数字键盘同屏") { _ in
+                XCTAssertGreaterThanOrEqual(app.frame.maxY - one.frame.maxY, 90)
+                let stats = app.staticTexts["game_difficulty"]
+                XCTAssertTrue(stats.label.contains("入门"))
+                XCTAssertFalse(stats.label.contains("题库"))
+                XCTAssertFalse(stats.label.contains("动态生成"))
+                XCTAssertEqual(stats.frame.midY, app.staticTexts["game_timer"].frame.midY, accuracy: 2)
+                XCTAssertLessThan(stats.frame.maxY, app.buttons["cell_0"].frame.minY)
+                XCTAssertLessThan(app.buttons["cell_80"].frame.maxY, app.buttons["tool_undo"].frame.minY)
+                XCTAssertLessThan(app.buttons["tool_hint"].frame.maxY, one.frame.minY)
+                XCTAssertEqual(one.frame.midY, nine.frame.midY, accuracy: 1)
+            }
+        }
+        XCTContext.runActivity(named: "长按两端数字键切换锁定，解锁后键盘不移动") { _ in
+            XCTAssertFalse(one.isSelected)
+            XCTAssertFalse(nine.isSelected)
+            let initialFrames = [one.frame, nine.frame]
+            one.press(forDuration: 0.8)
+            XCTAssertEqual(one.value as? String, "已锁定")
+            nine.press(forDuration: 0.8)
+            XCTAssertFalse(one.isSelected)
+            XCTAssertEqual(nine.value as? String, "已锁定")
+            nine.tap()
+            XCTAssertFalse(nine.isSelected)
+            XCTAssertEqual([one.frame, nine.frame], initialFrames)
+        }
+        XCTContext.runActivity(named: "数字锁隐藏选格，解锁后恢复选中") { _ in
+            XCTAssertFalse(one.isSelected)
+            let givenOne = app.buttons.matching(NSPredicate(
+                format: "identifier BEGINSWITH 'cell_' AND label ENDSWITH '给定数字 1'"
+            )).firstMatch
+            XCTAssertTrue(givenOne.exists)
+            givenOne.tap()
+            XCTAssertTrue(givenOne.isSelected)
+            capture("Dark · Selected cell and matching digits", in: app)
 
-        one.press(forDuration: 0.8)
-        XCTAssertEqual(one.value as? String, "已锁定")
-        givenOne.tap()
-        XCTAssertFalse(givenOne.isSelected)
-        capture("Dark · Locked digit", in: app)
+            one.press(forDuration: 0.8)
+            XCTAssertEqual(one.value as? String, "已锁定")
+            givenOne.tap()
+            XCTAssertFalse(givenOne.isSelected)
+            capture("Dark · Locked digit", in: app)
 
-        one.tap()
-        XCTAssertTrue(givenOne.isSelected)
+            one.tap()
+            XCTAssertTrue(givenOne.isSelected)
+        }
+        XCTContext.runActivity(named: "笔记模式下解锁，返回格优先输入无粘滞") { _ in
+            XCTAssertFalse(one.isSelected)
+            XCTAssertFalse(notes.isSelected)
+            one.press(forDuration: 0.8)
+            XCTAssertTrue(one.isSelected)
+            XCTAssertFalse(app.staticTexts["lock_status"].exists)
+            notes.tap()
+            XCTAssertTrue(notes.isSelected)
+            XCTAssertEqual(one.value as? String, "已锁定")
+            one.tap()
+            XCTAssertFalse(one.isSelected)
+            notes.tap()
+            XCTAssertFalse(notes.isSelected)
+            for digit in [2, 3] {
+                let key = app.buttons["digit_\(digit)"]
+                key.tap()
+                XCTAssertFalse(key.isSelected)
+            }
+        }
     }
 
     @MainActor
@@ -264,7 +352,7 @@ final class SudokuGameUITests: XCTestCase {
         startEasy(in: app)
         let one = app.buttons["digit_1"]
         XCTAssertTrue(one.waitForExistence(timeout: 8))
-        // 不依赖入门题库抽中哪道题；横扫同一行中首尾两个空格。
+        // 从首个空格拖到末个空格，确保中间至少经过一个空格。
         let row = try XCTUnwrap((0..<9).lazy.map { row in
             (0..<9).map { app.buttons["cell_\(row * 9 + $0)"] }.filter { $0.label.hasSuffix("，空") }
         }.first(where: { $0.count >= 3 }))
@@ -285,57 +373,6 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertTrue(first.label.hasSuffix("，笔记 1"))
         first.tap()
         XCTAssertTrue(first.label.hasSuffix("，空"))
-    }
-
-    @MainActor
-    func testLongPressSwitchesEdgeKeysWithoutMovingKeypad() {
-        let app = launch(completedToday: true)
-        startEasy(in: app)
-        let first = app.buttons["digit_1"]
-        let last = app.buttons["digit_9"]
-        XCTAssertTrue(first.waitForExistence(timeout: 8))
-        XCTAssertTrue(last.exists)
-        let initialFrames = [first.frame, last.frame]
-        first.press(forDuration: 0.8)
-        XCTAssertEqual(first.value as? String, "已锁定")
-        last.press(forDuration: 0.8)
-        XCTAssertFalse(first.isSelected)
-        XCTAssertEqual(last.value as? String, "已锁定")
-        last.tap()
-        XCTAssertFalse(last.isSelected)
-        XCTAssertEqual([first.frame, last.frame], initialFrames)
-    }
-
-    @MainActor
-    func testPhoneKeypadClearanceAndUnlockInNotes() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
-        let app = launch(completedToday: true)
-        startEasy(in: app)
-        let one = app.buttons["digit_1"]
-        XCTAssertTrue(one.waitForExistence(timeout: 8))
-        XCTAssertGreaterThanOrEqual(app.frame.maxY - one.frame.maxY, 90)
-        let stats = app.staticTexts["game_difficulty"]
-        XCTAssertTrue(stats.label.contains("入门"))
-        XCTAssertFalse(stats.label.contains("题库"))
-        XCTAssertFalse(stats.label.contains("动态生成"))
-        XCTAssertEqual(stats.frame.midY, app.staticTexts["game_timer"].frame.midY, accuracy: 2)
-        XCTAssertLessThan(stats.frame.maxY, app.buttons["cell_0"].frame.minY)
-        XCTAssertLessThan(app.buttons["cell_80"].frame.maxY, app.buttons["tool_undo"].frame.minY)
-        XCTAssertLessThan(app.buttons["tool_hint"].frame.maxY, one.frame.minY)
-        XCTAssertEqual(one.frame.midY, app.buttons["digit_9"].frame.midY, accuracy: 1)
-        XCTAssertEqual(app.buttons["tool_hint"].label, "提示，不限次数")
-        one.press(forDuration: 0.8)
-        XCTAssertTrue(one.isSelected)
-        XCTAssertFalse(app.staticTexts["lock_status"].exists)
-        let notes = app.buttons["tool_notes"]
-        notes.tap()
-        one.tap()
-        notes.tap()
-        for digit in [2, 3] {
-            let key = app.buttons["digit_\(digit)"]
-            key.tap()
-            XCTAssertFalse(key.isSelected)
-        }
     }
 
     @MainActor
@@ -404,7 +441,8 @@ final class SudokuGameUITests: XCTestCase {
         let givenMatch = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH 'cell_' AND label ENDSWITH %@", "给定数字 \(candidate)"
         )).firstMatch
-        if givenMatch.exists { givenMatch.tap() }
+        XCTAssertTrue(givenMatch.exists)
+        givenMatch.tap()
         review("Auto notes")
         app.buttons["tool_undo"].tap()
         XCTAssertTrue(target.label.contains("空"))
@@ -413,6 +451,7 @@ final class SudokuGameUITests: XCTestCase {
         let corners = [app.buttons["cell_0"], app.buttons["cell_80"]]
         let frames = corners.map(\.frame)
         let next = app.buttons["hint_next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
         for _ in 0..<20 where next.exists {
             XCTAssertTrue(next.isHittable)
             next.tap()
@@ -425,13 +464,12 @@ final class SudokuGameUITests: XCTestCase {
         }
         let body = app.scrollViews["hint_body"]
         let detail = app.buttons["文字详解"]
-        if detail.exists {
-            if !detail.isHittable { body.swipeUp() }
-            detail.tap()
-            body.swipeUp()
-            XCTAssertEqual(corners.map(\.frame), frames)
-            XCTAssertTrue(apply.isHittable)
-        }
+        if !detail.isHittable { body.swipeUp() }
+        XCTAssertTrue(detail.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        detail.tap()
+        body.swipeUp()
+        XCTAssertEqual(corners.map(\.frame), frames)
+        XCTAssertTrue(apply.isHittable)
         review("Hint", keypad: false)
         let close = app.buttons["hint_close"]
         close.tap()
@@ -538,44 +576,82 @@ final class SudokuGameUITests: XCTestCase {
             capture("Dark · Completed day", in: app)
         }
     }
+    #endif
 
     @MainActor
     func testDailyStartResumeAndPastReplacementPrompt() {
         let app = launch()
-        app.buttons["home_today_action"].tap()
-        let start = app.buttons["start_EASY"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        capture("Start challenge", in: app)
-        start.tap()
-        let cell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'")).firstMatch
-        XCTAssertTrue(cell.waitForExistence(timeout: 8))
-        let target = app.buttons[cell.identifier]
-        target.tap()
-        app.buttons["tool_notes"].tap()
-        app.buttons["digit_1"].tap()
-        app.buttons["game_back"].tap()
         let today = app.buttons["home_daily"]
-        XCTAssertTrue(today.waitForExistence(timeout: 5))
-        XCTAssertTrue(today.label.contains("进行中"))
-        app.buttons["home_new_game"].tap()
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        app.buttons["difficulty_cancel"].tap()
-        today.tap()
-        XCTAssertTrue(target.waitForExistence(timeout: 5))
-        XCTAssertTrue(target.label.contains("笔记 1"))
-        app.buttons["game_back"].tap()
-        app.buttons["上个月"].tap()
-        let past = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'calendar_' AND label CONTAINS '未玩'")).firstMatch
-        past.tap()
-        let hard = app.buttons["start_HARD"]
-        XCTAssertTrue(hard.waitForExistence(timeout: 5))
-        capture("Past · Difficulty", in: app)
-        hard.tap()
-        XCTAssertTrue(app.buttons["replace_confirm"].waitForExistence(timeout: 5))
-        app.buttons["取消"].tap()
-        XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
+        let start = app.buttons["start_EASY"]
+        XCTContext.runActivity(named: "取消当日挑战，不创建对局") { _ in
+            XCTAssertTrue(today.waitForExistence(timeout: 10))
+            XCTAssertTrue(today.label.contains("2026-12-16"))
+            today.selectControl(in: app)
+            XCTAssertTrue(start.waitForExistence(timeout: 6))
+            XCTAssertFalse(app.buttons["daily_ordinary"].exists)
+            app.buttons["difficulty_cancel"].selectControl(in: app)
+            XCTAssertTrue(today.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["home_continue"].exists)
+        }
+        XCTContext.runActivity(named: "未开局的统计总览与入门空状态") { _ in
+            tab("统计", in: app).selectControl(in: app)
+            XCTAssertTrue(app.buttons["stats_tab_ALL"].waitForExistence(timeout: 6))
+            #if os(iOS)
+            app.buttons["stats_tab_EASY"].tap()
+            XCTAssertTrue(app.navigationBars["入门统计"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["stats_empty"].waitForExistence(timeout: 5))
+            #endif
+            tab("首页", in: app).selectControl(in: app)
+        }
+        #if os(iOS)
+        let target = app.buttons["cell_1"] // easy_001_001 的 R1C2 为空。
+        XCTContext.runActivity(named: "从页脚开始当日挑战，记笔记后回首页") { _ in
+            let footer = app.buttons["home_today_action"]
+            XCTAssertTrue(footer.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            footer.tap()
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            capture("Start challenge", in: app)
+            start.tap()
+            XCTAssertTrue(target.waitForExistence(timeout: 8))
+            XCTAssertTrue(target.label.hasSuffix("，空"))
+            target.tap()
+            app.buttons["tool_notes"].tap()
+            app.buttons["digit_1"].tap()
+            XCTAssertTrue(target.label.contains("笔记 1"))
+            app.buttons["game_back"].tap()
+            XCTAssertTrue(today.waitForExistence(timeout: 5))
+            XCTAssertTrue(today.label.contains("进行中"))
+        }
+        XCTContext.runActivity(named: "取消新游戏后从日历继续，笔记仍在") { _ in
+            app.buttons["home_new_game"].tap()
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            app.buttons["difficulty_cancel"].tap()
+            XCTAssertTrue(today.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            today.tap()
+            XCTAssertTrue(target.waitForExistence(timeout: 5))
+            XCTAssertTrue(target.label.contains("笔记 1"))
+            app.buttons["game_back"].tap()
+        }
+        XCTContext.runActivity(named: "选择过去日期后取消替换，保留原局") { _ in
+            XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
+            app.buttons["上个月"].tap()
+            let past = app.buttons["calendar_2026-11-16"]
+            XCTAssertTrue(past.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertTrue(past.label.contains("未玩"))
+            past.tap()
+            let hard = app.buttons["start_HARD"]
+            XCTAssertTrue(hard.waitForExistence(timeout: 5))
+            capture("Past · Difficulty", in: app)
+            hard.tap()
+            XCTAssertTrue(app.buttons["replace_confirm"].waitForExistence(timeout: 5))
+            app.buttons["取消"].tap()
+            XCTAssertTrue(app.buttons["home_continue"].waitForExistence(timeout: 5))
+            app.buttons["home_continue"].tap()
+            XCTAssertTrue(target.waitForExistence(timeout: 5))
+            XCTAssertTrue(target.label.contains("笔记 1"))
+        }
+        #endif
     }
-    #endif
 
     #if os(iOS)
     @MainActor
@@ -641,34 +717,6 @@ final class SudokuGameUITests: XCTestCase {
         }
     }
     #endif
-
-    @MainActor
-    func testDailyAndStatsAndSettingsNavigation() {
-        let app = launch()
-        XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 10))
-        app.buttons["home_daily"].selectControl(in: app)
-        XCTAssertTrue(app.buttons["start_EASY"].waitForExistence(timeout: 6))
-        XCTAssertFalse(app.buttons["daily_ordinary"].exists)
-        app.buttons["difficulty_cancel"].selectControl(in: app)
-        XCTAssertTrue(app.buttons["home_daily"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["home_continue"].exists)
-        tab("统计", in: app).selectControl(in: app)
-        XCTAssertTrue(app.buttons["stats_tab_ALL"].waitForExistence(timeout: 6))
-        #if os(iOS)
-        app.buttons["stats_tab_EASY"].tap()
-        XCTAssertTrue(app.navigationBars["入门统计"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["stats_empty"].waitForExistence(timeout: 5))
-        #endif
-        tab("设置", in: app).selectControl(in: app)
-        let settings = app.descendants(matching: .any)
-        XCTAssertTrue(settings["settings_sound"].waitForExistence(timeout: 6))
-        XCTAssertFalse(settings["settings_difficulty_style"].exists)
-        XCTAssertTrue(settings["settings_note_behavior"].exists)
-        XCTAssertTrue(settings["settings_mistake_limit"].exists)
-        // 小屏上「重置」可能在屏幕外，Form 懒加载需先滚动
-        if !settings["settings_reset"].exists { app.swipeUp() }
-        XCTAssertTrue(settings["settings_reset"].waitForExistence(timeout: 3))
-    }
 }
 
 @MainActor

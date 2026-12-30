@@ -12,7 +12,7 @@ struct MonthCalendarView: View {
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
-    @State private var today = DateKey.key(for: Date())
+    @State private var today = DateKey.key(for: DailyChallenge.now)
     let onSelectDay: (String) -> Void
 
     private var month: Date { model.dailyCalendarMonth }
@@ -57,8 +57,8 @@ struct MonthCalendarView: View {
     private func refreshToday() {
         let newDay = model.todayKey
         guard newDay != today else { return }
-        if DateKey.key(for: month).prefix(7) == today.prefix(7) || month > Date() {
-            model.dailyCalendarMonth = Date()
+        if DateKey.key(for: month).prefix(7) == today.prefix(7) || month > DailyChallenge.now {
+            model.dailyCalendarMonth = DailyChallenge.now
         }
         today = newDay
     }
@@ -144,7 +144,7 @@ struct MonthCalendarView: View {
         .accessibilityLabel(label)
     }
 
-    private var isCurrentMonth: Bool { calendar.isDate(month, equalTo: Date(), toGranularity: .month) }
+    private var isCurrentMonth: Bool { calendar.isDate(month, equalTo: DailyChallenge.now, toGranularity: .month) }
 
     private func shift(_ delta: Int) {
         if let d = calendar.date(byAdding: .month, value: delta, to: month) { model.dailyCalendarMonth = d }

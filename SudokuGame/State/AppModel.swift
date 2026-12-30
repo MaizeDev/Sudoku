@@ -58,7 +58,7 @@ public final class AppModel: ObservableObject {
     @Published public var pendingNewGameDifficulty: Difficulty? = nil
     @Published var recoveryNotice: String?
     @Published public var toastMessage: String? = nil
-    @Published public var dailyCalendarMonth: Date = Date()
+    @Published public var dailyCalendarMonth: Date = DailyChallenge.now
     @Published public var seenVariantKeys: [String] = []
     @Published public var generatedPuzzles: [Difficulty: [Puzzle]] = [:]
     @Published public var isGeneratingPuzzle: Bool = false
@@ -121,7 +121,7 @@ public final class AppModel: ObservableObject {
         if let save, save.status != "COMPLETED", let puzzle = save.puzzle ?? self.bank.puzzle(id: save.puzzleId) {
             var restored = GameSession(puzzle: puzzle, save: save)
             // 旧版今日挑战也改按完成日打卡；已绑定过去日期的存档仍按补卡处理。
-            if restored.dailyDate == DateKey.key(for: Date()) {
+            if restored.dailyDate == DateKey.key(for: DailyChallenge.now) {
                 restored.mode = .normal
                 restored.dailyDate = nil
             }
@@ -142,7 +142,7 @@ public final class AppModel: ObservableObject {
 
     // MARK: - 日期
 
-    public var todayKey: String { DateKey.key(for: Date()) }
+    public var todayKey: String { DateKey.key(for: DailyChallenge.now) }
 
     // MARK: - 设置持久化
 
@@ -873,7 +873,7 @@ public final class AppModel: ObservableObject {
 
     private func handleCompletion(from cell: Int) {
         guard let s = session, s.isCompleted else { return }
-        let finishedDay = DateKey.key(for: s.completedAt ?? Date())
+        let finishedDay = DateKey.key(for: s.completedAt ?? DailyChallenge.now)
         let credit = challengeDate(for: s, on: finishedDay)
         let beforeBest = stats.stats(for: s.puzzle.difficulty).bestSeconds
         var summary = CompletionSummary(difficulty: s.puzzle.difficulty, seconds: s.elapsedSeconds,
@@ -1074,7 +1074,7 @@ extension AppModel {
         settings = AppSettings()
         stats = StatsData()
         dailyRecords = [:]
-        dailyCalendarMonth = Date()
+        dailyCalendarMonth = DailyChallenge.now
         recentPuzzleIds = []
         seenVariantKeys = []
         generatedPuzzles = [:]

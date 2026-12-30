@@ -525,7 +525,7 @@ public struct GameSession: Equatable, Sendable {
         if board.values == solution.values {
             isCompleted = true
             status = .completed
-            completedAt = Date()
+            completedAt = DailyChallenge.now
             redoStack.removeAll()
         }
     }

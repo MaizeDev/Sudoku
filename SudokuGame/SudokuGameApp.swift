@@ -29,10 +29,18 @@ struct SudokuGameApp: App {
                 repository.saveStats(.previewRecords)
             }
             if environment["SUDOKU_TEST_DAILY_COMPLETED"] == "1" {
-                repository.saveDailyRecords([DateKey.key(for: Date()): DailyRecord(
+                repository.saveDailyRecords([DateKey.key(for: DailyChallenge.now): DailyRecord(
                     status: .completed, difficulty: .hard, seconds: 493, mistakes: 1)])
             }
             let model = AppModel(repository: repository)
+            // 固定首局和备用库存，避免随机选题和开局后触发后台预生成。
+            if environment["SUDOKU_TEST_RELAUNCH"] != "restore",
+               environment["SUDOKU_TEST_STATS"] != "1", environment["SUDOKU_HINT_PLAYTHROUGH"] != "1" {
+                guard let easy = model.bank.puzzle(id: "easy_001_001") else {
+                    preconditionFailure("UI 测试缺少入门题 easy_001_001")
+                }
+                model.generatedPuzzles[.easy] = [easy, easy]
+            }
             #if HINT_PLAYTHROUGH
             if HintPlaythrough.isEnabled, let puzzle = model.bank.puzzle(id: "ext_001_001") {
                 model.generatedPuzzles[.extreme] = [puzzle]

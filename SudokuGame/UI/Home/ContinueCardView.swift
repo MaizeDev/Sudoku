@@ -12,7 +12,7 @@ struct ContinueCardView: View {
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
-    @State private var today = DateKey.key(for: Date())
+    @State private var today = DateKey.key(for: DailyChallenge.now)
     let session: GameSession
 
     var body: some View {

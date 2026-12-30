@@ -43,6 +43,19 @@ public enum DateKey {
 /// 每日挑战题目选取：仅由「日期 + 难度」确定（从内置题库按固定算法取题）。
 /// 纯函数：Swift 与 TS 可各移植 `pickIndex` 得到同一题。
 public enum DailyChallenge {
+    /// 只用于日历和结算日期，不作为对局计时或写盘节流的时钟。
+    static var now: Date {
+        #if DEBUG
+        if let fixedDay = uiTestDay { return fixedDay }
+        #endif
+        return Date()
+    }
+
+    #if DEBUG
+    private static let uiTestDay = ProcessInfo.processInfo.environment["SUDOKU_UITEST"] == "1"
+        ? DateKey.date(from: "2026-12-16") : nil
+    #endif
+
     /// FNV-1a 64 位哈希（跨端可一致复现）。
     public static func fnv1a(_ string: String) -> UInt64 {
         var hash: UInt64 = 0xcbf29ce484222325
