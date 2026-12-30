@@ -233,59 +233,57 @@ final class SudokuGameTests: XCTestCase {
         }
     }
 
-    func testHintCursorWalksSolutionSteps() {
-        var s = GameSession(puzzle: mediumPuzzle())
-        XCTAssertTrue(s.prepareSolutionSteps())
-        let totalSteps = s.solutionSteps?.count ?? 0
-        XCTAssertGreaterThan(totalSteps, 5)
-        // 第一次提示应命中第 1 步；应用后游标前进；再请求得到下一步
-        let first = s.requestHint(level: .result)
-        XCTAssertNotNil(first)
-        XCTAssertEqual(first?.step.technique, s.solutionSteps?.first?.technique)
-        XCTAssertTrue(s.applyHintResult(first!))
-        let second = s.requestHint(level: .result)
-        XCTAssertNotNil(second)
-        // 第二步可能相同技巧但位置/结果不同（除非第一步之后已完成）
-        if !s.isCompleted {
-            XCTAssertFalse(second!.step.placements == first!.step.placements && second!.step.eliminations == first!.step.eliminations)
-        }
-        XCTAssertEqual(s.hintsUsed, 2)
-        XCTAssertTrue(s.usedRevealHint)
+    func testHintCursorWalksSolutionSteps() throws {
+        var game = GameSession(puzzle: mediumPuzzle())
+        XCTAssertTrue(game.prepareSolutionSteps())
+        let steps = try XCTUnwrap(game.solutionSteps)
+        XCTAssertGreaterThan(steps.count, 5)
+        let first = try XCTUnwrap(game.requestHint(level: .result))
+        XCTAssertEqual(first.step, steps.first)
+        XCTAssertTrue(game.applyHintResult(first))
+        XCTAssertEqual(game.hintCursor, 1)
+        let second = try XCTUnwrap(game.requestHint(level: .result))
+        XCTAssertEqual(second.step, steps.dropFirst().first)
+        XCTAssertEqual(game.hintsUsed, 2)
+        XCTAssertTrue(game.usedRevealHint)
     }
 
-    func testHintCursorSkipsAlreadyAppliedStepsOnManualPlay() {
-        var s = GameSession(puzzle: mediumPuzzle())
-        XCTAssertTrue(s.prepareSolutionSteps())
-        let first = s.requestHint(level: .technique)
-        XCTAssertNotNil(first)
-        // 玩家手动完成第一步提示的填入，然后再次请求：应跳过已应用步骤
-        if let p = first!.step.placements.first {
-            _ = s.input(digit: p.digit, at: p.cell, settings: AppSettings())
-            let next = s.requestHint(level: .technique)
-            XCTAssertNotNil(next)
-            XCTAssertFalse(next!.step.placements == first!.step.placements && next!.step.eliminations == first!.step.eliminations)
-        } else { XCTFail("medium 题第一步应为填数") }
-        _ = s
+    func testHintCursorSkipsAlreadyAppliedStepsOnManualPlay() throws {
+        var game = GameSession(puzzle: mediumPuzzle())
+        XCTAssertTrue(game.prepareSolutionSteps())
+        let first = try XCTUnwrap(game.requestHint(level: .technique))
+        let p = try XCTUnwrap(first.step.placements.first, "medium 第一步应为填数")
+        XCTAssertEqual(game.input(digit: p.digit, at: p.cell, settings: AppSettings()), .placedCorrect)
+        let next = try XCTUnwrap(game.requestHint(level: .technique))
+        XCTAssertEqual(game.hintCursor, 1)
+        XCTAssertEqual(next.step, game.solutionSteps?.dropFirst().first)
+        XCTAssertFalse(next.step.placements.contains(p))
+        let before = game.board
+        XCTAssertTrue(game.applyRevealedHint(next))
+        XCTAssertTrue(game.board != before || game.notes.contains { $0 != 0 }, "手填后提示必须仍可推进")
+        XCTAssertEqual(game.board.values[p.cell], UInt8(p.digit))
     }
 
     // MARK: - 每日挑战
 
     func testDailySelectionDeterministicAndSameForEveryone() {
-        let bank = PuzzleBank(puzzles: (0..<10).map { i in
+        let puzzles = (0..<10).map { i in
             Puzzle(puzzleId: String(format: "e%02d", i), difficulty: .easy, score: 100,
                    maxTechnique: "NAKED_SINGLE", initialBoard: String(repeating: "0", count: 81),
                    solutionBoard: String(repeating: "0", count: 81))
-        })
-        let a = bank.dailyPuzzle(dateKey: "2026-12-21", difficulty: .easy)?.puzzleId
-        let b = bank.dailyPuzzle(dateKey: "2026-12-21", difficulty: .easy)?.puzzleId
-        XCTAssertEqual(a, b)
-        XCTAssertNotNil(a)
-        let c = DailyChallenge.pickIndex(dateKey: "2026-12-21", difficulty: .easy, count: 10)
-        XCTAssertEqual(DailyChallenge.pickIndex(dateKey: "2026-12-22", difficulty: .easy, count: 10),
-                       DailyChallenge.pickIndex(dateKey: "2026-12-22", difficulty: .easy, count: 10))
-        XCTAssertTrue((0..<10).contains(c))
-        let noHard = bank.dailyPuzzle(dateKey: "2026-12-21", difficulty: .hard)
-        XCTAssertNil(noHard)
+        }
+        let alice = PuzzleBank(puzzles: puzzles)
+        let bob = PuzzleBank(puzzles: Array(puzzles.reversed()))
+        // 固定 v1 与轮换起点 v2 的金样，不用被测函数推算预期值。
+        let schedule = [("2026-12-21", "e04"),
+                        ("2026-12-22", "e07"),
+                        ("2026-12-27", "e06"),
+                        ("2026-12-28", "e05")]
+        for (date, id) in schedule {
+            XCTAssertEqual(alice.dailyPuzzle(dateKey: date, difficulty: .easy)?.puzzleId, id, date)
+            XCTAssertEqual(bob.dailyPuzzle(dateKey: date, difficulty: .easy)?.puzzleId, id, date)
+        }
+        XCTAssertNil(alice.dailyPuzzle(dateKey: "2026-12-21", difficulty: .hard))
     }
 
     func testDateKeyMath() {
@@ -400,41 +398,25 @@ final class SudokuGameTests: XCTestCase {
         XCTAssertEqual(s.notes, Array(repeating: 0, count: 81))
     }
 
-    func testHintLevelsAndUsageCount() {
-        var s = GameSession(puzzle: samplePuzzle())
-        let h1 = s.requestHint(level: .area)
-        XCTAssertNotNil(h1)
-        XCTAssertEqual(h1?.level, .area)
-        let h2 = s.requestHint(level: .technique)
-        XCTAssertNotNil(h2)
-        XCTAssertEqual(h2?.step.technique, .nakedSingle)
-        let h3 = s.requestHint(level: .result)
-        XCTAssertNotNil(h3)
-        XCTAssertEqual(h3?.level, .result)
-        XCTAssertEqual(s.hintsUsed, 3)
-        XCTAssertTrue(s.usedRevealHint)
-        XCTAssertNotNil(s.requestHint(level: .area))
-        XCTAssertEqual(s.hintsUsed, 4)
-    }
-
-    func testRevealHintMarksCheatAndDoesNotSetBest() {
-        var s = GameSession(puzzle: samplePuzzle())
-        let h = s.requestHint(level: .result)
-        XCTAssertNotNil(h)
-        XCTAssertTrue(s.usedRevealHint)
-        XCTAssertTrue(s.applyHintResult(h!))
-        XCTAssertEqual(s.board.values[h!.step.placements.first!.cell], UInt8(h!.step.placements.first!.digit))
-    }
-
-    func testHintProgressionOnPartiallySolvedBoard() {
-        var s = GameSession(puzzle: samplePuzzle())
-        // 把 cell0 真值填对后请求提示：仍然存在可进展步骤
-        _ = s.input(digit: 4, at: 0, settings: AppSettings())
-        let h = s.requestHint(level: .result)
-        XCTAssertNotNil(h)
-        if let step = h?.step {
-            XCTAssertFalse(step.toJSONString().isEmpty)
-        }
+    func testHintLevelsCountAndOnlyResultMarksRevealBeforeApplication() throws {
+        var game = GameSession(puzzle: samplePuzzle())
+        let area = try XCTUnwrap(game.requestHint(level: .area))
+        XCTAssertEqual(area.level, .area)
+        let technique = try XCTUnwrap(game.requestHint(level: .technique))
+        XCTAssertEqual(technique.level, .technique)
+        XCTAssertEqual(technique.step.technique, .nakedSingle)
+        XCTAssertFalse(game.usedRevealHint)
+        let result = try XCTUnwrap(game.requestHint(level: .result))
+        XCTAssertEqual(result.level, .result)
+        XCTAssertEqual(game.hintsUsed, 3)
+        XCTAssertTrue(game.usedRevealHint)
+        XCTAssertEqual(game.board, game.initialBoard)
+        XCTAssertNotNil(game.requestHint(level: .area))
+        XCTAssertEqual(game.hintsUsed, 4)
+        XCTAssertTrue(game.usedRevealHint)
+        let p = try XCTUnwrap(result.step.placements.first)
+        XCTAssertTrue(game.applyHintResult(result))
+        XCTAssertEqual(game.board.values[p.cell], UInt8(p.digit))
     }
 
     // MARK: - 统计 / 连胜 / 主力难度
@@ -658,13 +640,5 @@ final class SudokuGameTests: XCTestCase {
         let minimal = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         XCTAssertTrue(minimal.mistakeLimitEnabled)
         XCTAssertEqual(minimal.hintLimit, 3)
-    }
-}
-
-private extension SolveStep {
-    func toJSONString() -> String {
-        let enc = JSONEncoder()
-        enc.outputFormatting = [.sortedKeys]
-        return (try? enc.encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 }
