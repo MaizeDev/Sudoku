@@ -16,10 +16,17 @@ struct StatsDetailView: View {
 
     var body: some View {
         let stats = model.statsFor(difficulty)
+        let recent = model.stats.latestResults(for: difficulty, limit: 10)
         StatsPage {
             StatsFilter(difficulty: $difficulty)
             VStack(spacing: 0) {
                 StatsTimes(stats: stats)
+                if let difficulty, recent.count >= 2 {
+                    StatsTrend(results: Array(recent.reversed()), average: stats.averageSeconds)
+                        .id(difficulty)
+                        .padding(.horizontal, 17)
+                        .padding(.bottom, 15)
+                }
                 VStack(spacing: 0) {
                     Divider()
                     row("开始局数", stats.started.formatted())
@@ -51,7 +58,7 @@ struct StatsDetailView: View {
                     .accessibilityIdentifier("stats_more_history")
                 }
                 .padding(.horizontal, 4)
-                StatsRecords(results: model.stats.latestResults(for: difficulty, limit: 3))
+                StatsRecords(results: Array(recent.prefix(3)))
             }
         }
         .navigationTitle((difficulty?.displayName ?? "全部") + "统计")

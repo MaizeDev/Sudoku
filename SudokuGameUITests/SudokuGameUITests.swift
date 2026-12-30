@@ -569,11 +569,19 @@ final class SudokuGameUITests: XCTestCase {
 
             app.buttons["stats_tab_ALL"].tap()
             XCTAssertTrue(app.navigationBars["全部统计"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts["stats_trend_title"].exists)
             app.segmentedControls.buttons["进阶"].tap()
             XCTAssertTrue(app.navigationBars["进阶统计"].waitForExistence(timeout: 5))
             XCTAssertEqual(app.staticTexts["stats_average"].label, "06:04")
+            XCTAssertEqual(app.staticTexts["stats_trend_title"].label, "近 10 局用时")
+            XCTAssertTrue(app.staticTexts["stats_trend_comparison"].label.contains("01:20"))
             capture("Stats-Detail-\(theme)", in: app)
 
+            app.segmentedControls.buttons["入门"].tap()
+            XCTAssertTrue(app.navigationBars["入门统计"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts["stats_trend_title"].exists)
+            app.segmentedControls.buttons["进阶"].tap()
+            XCTAssertTrue(app.staticTexts["stats_trend_title"].waitForExistence(timeout: 5))
             let more = app.buttons["stats_more_history"]
             if !more.isHittable { app.swipeUp() }
             more.tap()
