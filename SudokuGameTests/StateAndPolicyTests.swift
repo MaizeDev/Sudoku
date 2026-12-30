@@ -809,39 +809,52 @@ final class StateAndPolicyTests: XCTestCase {
     // MARK: - 5. 提示卡常驻 + 提示不限次数
 
     @MainActor
-    func testHintCardStaysVisibleWithoutAutoClear() async throws {
+    func testHintCardNeverSchedulesAutoDismissal() throws {
         let model = makeModel(startTimer: false)
-        model.startNewGame(difficulty: .easy)
-        model.requestHint(.technique)
-        XCTAssertNotNil(model.activeHint, "请求提示后 activeHint 应有值")
-
-        // 旧逻辑 12 秒自动消失；现在绝不自动清空：短暂等待（远小于 12 秒）后再验证仍在。
-        try await Task.sleep(nanoseconds: 600_000_000)
-        XCTAssertNotNil(model.activeHint, "提示卡不得自动消失，应常驻直到用户关闭或棋盘操作")
-
-        // 用户点击 X（dismissHint）才关闭。
-        model.dismissHint()
-        XCTAssertNil(model.activeHint)
+        model.session = GameSession(puzzle: samplePuzzle())
+        var scheduled: [(delay: Duration, dismiss: @MainActor () -> Void)] = []
+        model.scheduleBannerDismissal = { delay, dismiss in
+            scheduled.append((delay, dismiss))
+            return nil
+        }
+        // 正对照：同一入口的短消息确实会安排关闭，且回调不能清空提示卡。
+        model.flashToast("短消息")
+        XCTAssertEqual(model.toastMessage, "短消息")
+        XCTAssertEqual(scheduled.map(\.delay), [.milliseconds(1800)])
+        let toast = try XCTUnwrap(scheduled.first)
+        scheduled.removeAll()
+        for level in HintLevel.allCases {
+            model.requestHint(level)
+            let hint = try XCTUnwrap(model.activeHint)
+            XCTAssertEqual(hint.level, level)
+            XCTAssertTrue(scheduled.isEmpty, "L\(level.rawValue) 不应安排自动关闭（包括旧 12 秒）")
+            if level == .area {
+                toast.dismiss()
+                XCTAssertNil(model.toastMessage)
+                XCTAssertEqual(model.activeHint, hint)
+            }
+            model.dismissHint()
+            XCTAssertNil(model.activeHint)
+        }
     }
 
     @MainActor
-    func testHintCardReplacedByNewRequestAndClearedByBoardInput() async throws {
+    func testHintCardReplacedByNewRequestAndClearedByBoardInput() throws {
         let model = makeModel(startTimer: false)
-        model.startNewGame(difficulty: .easy)
+        model.session = GameSession(puzzle: samplePuzzle())
         model.requestHint(.area)
-        let first = model.activeHint
-        XCTAssertNotNil(first)
+        let first = try XCTUnwrap(model.activeHint)
+        XCTAssertEqual(first.level, .area)
         model.requestHint(.technique)
-        XCTAssertNotNil(model.activeHint, "再次请求应替换提示卡")
-        XCTAssertNotEqual(model.activeHint?.level, first?.level ?? .area)
-
-        // 棋盘输入改变盘面后清除提示卡。
-        let hint = model.activeHint
-        XCTAssertNotNil(hint)
-        if let cell = (0..<81).first(where: { model.session?.initialBoard.values[$0] == 0 }) {
-            model.selectCell(cell)
-            model.selectDigit(Int(model.session!.solution.values[cell]))
-        }
+        let second = try XCTUnwrap(model.activeHint)
+        XCTAssertEqual(second.level, .technique)
+        XCTAssertEqual(second.step, first.step)
+        let p = try XCTUnwrap(second.step.placements.first)
+        XCTAssertEqual(model.session?.board.values[p.cell], 0)
+        model.selectCell(p.cell)
+        XCTAssertEqual(model.activeHint, second, "仅选格还没有填数")
+        model.selectDigit(p.digit)
+        XCTAssertEqual(model.session?.board.values[p.cell], UInt8(p.digit))
         XCTAssertNil(model.activeHint, "棋盘操作改变盘面后应关闭提示卡")
     }
 

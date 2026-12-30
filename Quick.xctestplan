@@ -18,7 +18,6 @@
       "skippedTests" : [
         "SolverSoundnessTests/testAllFindersNeverRemoveSolutionOnRandomValidCandidateStates()",
         "SolverSoundnessTests/testBundledBankEveryMoveIsSound()",
-        "StateAndPolicyTests/testHintCardStaysVisibleWithoutAutoClear()",
         "StateAndPolicyTests/testTimerActuallyCountsUpWhilePlaying()",
         "StateAndPolicyTests/testTimerPersistsEveryFiveSecondsAndNotEveryTick()",
         "StateAndPolicyTests/testTimerResetsOnRestartAndStopsAtCompletion()",

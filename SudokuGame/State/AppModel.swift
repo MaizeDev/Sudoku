@@ -827,7 +827,7 @@ public final class AppModel: ObservableObject {
     /// 展示/替换提示卡：不设自动消失计时器（旧 12 秒自动清空逻辑已移除）。
     private func showHintBanner(_ result: HintResult) {
         hintStage = result.level == .result ? 2 : 0
-        activeHint = result
+        showBanner(result, at: \.activeHint, dismissAfter: nil)
     }
 
     /// 提示卡「应用这一步」。
@@ -1039,15 +1039,27 @@ public final class AppModel: ObservableObject {
     public var suggestedDifficulty: Difficulty? { StatsEngine.suggestedHigherDifficulty(stats: stats) }
     public var currentStreak: Int { StatsEngine.displayedStreak(stats: stats, todayKey: todayKey) }
 
-    // MARK: - Toast
+    // MARK: - 提示卡与短消息
+
+    /// 所有横幅共用关闭调度入口；常驻内容不创建延时任务。
+    var scheduleBannerDismissal: (Duration, @escaping @MainActor () -> Void) -> Task<Void, Never>? = { delay, dismiss in
+        Task { @MainActor in
+            do { try await Task.sleep(for: delay) } catch { return }
+            if !Task.isCancelled { dismiss() }
+        }
+    }
+
+    @discardableResult
+    private func showBanner<Value>(_ value: Value, at key: ReferenceWritableKeyPath<AppModel, Value?>,
+                                   dismissAfter delay: Duration?) -> Task<Void, Never>? {
+        self[keyPath: key] = value
+        guard let delay else { return nil }
+        return scheduleBannerDismissal(delay) { [weak self] in self?[keyPath: key] = nil }
+    }
 
     public func flashToast(_ text: String) {
-        toastMessage = text
         toastTask?.cancel()
-        toastTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 1_800_000_000)
-            if !Task.isCancelled { self?.toastMessage = nil }
-        }
+        toastTask = showBanner(text, at: \.toastMessage, dismissAfter: .milliseconds(1800))
     }
 
     // MARK: - 本地数据兼容
