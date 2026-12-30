@@ -273,15 +273,27 @@ public struct StatsData: Codable, Equatable, Sendable {
             result.completed += s.completed
             result.totalSeconds += s.totalSeconds
             if let b = s.bestSeconds { result.bestSeconds = min(result.bestSeconds ?? b, b) }
-            if let l = s.lastSeconds {
-                if let cur = result.lastSeconds { result.lastSeconds = max(cur, l) } else { result.lastSeconds = l }
-            }
+        }
+        // 同一天也可能完成多局，以记录的追加顺序为准，而不是比较用时。
+        if let last = recentCompleted.last {
+            result.lastSeconds = last.seconds
+        } else {
+            // 旧存档没有完成序列，只有单一难度有完成记录时才可确定末局。
+            let played = byDifficulty.values.filter { $0.completed > 0 }
+            if played.count == 1 { result.lastSeconds = played.first?.lastSeconds }
         }
         return result
     }
 
-    /// 最近完成的 30 局（按完成顺序）用于主力难度。
+    /// 最近完成记录，按完成顺序追加，最多保留 60 局。
     public var recentCompleted: [LatestResult] = []
+
+    /// 先按难度筛选再截取，返回顺序为从新到旧。
+    public func latestResults(for difficulty: Difficulty?, limit: Int) -> [LatestResult] {
+        Array(recentCompleted.reversed().lazy
+            .filter { difficulty == nil || $0.difficulty == difficulty }
+            .prefix(max(0, limit)))
+    }
 
     public static func merge(_ a: StatsData, _ b: StatsData) -> StatsData {
         var r = a
