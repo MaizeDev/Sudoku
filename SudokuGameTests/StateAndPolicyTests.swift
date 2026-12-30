@@ -1345,10 +1345,45 @@ final class StateAndPolicyTests: XCTestCase {
     @MainActor
     func testOceanPaletteTokens() {
         XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .light)), "2563EB|2563EB|646B78|CC2F3C|B7791F|F3F4F7|FFFFFF|ECEEF3|E1E1E2|8B8C90|2563EB|DEE9FC|BED0F9|F7DEE0|171A21|646B78|FFFFFF|C05A10")
-        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .dark)), "7DB1FF|8ABAFF|C3CAD8|FF8791|F2C14E|161A22|222835|2D3443|454D5E|929BAE|7DB1FF|34445D|45648F|573740|E9EDF5|AFB7C6|10141C|F2A65A")
+        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .dark)), "8BB8F3|A6CDFB|B2BECE|FFA0A8|F2C14E|17191E|22262E|2E333D|56606E|8C98A9|8FBCF3|32435B|1B635D|4D2C39|DCE2EB|BEC6D3|131820|F2A65A")
     }
 
-    /// 把 Palette 的 18 个入参色按固定顺序导出为 RRGGBB，用于核对色值（sRGB，不透明度=1）。
+    @MainActor
+    func testDarkBoardFocusAndTextContrast() {
+        let p = Palette.resolved(palette: .ocean, scheme: .dark)
+        func luminance(_ color: Color) -> Float {
+            let c = color.resolve(in: EnvironmentValues())
+            XCTAssertEqual(c.opacity, 1, "半透明颜色需先与底色合成")
+            return 0.2126 * c.linearRed + 0.7152 * c.linearGreen + 0.0722 * c.linearBlue
+        }
+        func contrast(_ a: Color, _ b: Color) -> Float {
+            let x = luminance(a), y = luminance(b)
+            return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+        }
+
+        // 即使不分辨色相，当前格也应比同数格和同行列宫更醒目。
+        XCTAssertGreaterThan(luminance(p.selectedFill), luminance(p.sameDigitFill))
+        XCTAssertGreaterThanOrEqual(contrast(p.selectedFill, p.sameDigitFill), 3)
+        XCTAssertGreaterThan(luminance(p.sameDigitFill), luminance(p.peerFill))
+        XCTAssertGreaterThan(luminance(p.peerFill), luminance(p.surface))
+        XCTAssertGreaterThanOrEqual(contrast(p.peerFill, p.surface), 1.4)
+        XCTAssertGreaterThanOrEqual(contrast(p.onSelected, p.selectedFill), 7)
+        XCTAssertGreaterThanOrEqual(contrast(p.selectedBorder, p.selectedFill), 3)
+        XCTAssertGreaterThanOrEqual(contrast(p.onSameDigit, p.sameDigitFill), 4.5)
+        XCTAssertGreaterThanOrEqual(contrast(p.wrong, p.wrongFill), 4.5)
+        for background in [p.surface, p.peerFill, p.hintUnitFill] {
+            for foreground in [p.given, p.entry, p.note] {
+                XCTAssertGreaterThanOrEqual(contrast(foreground, background), 4.5)
+            }
+        }
+        for selected in [true, false] {
+            let match = p.noteMatchColors(selected: selected)
+            XCTAssertGreaterThanOrEqual(contrast(match.text, match.fill), 4.5)
+            XCTAssertGreaterThanOrEqual(contrast(match.fill, selected ? p.selectedFill : p.peerFill), 3)
+        }
+    }
+
+    /// 把 Palette 的 18 个基础色按固定顺序导出为 RRGGBB，用于核对色值（sRGB，不透明度=1）。
     @MainActor
     private static func hexList(_ p: Palette) -> String {
         let colors: [Color] = [p.accent, p.user, p.note, p.wrong, p.hint, p.background, p.surface, p.surfaceAlt,

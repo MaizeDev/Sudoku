@@ -2,7 +2,7 @@
 //  NoteGridView.swift
 //  SudokuGame / UI
 //
-//  格内 3×3 候选笔记。当前高亮数字：浅色圆底 + 加粗数字。
+//  格内 3×3 候选笔记。当前高亮数字：对比色圆底 + 加粗数字。
 //
 
 import SwiftUI
@@ -36,20 +36,18 @@ public struct NoteGridView: View {
         let highlighted = present && !eliminated && digit == highlight
         if present || eliminated {
             let baseColor = selected ? palette.onSelected : palette.note
-            let matchTint = selected ? palette.onSelected : palette.accent
-            let matchFill = palette.noteMatchFill ?? matchTint.opacity(0.22)
-            let matchText = palette.noteMatchFill == nil ? matchTint : palette.onAccent
+            let match = palette.noteMatchColors(selected: selected)
             Text("\(digit)")
                 .font(.system(size: step * (highlighted ? 0.86 : 0.76),
                               weight: highlighted ? .black : (eliminated ? .bold : .semibold),
                               design: .rounded))
-                .foregroundStyle(eliminated ? palette.wrong : (highlighted ? matchText : baseColor))
+                .foregroundStyle(eliminated ? palette.wrong : (highlighted ? match.text : baseColor))
                 .strikethrough(eliminated, color: palette.wrong)
                 .minimumScaleFactor(0.5)
                 // 圆底跟随数字的固定格位，切换高亮时不改变布局或插值文字样式。
                 .frame(width: step, height: step, alignment: .center)
                 .background {
-                    Circle().fill(highlighted ? matchFill : .clear)
+                    Circle().fill(highlighted ? match.fill : .clear)
                 }
                 .transaction { $0.animation = nil }
         } else {

@@ -139,7 +139,7 @@ public struct BoardGridView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(palette.gridStrong, lineWidth: 1.6)
+                    .stroke(strongLine, lineWidth: 1.6)
                     .allowsHitTesting(false)
             )
         }
@@ -161,8 +161,15 @@ public struct BoardGridView: View {
         let hintUnit = lit?.contains(cell) ?? hintUnitCells.contains(cell)
         let isPlacement = hintPlacementCells.contains(cell)
         let elims = hintElimCells[cell] ?? []
-        let digitColor: Color = isSelected ? (isError ? palette.onAccent : palette.onSelected)
-            : (isError && !given ? palette.wrong : (given || sameDigit ? palette.given : palette.user))
+        let digitColor: Color = if isSelected {
+            isError ? palette.onAccent : palette.onSelected
+        } else if isError && !given {
+            palette.wrong
+        } else if sameDigit {
+            palette.onSameDigit
+        } else {
+            given ? palette.given : palette.entry
+        }
 
         ZStack {
             Rectangle()
@@ -243,7 +250,7 @@ public struct BoardGridView: View {
     private func background(peer: Bool, sameDigit: Bool, unit: Bool, error: Bool, soft: Bool) -> Color {
         if error { return palette.wrongFill }
         if sameDigit { return palette.sameDigitFill }
-        if unit { return palette.hint.opacity(soft ? 0.10 : 0.30) }
+        if unit { return soft ? palette.hint.opacity(0.10) : palette.hintUnitFill }
         if peer { return palette.peerFill }
         return .clear
     }
@@ -254,21 +261,24 @@ public struct BoardGridView: View {
         return sel / 9 == cell / 9 || sel % 9 == cell % 9 || SudokuConstants.boxIndex(sel) == SudokuConstants.boxIndex(cell)
     }
 
+    private var strongLine: Color {
+        contrast == .increased ? palette.gridStrong : palette.boardGridStrong
+    }
+
     private func gridLines(side: CGFloat, cellSize: CGFloat) -> some View {
         Canvas { context, _ in
             for i in 0...9 {
                 let strong = i % 3 == 0
+                let color = strong || contrast == .increased ? strongLine : palette.boardGridLine
                 let pos = CGFloat(i) * cellSize
                 var path = Path()
                 path.move(to: CGPoint(x: pos, y: 0))
                 path.addLine(to: CGPoint(x: pos, y: side))
-                context.stroke(path, with: .color(strong || contrast == .increased ? palette.gridStrong : palette.gridLine),
-                               lineWidth: strong ? 1.6 : 0.6)
+                context.stroke(path, with: .color(color), lineWidth: strong ? 1.6 : 0.6)
                 path = Path()
                 path.move(to: CGPoint(x: 0, y: pos))
                 path.addLine(to: CGPoint(x: side, y: pos))
-                context.stroke(path, with: .color(strong || contrast == .increased ? palette.gridStrong : palette.gridLine),
-                               lineWidth: strong ? 1.6 : 0.6)
+                context.stroke(path, with: .color(color), lineWidth: strong ? 1.6 : 0.6)
             }
         }
         .frame(width: side, height: side)
