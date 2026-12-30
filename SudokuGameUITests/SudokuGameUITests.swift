@@ -467,52 +467,76 @@ final class SudokuGameUITests: XCTestCase {
 
     #if os(iOS)
     @MainActor
-    func testSwitchContinueCardStyle() {
-        let app = launch(lastCell: true, theme: "LIGHT")
-        let card = app.buttons["home_continue"]
-        XCTAssertTrue(card.waitForExistence(timeout: 6))
-        XCTAssertTrue(card.label.contains("继续每日挑战"))
-        capture("Light · Classic", in: app)
+    private func switchToDarkMode(in app: XCUIApplication) {
         tab("设置", in: app).tap()
-        app.buttons["settings_continue_card"].tap()
-        app.buttons["统一样式"].tap()
-        tab("首页", in: app).tap()
-        XCTAssertTrue(card.waitForExistence(timeout: 5))
-        XCTAssertTrue(card.label.contains("继续游戏"))
-        XCTAssertTrue(card.label.contains("入门"))
-        capture("Light · Unified", in: app)
-        card.tap()
-        let difficulty = app.staticTexts["game_difficulty"]
-        XCTAssertTrue(difficulty.waitForExistence(timeout: 5))
-        XCTAssertTrue(difficulty.label.contains("入门"))
-        XCTAssertFalse(difficulty.label.contains("题库"))
+        let picker = app.buttons["settings_theme_mode"]
+        XCTAssertTrue(picker.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        func expectMode(_ mode: String) {
+            // SwiftUI 菜单可能把当前选项合并进按钮标签。
+            let selected = NSPredicate(format: "value == %@ OR label CONTAINS %@", mode, mode)
+            wait(for: [XCTNSPredicateExpectation(predicate: selected, object: picker)], timeout: 5)
+        }
+        expectMode("浅色")
+        picker.tap()
+        let dark = app.buttons["深色"]
+        XCTAssertTrue(dark.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        dark.tap()
+        expectMode("深色")
     }
 
     @MainActor
-    func testDailyLastCellOpensSummaryAndMarksCalendar() {
-        let app = launch(lastCell: true, theme: "DARK")
-        let resume = app.buttons["home_continue"]
-        XCTAssertTrue(resume.waitForExistence(timeout: 6))
-        capture("Dark · Resume", in: app)
-        resume.tap()
-        let empty = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'"))
-        XCTAssertTrue(empty.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertEqual(empty.count, 1)
-        empty.firstMatch.tap()
-        let keys = app.buttons.matching(NSPredicate(format: "identifier MATCHES 'digit_[1-9]'"))
-        XCTAssertEqual(keys.count, 1)
-        capture("Dark · Last cell", in: app)
-        keys.firstMatch.tap()
+    func testContinueCardStylesAndDailyCompletion() {
+        let app = launch(lastCell: true, theme: "LIGHT")
+        let card = app.buttons["home_continue"]
+        XCTContext.runActivity(named: "浅色：首页从经典卡片切换到统一样式") { _ in
+            XCTAssertTrue(card.waitForExistence(timeout: 6))
+            XCTAssertTrue(card.label.contains("继续每日挑战"))
+            capture("Light · Classic", in: app)
+            tab("设置", in: app).tap()
+            let style = app.buttons["settings_continue_card"]
+            XCTAssertTrue(style.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            style.tap()
+            app.buttons["统一样式"].tap()
+            tab("首页", in: app).tap()
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            XCTAssertTrue(card.label.contains("继续游戏"))
+            XCTAssertTrue(card.label.contains("入门"))
+            capture("Light · Unified", in: app)
+        }
+        XCTContext.runActivity(named: "切到深色后从统一卡片继续同一局") { _ in
+            switchToDarkMode(in: app)
+            tab("首页", in: app).tap()
+            XCTAssertTrue(card.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertTrue(card.label.contains("继续游戏"))
+            capture("Dark · Resume", in: app)
+            card.tap()
+            let difficulty = app.staticTexts["game_difficulty"]
+            XCTAssertTrue(difficulty.waitForExistence(timeout: 5))
+            XCTAssertTrue(difficulty.label.contains("入门"))
+            XCTAssertFalse(difficulty.label.contains("题库"))
+        }
         let home = app.buttons["completion_home"]
-        XCTAssertTrue(home.waitForExistence(timeout: 6))
-        XCTAssertTrue(app.staticTexts["每日挑战完成"].exists)
-        capture("Dark · Completion", in: app)
-        home.tap()
-        let today = app.buttons["home_daily"]
-        XCTAssertTrue(today.waitForExistence(timeout: 5))
-        XCTAssertTrue(today.label.contains("已完成"))
-        XCTAssertFalse(resume.exists)
-        capture("Dark · Completed day", in: app)
+        XCTContext.runActivity(named: "只剩一个空格和一个数字键，填入后显示每日结算") { _ in
+            let empty = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cell_' AND label CONTAINS '空'"))
+            XCTAssertTrue(empty.firstMatch.waitForExistence(timeout: 5))
+            XCTAssertEqual(empty.count, 1)
+            empty.firstMatch.tap()
+            let keys = app.buttons.matching(NSPredicate(format: "identifier MATCHES 'digit_[1-9]'"))
+            XCTAssertEqual(keys.count, 1)
+            capture("Dark · Last cell", in: app)
+            keys.firstMatch.tap()
+            XCTAssertTrue(home.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.staticTexts["每日挑战完成"].exists)
+            capture("Dark · Completion", in: app)
+        }
+        XCTContext.runActivity(named: "返回首页已打卡，继续卡片消失") { _ in
+            home.tap()
+            let today = app.buttons["home_daily"]
+            XCTAssertTrue(today.waitForExistence(timeout: 5))
+            XCTAssertTrue(today.label.contains("已完成"))
+            XCTAssertFalse(card.exists)
+            capture("Dark · Completed day", in: app)
+        }
     }
 
     @MainActor
@@ -556,17 +580,18 @@ final class SudokuGameUITests: XCTestCase {
     #if os(iOS)
     @MainActor
     func testStatsOverviewAndHistoryInBothAppearances() {
-        for theme in ["LIGHT", "DARK"] {
-            let app = launch(theme: theme, stats: true)
-            let statsTab = tab("统计", in: app)
+        let app = launch(theme: "LIGHT", stats: true)
+        let statsTab = tab("统计", in: app)
+        XCTContext.runActivity(named: "浅色：统计总览绑定预置数据") { _ in
             XCTAssertTrue(statsTab.waitForExistence(timeout: 10))
             statsTab.tap()
             XCTAssertTrue(app.buttons["stats_history"].waitForExistence(timeout: 5))
             XCTAssertEqual(app.staticTexts["stats_completed"].label, "128")
             XCTAssertEqual(app.staticTexts["stats_last"].label, "04:44")
             XCTAssertTrue(app.buttons["stats_tab_EXTREME"].isHittable)
-            capture("Stats-Overview-\(theme)", in: app)
-
+            capture("Stats-Overview-LIGHT", in: app)
+        }
+        XCTContext.runActivity(named: "全部、进阶、入门的趋势显隐与用时比较") { _ in
             app.buttons["stats_tab_ALL"].tap()
             XCTAssertTrue(app.navigationBars["全部统计"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.staticTexts["stats_trend_title"].exists)
@@ -575,13 +600,16 @@ final class SudokuGameUITests: XCTestCase {
             XCTAssertEqual(app.staticTexts["stats_average"].label, "06:04")
             XCTAssertEqual(app.staticTexts["stats_trend_title"].label, "近 10 局用时")
             XCTAssertTrue(app.staticTexts["stats_trend_comparison"].label.contains("01:20"))
-            capture("Stats-Detail-\(theme)", in: app)
+            capture("Stats-Detail-LIGHT", in: app)
 
             app.segmentedControls.buttons["入门"].tap()
             XCTAssertTrue(app.navigationBars["入门统计"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.staticTexts["stats_trend_title"].exists)
             app.segmentedControls.buttons["进阶"].tap()
             XCTAssertTrue(app.staticTexts["stats_trend_title"].waitForExistence(timeout: 5))
+        }
+        XCTContext.runActivity(named: "历史继承进阶筛选，切换全部后首条记录更新") { _ in
+            XCTAssertTrue(app.segmentedControls.buttons["进阶"].isSelected)
             let more = app.buttons["stats_more_history"]
             if !more.isHittable { app.swipeUp() }
             more.tap()
@@ -590,8 +618,26 @@ final class SudokuGameUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["stats_result_1"].label.contains("05:27"))
             app.segmentedControls.buttons["全部"].tap()
             XCTAssertTrue(app.descendants(matching: .any)["stats_result_1"].label.contains("08:27"))
-            capture("Stats-History-\(theme)", in: app)
-            app.terminate()
+            capture("Stats-History-LIGHT", in: app)
+        }
+        XCTContext.runActivity(named: "设置切换深色，沿原导航栈复查历史、详情和总览") { _ in
+            switchToDarkMode(in: app)
+            statsTab.tap()
+            let history = app.navigationBars["最近完成"]
+            XCTAssertTrue(history.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.segmentedControls.buttons["全部"].isSelected)
+            capture("Stats-History-DARK", in: app)
+
+            history.buttons.firstMatch.tap()
+            let detail = app.navigationBars["进阶统计"]
+            XCTAssertTrue(detail.waitForExistence(timeout: 5))
+            app.swipeDown()
+            XCTAssertTrue(app.staticTexts["stats_trend_title"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+            capture("Stats-Detail-DARK", in: app)
+
+            detail.buttons.firstMatch.tap()
+            XCTAssertTrue(app.buttons["stats_history"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+            capture("Stats-Overview-DARK", in: app)
         }
     }
     #endif
