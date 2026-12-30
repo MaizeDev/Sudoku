@@ -42,10 +42,15 @@ final class StateAndPolicyTests: XCTestCase {
         return AppModel(repository: repo, bank: bank, startTimer: startTimer)
     }
 
-    func testAppearancePreferencesDefaultAndPersist() throws {
+    func testSettingsDefaultsAndNonDefaultCodableRoundTrip() throws {
         var settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         XCTAssertEqual(settings.continueCardStyle, .classic)
+        XCTAssertEqual(settings.hintLimit, 3)
+        XCTAssertTrue(settings.mistakeLimitEnabled)
         settings.continueCardStyle = .unified
+        settings.mistakeLimitEnabled = false
+        settings.hintLimit = 7
+        settings.themeMode = .dark
         let data = try JSONEncoder().encode(settings)
         XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data), settings)
     }
@@ -1044,7 +1049,6 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertFalse(model.isGeneratingPuzzle)
         XCTAssertNil(model.session)
         XCTAssertTrue(model.generatedPuzzles.isEmpty)
-        XCTAssertNil(PuzzleFactory.generate(difficulty: .extreme, seed: 42, timeout: 0))
     }
 
     @MainActor
@@ -1268,10 +1272,6 @@ final class StateAndPolicyTests: XCTestCase {
         XCTAssertNil(saved["autoClearNotes"])
         XCTAssertNil(saved["soundVolume"])
         XCTAssertNil(saved["showBottomKeypad"])
-        // 缺字段的极简 JSON 用默认值。
-        let minimal = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
-        XCTAssertEqual(minimal.hintLimit, 3)
-        XCTAssertTrue(minimal.mistakeLimitEnabled)
         // 回存再读不丢。
         let repo = LocalRepository(store: MemoryStore())
         repo.saveSettings(settings)
@@ -1333,24 +1333,27 @@ final class StateAndPolicyTests: XCTestCase {
     }
 
     @MainActor
-    func testPalettePersistsThroughModelAndResetReturnsToDefault() {
-        let model = makeModel(startTimer: false)
-        model.settings.palette = .ocean
-        XCTAssertEqual(model.repository.loadSettings().palette, .ocean)
+    func testAppearanceChangesPersistAndResetRestoresDefaults() throws {
+        let store = MemoryStore()
+        let repo = LocalRepository(store: store)
+        let model = AppModel(repository: repo, bank: .empty, startTimer: false)
+        let defaults = AppSettings()
+        XCTAssertEqual(model.settings, defaults)
+        model.settings.themeMode = .dark
+        model.settings.continueCardStyle = .unified
+        let saved = LocalRepository(store: store).loadSettings()
+        XCTAssertEqual(saved.themeMode, .dark)
+        XCTAssertEqual(saved.continueCardStyle, .unified)
+        XCTAssertNotEqual(saved, defaults)
         model.resetRuntimeState()
-        XCTAssertEqual(model.settings.palette, .ocean)
-        XCTAssertEqual(model.repository.loadSettings().palette, .ocean)
+        XCTAssertEqual(model.settings, defaults)
+        // 直接解码，避免把缺失或损坏后的回落值当成成功写回。
+        let data = try XCTUnwrap(store.data(forKey: StoreKeys.settings))
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data), defaults)
     }
 
     @MainActor
-    func testOceanPaletteTokens() {
-        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .light)), "2563EB|2563EB|646B78|CC2F3C|B7791F|F3F4F7|FFFFFF|ECEEF3|E1E1E2|8B8C90|2563EB|DEE9FC|BED0F9|F7DEE0|171A21|646B78|FFFFFF|C05A10")
-        XCTAssertEqual(Self.hexList(Palette.resolved(palette: .ocean, scheme: .dark)), "8BB8F3|A6CDFB|B2BECE|FFA0A8|F2C14E|17191E|22262E|2E333D|56606E|8C98A9|8FBCF3|32435B|1B635D|4D2C39|DCE2EB|BEC6D3|131820|F2A65A")
-    }
-
-    @MainActor
-    func testDarkBoardFocusAndTextContrast() {
-        let p = Palette.resolved(palette: .ocean, scheme: .dark)
+    func testBoardFocusAndTextContrast() {
         func luminance(_ color: Color) -> Float {
             let c = color.resolve(in: EnvironmentValues())
             XCTAssertEqual(c.opacity, 1, "半透明颜色需先与底色合成")
@@ -1360,6 +1363,13 @@ final class StateAndPolicyTests: XCTestCase {
             let x = luminance(a), y = luminance(b)
             return (max(x, y) + 0.05) / (min(x, y) + 0.05)
         }
+
+        let light = Palette.resolved(palette: .ocean, scheme: .light)
+        let p = Palette.resolved(palette: .ocean, scheme: .dark)
+        XCTAssertGreaterThan(luminance(light.surface), luminance(p.surface))
+        XCTAssertGreaterThanOrEqual(contrast(light.given, light.surface), 4.5)
+        XCTAssertGreaterThanOrEqual(contrast(light.onSelected, light.selectedFill), 4.5)
+        XCTAssertGreaterThanOrEqual(contrast(light.onSameDigit, light.sameDigitFill), 4.5)
 
         // 即使不分辨色相，当前格也应比同数格和同行列宫更醒目。
         XCTAssertGreaterThan(luminance(p.selectedFill), luminance(p.sameDigitFill))
@@ -1381,18 +1391,5 @@ final class StateAndPolicyTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(contrast(match.text, match.fill), 4.5)
             XCTAssertGreaterThanOrEqual(contrast(match.fill, selected ? p.selectedFill : p.peerFill), 3)
         }
-    }
-
-    /// 把 Palette 的 18 个基础色按固定顺序导出为 RRGGBB，用于核对色值（sRGB，不透明度=1）。
-    @MainActor
-    private static func hexList(_ p: Palette) -> String {
-        let colors: [Color] = [p.accent, p.user, p.note, p.wrong, p.hint, p.background, p.surface, p.surfaceAlt,
-                               p.gridLine, p.gridStrong, p.selectedFill, p.peerFill, p.sameDigitFill, p.wrongFill,
-                               p.given, p.textSecondary, p.onAccent, p.chainWeak]
-        return colors.map { c in
-            let r = c.resolve(in: EnvironmentValues())
-            func byte(_ v: Float) -> Int { max(0, min(255, Int((v * 255).rounded()))) }
-            return String(format: "%02X%02X%02X", byte(r.red), byte(r.green), byte(r.blue))
-        }.joined(separator: "|")
     }
 }

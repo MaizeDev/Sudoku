@@ -623,22 +623,4 @@ final class SudokuGameTests: XCTestCase {
         XCTAssertEqual(all.bestSeconds, 70)
         XCTAssertEqual(all.averageSeconds, 123)
     }
-
-    // MARK: - 设置持久化
-
-    func testSettingsCodable() throws {
-        var s = AppSettings()
-        s.mistakeLimitEnabled = false
-        s.themeMode = .dark
-        s.hintLimit = 7
-        let data = try JSONEncoder().encode(s)
-        let back = try JSONDecoder().decode(AppSettings.self, from: data)
-        XCTAssertFalse(back.mistakeLimitEnabled)
-        XCTAssertEqual(back.themeMode, .dark)
-        XCTAssertEqual(back.hintLimit, 7)
-        // 缺字段
-        let minimal = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
-        XCTAssertTrue(minimal.mistakeLimitEnabled)
-        XCTAssertEqual(minimal.hintLimit, 3)
-    }
 }
