@@ -1,0 +1,39 @@
+{
+  "configurations" : [
+    {
+      "id" : "DD436A6E-AA9F-4C6B-817B-B532833ED5A8",
+      "name" : "Quick",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:SudokuGame.xcodeproj",
+      "identifier" : "D71B955A30D97D4A00E31C63",
+      "name" : "SudokuGame"
+    }
+  },
+  "testTargets" : [
+    {
+      "skippedTests" : [
+        "SolverSoundnessTests/testAllFindersNeverRemoveSolutionOnRandomValidCandidateStates()",
+        "SolverSoundnessTests/testBundledBankEveryMoveIsSound()",
+        "SolverSoundnessTests/testBundledPuzzleMetadataMatchesHumanSolver()",
+        "StateAndPolicyTests/testHintCardStaysVisibleWithoutAutoClear()",
+        "StateAndPolicyTests/testTimerActuallyCountsUpWhilePlaying()",
+        "StateAndPolicyTests/testTimerPersistsEveryFiveSecondsAndNotEveryTick()",
+        "StateAndPolicyTests/testTimerResetsOnRestartAndStopsAtCompletion()",
+        "StateAndPolicyTests/testTimerStopsOnPauseAndResumesWithoutLosingSeconds()",
+        "SudokuGameTests/testGeneratorProducesUniqueAndLogicSolvablePuzzles()",
+        "SudokuGameTests/testPuzzleFactoryGeneratesDesiredBandOrTimesOut()",
+        "SudokuGameTests/testVariantNeverReturnsOutOfBandOrInvalid()"
+      ],
+      "target" : {
+        "containerPath" : "container:SudokuGame.xcodeproj",
+        "identifier" : "D71B956730D97D4D00E31C63",
+        "name" : "SudokuGameTests"
+      }
+    }
+  ],
+  "version" : 1
+}
