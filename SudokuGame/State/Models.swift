@@ -425,6 +425,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var oneClickNoteBehavior: NoteBehavior = .fillMissing
     /// 错误次数上限（默认开启，3 次）。
     public var mistakeLimitEnabled: Bool = true
+    /// 兼容旧设置存档；不参与当前提示规则。
     public var hintLimit: Int = 3
     public var soundEnabled: Bool = true
     public var hapticsEnabled: Bool = true

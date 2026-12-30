@@ -297,36 +297,22 @@ public struct GameView: View {
             toolButton(iconsOnly, model.inputMode == .notes ? "笔记·开" : "笔记", "pencil.tip.crop.circle",
                        enabled: true, active: model.inputMode == .notes, id: "tool_notes") { model.toggleNotesMode() }
             toolButton(iconsOnly, "一键笔记", "square.grid.3x3", enabled: true, id: "tool_autonotes") { model.requestAutoNotes() }
-            let remaining = s.remainingHints(for: HintPolicy.stage)
-            toolButton(iconsOnly, "提示", "lightbulb", enabled: s.canRequestHint, badge: remaining, id: "tool_hint") {
+            toolButton(iconsOnly, "提示", "lightbulb", enabled: s.canRequestHint, id: "tool_hint", accessibilityTitle: "提示，不限次数") {
                 model.requestHint(.technique)
             }
-                .accessibilityLabel(remaining.map { "提示，剩余 \($0) 次" } ?? "提示，不限次数")
         }
     }
 
     private func toolButton(_ iconsOnly: Bool, _ title: String, _ symbol: String, enabled: Bool, active: Bool = false,
-                            badge: Int? = nil, id: String, action: @escaping () -> Void) -> some View {
+                            id: String, accessibilityTitle: String? = nil, action: @escaping () -> Void) -> some View {
         let inline = typeSize >= .xxLarge
         let layout = inline ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 4))
         return Button(action: action) {
             layout {
                 Image(systemName: symbol).font(.system(size: 18, weight: .medium))
                     .frame(width: 24, height: 22)
-                    .overlay(alignment: .topTrailing) {
-                        if let badge, badge > 0 {
-                            Text("\(badge)")
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                .foregroundStyle(palette.surface)
-                                .frame(width: 16, height: 16)
-                                .background(palette.textSecondary, in: Circle())
-                                .offset(x: inline ? 5 : 7, y: -6)
-                                .accessibilityHidden(true)
-                        }
-                    }
                 if !iconsOnly {
                     Text(title).font(.caption.weight(.medium))
-                        .padding(.leading, inline && badge != nil ? 5 : 0)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -341,7 +327,7 @@ public struct GameView: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityIdentifier(id)
-        .accessibilityLabel(title)
+        .accessibilityLabel(accessibilityTitle ?? title)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 

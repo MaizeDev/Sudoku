@@ -19,7 +19,6 @@ public struct GameSession: Equatable, Sendable {
     public var elapsedSeconds: Int
     public var mistakes: Int
     public var hintsUsed: Int
-    public var hintsLimit: Int
     public var usedRevealHint: Bool
     public var status: GameStatus
     public var inputMode: InputMode
@@ -47,7 +46,7 @@ public struct GameSession: Equatable, Sendable {
         case notes = "notes"           // 笔记模式
     }
 
-    public init(puzzle: Puzzle, mode: GameMode = .normal, dailyDate: String? = nil, hintLimit: Int = 3,
+    public init(puzzle: Puzzle, mode: GameMode = .normal, dailyDate: String? = nil,
                 savedBoard: String? = nil, savedNotes: [CellMask]? = nil, savedElapsed: Int = 0) {
         self.puzzle = puzzle
         self.mode = mode
@@ -59,7 +58,6 @@ public struct GameSession: Equatable, Sendable {
         self.elapsedSeconds = savedElapsed
         self.mistakes = 0
         self.hintsUsed = 0
-        self.hintsLimit = hintLimit
         self.usedRevealHint = false
         self.status = .playing
         self.inputMode = .cellFirst
@@ -71,15 +69,14 @@ public struct GameSession: Equatable, Sendable {
     }
 
     /// 从存档恢复。
-    public init(puzzle: Puzzle, save: SaveData, hintLimit: Int = 3) {
+    public init(puzzle: Puzzle, save: SaveData) {
         guard save.isValid(for: puzzle) else {
-            self.init(puzzle: puzzle, hintLimit: hintLimit)
+            self.init(puzzle: puzzle)
             return
         }
         self.init(puzzle: puzzle,
                   mode: GameMode(rawValue: save.mode) ?? .normal,
                   dailyDate: save.dailyDate,
-                  hintLimit: hintLimit,
                   savedBoard: save.filled,
                   savedNotes: save.noteMasks,
                   savedElapsed: save.elapsedSeconds)
@@ -92,7 +89,7 @@ public struct GameSession: Equatable, Sendable {
         self.status = isCompleted ? .completed : (save.status == GameStatus.paused.rawValue ? .paused : .playing)
         if self.status == .paused { self.status = .playing } // 恢复后不自动锁定
         self.inputMode = InputMode(rawValue: save.inputMode) ?? .cellFirst
-        // 重开提示脚本：从「步骤 0」重新开始，但读取存档里已展示过的提示次数（用于正式版 3 次门禁）。
+        // 提示脚本从「步骤 0」重新匹配当前棋盘，已使用次数仍从存档恢复。
         self.hintCursor = 0
     }
 
@@ -112,30 +109,8 @@ public struct GameSession: Equatable, Sendable {
     public var canUndo: Bool { !undoStack.isEmpty }
     public var canRedo: Bool { !redoStack.isEmpty }
 
-    // MARK: - 提示次数策略（HintPolicy 为唯一事实来源）
-
-    /// 当前阶段是否还允许请求提示（暂停 / 已完成时为 false）。
-    /// `hintsLimit` 仅为旧存档/旧测试保留的编译兼容字段，不再作为门禁依据。
-    public var canRequestHint: Bool {
-        canRequestHint(for: HintPolicy.stage)
-    }
-
-    /// 纯函数变体：按给定发布阶段判定是否还能请求提示（供单测注入 `.release` 验证 3 次门禁，
-    /// 不依赖环境变量，也不需要在正式版里偷偷切换策略）。
-    public func canRequestHint(for stage: ReleaseStage) -> Bool {
-        status == .playing && !isCompleted && HintPolicy.allowsRequest(used: hintsUsed, for: stage)
-    }
-
-    /// 剩余提示次数。测试阶段不限次数返回 `Int.max`，正式发布为 `max(0, 3 - hintsUsed)`。
-    /// 仅为旧界面兼容保留；新界面请使用 `canRequestHint`（不要把 `Int.max` 显示给用户）。
-    public var remainingHints: Int {
-        remainingHints(for: HintPolicy.stage) ?? Int.max
-    }
-
-    /// 按给定阶段返回剩余次数；不限次数返回 nil。
-    public func remainingHints(for stage: ReleaseStage) -> Int? {
-        HintPolicy.remaining(used: hintsUsed, for: stage)
-    }
+    /// 进行中的对局可以不限次请求提示。
+    public var canRequestHint: Bool { status == .playing && !isCompleted }
 
     // MARK: - 已完成数字
 
@@ -406,18 +381,12 @@ public struct GameSession: Equatable, Sendable {
 
     // MARK: - 提示
 
-    /// 请求提示（1/2/3 级）。达到上限返回 nil。
+    /// 请求提示（1/2/3 级）。只有实际生成提示时才增加使用次数。
     /// 返回的提示不会自动应用到盘面；3 级提示需要界面调用 `applyHintResult`。
     /// 若已缓存逻辑步骤（solutionSteps），按步骤定位到当前可用技巧，避免对已有笔记/空盘给出与盘面不符的结果；
     /// 仅当缓存步骤与当前盘面无法对应时，回退到对当前候选网格现场检测。
     public mutating func requestHint(level: HintLevel) -> HintResult? {
-        requestHint(level: level, stage: HintPolicy.stage)
-    }
-
-    /// 按给定发布阶段请求提示：测试阶段不限次；正式阶段 `hintsUsed >= 3` 时返回 nil（不增加计数）。
-    /// 仅实际展示（返回非 nil）的提示才计入 `hintsUsed`。
-    public mutating func requestHint(level: HintLevel, stage: ReleaseStage) -> HintResult? {
-        guard canRequestHint(for: stage), firstWrongCell == nil else { return nil }
+        guard canRequestHint, firstWrongCell == nil else { return nil }
         let grid = notedGrid
         // 缓存只作线索。手动填数、撤回或删候选后，必须能在当前网格重现整步证据。
         var next: SolveStep?

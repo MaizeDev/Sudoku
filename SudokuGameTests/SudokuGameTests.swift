@@ -279,7 +279,7 @@ final class SudokuGameTests: XCTestCase {
     }
 
     func testHintCursorWalksSolutionSteps() {
-        var s = GameSession(puzzle: mediumPuzzle(), hintLimit: 9)
+        var s = GameSession(puzzle: mediumPuzzle())
         XCTAssertTrue(s.prepareSolutionSteps())
         let totalSteps = s.solutionSteps?.count ?? 0
         XCTAssertGreaterThan(totalSteps, 5)
@@ -299,7 +299,7 @@ final class SudokuGameTests: XCTestCase {
     }
 
     func testHintCursorSkipsAlreadyAppliedStepsOnManualPlay() {
-        var s = GameSession(puzzle: mediumPuzzle(), hintLimit: 9)
+        var s = GameSession(puzzle: mediumPuzzle())
         XCTAssertTrue(s.prepareSolutionSteps())
         let first = s.requestHint(level: .technique)
         XCTAssertNotNil(first)
@@ -445,26 +445,25 @@ final class SudokuGameTests: XCTestCase {
         XCTAssertEqual(s.notes, Array(repeating: 0, count: 81))
     }
 
-    func testHintLevelsAndLimit() {
-        var s = GameSession(puzzle: samplePuzzle(), hintLimit: 2)
+    func testHintLevelsAndUsageCount() {
+        var s = GameSession(puzzle: samplePuzzle())
         let h1 = s.requestHint(level: .area)
         XCTAssertNotNil(h1)
         XCTAssertEqual(h1?.level, .area)
         let h2 = s.requestHint(level: .technique)
         XCTAssertNotNil(h2)
         XCTAssertEqual(h2?.step.technique, .nakedSingle)
-        // 正式版每局 3 次；hintLimit 仅为旧字段兼容，不再作为门禁。
         let h3 = s.requestHint(level: .result)
         XCTAssertNotNil(h3)
         XCTAssertEqual(h3?.level, .result)
         XCTAssertEqual(s.hintsUsed, 3)
         XCTAssertTrue(s.usedRevealHint)
-        // 正式发布阶段每局 3 次，第 4 次被拒绝。
-        XCTAssertNil(s.requestHint(level: .area))
+        XCTAssertNotNil(s.requestHint(level: .area))
+        XCTAssertEqual(s.hintsUsed, 4)
     }
 
     func testRevealHintMarksCheatAndDoesNotSetBest() {
-        var s = GameSession(puzzle: samplePuzzle(), hintLimit: 3)
+        var s = GameSession(puzzle: samplePuzzle())
         let h = s.requestHint(level: .result)
         XCTAssertNotNil(h)
         XCTAssertTrue(s.usedRevealHint)
@@ -604,7 +603,7 @@ final class SudokuGameTests: XCTestCase {
     // MARK: - 存档 / 持久化 / 合并
 
     func testSaveCodableRoundTripAndDefaults() throws {
-        var s = GameSession(puzzle: samplePuzzle(), hintLimit: 3)
+        var s = GameSession(puzzle: samplePuzzle())
         _ = s.input(digit: 4, at: 0, settings: AppSettings())
         s.elapsedSeconds = 42
         let save = s.toSave()
@@ -627,7 +626,7 @@ final class SudokuGameTests: XCTestCase {
     }
 
     func testSessionRestoredFromSaveKeepsUndo() {
-        var s = GameSession(puzzle: samplePuzzle(), hintLimit: 3)
+        var s = GameSession(puzzle: samplePuzzle())
         _ = s.input(digit: 4, at: 0, settings: AppSettings())
         let save = s.toSave()
         var restored = GameSession(puzzle: samplePuzzle(), save: save)

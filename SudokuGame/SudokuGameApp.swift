@@ -31,7 +31,7 @@ struct SudokuGameApp: App {
             }
             let model = AppModel(repository: repository)
             #if HINT_PLAYTHROUGH
-            if HintPolicy.isUnlimited, let puzzle = model.bank.puzzle(id: "ext_001_001") {
+            if HintPlaythrough.isEnabled, let puzzle = model.bank.puzzle(id: "ext_001_001") {
                 model.generatedPuzzles[.extreme] = [puzzle]
                 model.startNewGame(difficulty: .extreme)
             }

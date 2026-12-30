@@ -10,7 +10,7 @@ import XCTest
 
 final class SudokuGameUITests: XCTestCase {
     #if os(iOS) && DEBUG && HINT_PLAYTHROUGH
-    /// 专项构建才启用：不修改正式提示配额，不写入日常存档。
+    /// 专项构建才启用固定题和加速讲解，不写入日常存档。
     @MainActor
     func testExtremeHintPlaythrough() async throws {
         let app = launch(theme: "LIGHT", hintPlaythrough: true)
@@ -322,7 +322,7 @@ final class SudokuGameUITests: XCTestCase {
         XCTAssertLessThan(app.buttons["cell_80"].frame.maxY, app.buttons["tool_undo"].frame.minY)
         XCTAssertLessThan(app.buttons["tool_hint"].frame.maxY, one.frame.minY)
         XCTAssertEqual(one.frame.midY, app.buttons["digit_9"].frame.midY, accuracy: 1)
-        XCTAssertTrue(app.buttons["tool_hint"].label.contains("剩余 3 次"))
+        XCTAssertEqual(app.buttons["tool_hint"].label, "提示，不限次数")
         one.press(forDuration: 0.8)
         XCTAssertTrue(one.isSelected)
         XCTAssertFalse(app.staticTexts["lock_status"].exists)
@@ -432,8 +432,17 @@ final class SudokuGameUITests: XCTestCase {
             XCTAssertTrue(apply.isHittable)
         }
         review("Hint", keypad: false)
-        app.buttons["hint_close"].tap()
-        XCTAssertTrue(app.buttons["tool_hint"].label.contains("剩余 2 次"))
+        let close = app.buttons["hint_close"]
+        close.tap()
+        let hint = app.buttons["tool_hint"]
+        XCTAssertEqual(hint.label, "提示，不限次数")
+        for count in 2...4 {
+            XCTAssertTrue(hint.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertTrue(hint.isEnabled)
+            hint.tap()
+            XCTAssertTrue(close.waitForExistence(timeout: 5), "第 \(count) 次提示应显示提示卡")
+            close.tap()
+        }
     }
     #endif
 

@@ -53,7 +53,7 @@ public struct SettingsView: View {
 
             Section("数据") {
                 Text("进度和统计仅保存在本机，不会跨设备同步。")
-                Text("本版无广告。每局可用 \(HintPolicy.releaseLimit) 次提示。")
+                Text("本版无广告，提示不限次数。")
                 Button(role: .destructive) { showResetConfirm = true } label: {
                     Label("重置全部数据", systemImage: "trash")
                 }

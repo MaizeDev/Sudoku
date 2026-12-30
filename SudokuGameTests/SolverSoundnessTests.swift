@@ -133,7 +133,7 @@ final class SolverSoundnessTests: XCTestCase {
         var counts: [String: Int] = [:]
         var removed = 0
         for index in 1...150 where !game.isCompleted {
-            let hint = try XCTUnwrap(game.requestHint(level: .technique, stage: .testing), "第 \(index) 步停滞")
+            let hint = try XCTUnwrap(game.requestHint(level: .technique), "第 \(index) 步停滞")
             let step = hint.step
             let label = "第 \(index) 步 \(step.technique.rawValue)"
             counts[step.technique.rawValue, default: 0] += 1
@@ -188,7 +188,7 @@ final class SolverSoundnessTests: XCTestCase {
         XCTAssertTrue(game.isCompleted)
         XCTAssertEqual(game.board, solution)
         XCTAssertEqual(game.mistakes, 0)
-        XCTAssertNil(game.requestHint(level: .technique, stage: .testing))
+        XCTAssertNil(game.requestHint(level: .technique))
     }
 
     func testScreenshotPuzzleStepsNeverContradictUniqueSolution() throws {

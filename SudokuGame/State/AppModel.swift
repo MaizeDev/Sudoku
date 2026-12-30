@@ -119,7 +119,7 @@ public final class AppModel: ObservableObject {
         self.hasEverStarted = save != nil
         // 恢复上次对局（若存在且题库还有该题；已完成的存档不再恢复）
         if let save, save.status != "COMPLETED", let puzzle = save.puzzle ?? self.bank.puzzle(id: save.puzzleId) {
-            var restored = GameSession(puzzle: puzzle, save: save, hintLimit: self.settings.hintLimit)
+            var restored = GameSession(puzzle: puzzle, save: save)
             // 旧版今日挑战也改按完成日打卡；已绑定过去日期的存档仍按补卡处理。
             if restored.dailyDate == DateKey.key(for: Date()) {
                 restored.mode = .normal
@@ -148,7 +148,6 @@ public final class AppModel: ObservableObject {
 
     func persistSettings() {
         repository.saveSettings(settings)
-        // 提示次数由 HintPolicy 统一决定；旧字段 settings.hintLimit 仅保留存档兼容，不再同步给会话作为门禁。
     }
 
     // MARK: - 计时
@@ -361,7 +360,7 @@ public final class AppModel: ObservableObject {
         rememberBoard(puzzle)
         celebration = nil
         activeHint = nil
-        var s = GameSession(puzzle: puzzle, mode: makeupDate == nil ? .normal : .daily, dailyDate: makeupDate, hintLimit: settings.hintLimit)
+        var s = GameSession(puzzle: puzzle, mode: makeupDate == nil ? .normal : .daily, dailyDate: makeupDate)
         s.inputMode = .cellFirst
         session = s
         prepareHintsIfNeeded()
@@ -756,17 +755,10 @@ public final class AppModel: ObservableObject {
         normalizeLockedDigit()
     }
 
-    // MARK: - 提示（次数由 HintPolicy 决定；提示卡常驻）
+    // MARK: - 提示
 
-    /// 请求 1/2/3 级提示。测试阶段不限次数；正式发布每局 3 次（第 4 次被拒绝）。
     public func requestHint(_ level: HintLevel) {
-        guard var s = session, s.status == .playing, !s.isCompleted else { return }
-        if !s.canRequestHint {
-            if let limit = HintPolicy.perGameLimit {
-                flashToast("本局提示次数已用完（每局 \(limit) 次）")
-            }
-            return
-        }
+        guard var s = session, s.canRequestHint else { return }
         // 有错数时先指出来，不扣提示次数。
         if let wrong = s.firstWrongCell {
             dismissHint()
@@ -1046,14 +1038,6 @@ public final class AppModel: ObservableObject {
     public var mainDifficulty: Difficulty { StatsEngine.mainDifficulty(stats: stats) }
     public var suggestedDifficulty: Difficulty? { StatsEngine.suggestedHigherDifficulty(stats: stats) }
     public var currentStreak: Int { StatsEngine.displayedStreak(stats: stats, todayKey: todayKey) }
-
-    // MARK: - 设置变更
-
-    /// 兼容旧调用：仅更新旧存档字段 `settings.hintLimit`，**不再**影响提示次数门禁。
-    /// 当前提示策略由 `HintPolicy.stage` 决定；保留此方法只为旧代码/旧 UI 不编译失败。
-    public func setHintLimit(_ limit: Int) {
-        settings.hintLimit = max(0, min(9, limit))
-    }
 
     // MARK: - Toast
 

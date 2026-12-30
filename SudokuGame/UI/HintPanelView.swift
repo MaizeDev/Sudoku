@@ -159,7 +159,7 @@ public struct HintPanelView: View {
         .task(id: index) {
             guard !voiceOver, autoPlay, !showDetail, model.animationsActive, index < beats.count - 1 else { return }
             #if DEBUG && HINT_PLAYTHROUGH
-            if HintPolicy.isUnlimited {
+            if HintPlaythrough.isEnabled {
                 guard hint.step.technique != .aic else { return }
                 try? await Task.sleep(for: .milliseconds(85))
             } else {
