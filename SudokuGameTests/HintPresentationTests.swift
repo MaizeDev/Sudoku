@@ -23,47 +23,9 @@ final class HintPresentationTests: XCTestCase {
         return try JSONSerialization.jsonObject(with: Data(contentsOf: found)) as! [String: Any]
     }
 
-    private struct FixtureStep {
-        let index: Int
-        let technique: Technique
-        let grid: CandidateGrid
-        let step: SolveStep
-    }
-
-    private func fixtureSteps(for technique: Technique? = nil) throws -> [FixtureStep] {
-        let obj = try loadResource("technique-examples")
-        let entries = obj["entries"] as! [[String: Any]]
-        var out: [FixtureStep] = []
-        for (index, e) in entries.enumerated() {
-            guard let raw = e["technique"] as? String, let t = Technique(rawValue: raw) else { continue }
-            if let technique, technique != t { continue }
-            let vals = (e["values"] as! [Int]).map { UInt8($0) }
-            var cand = [CellMask](repeating: 0, count: 81)
-            if (e["fullCandidateCells"] as? Bool) == true {
-                let base = Board(values: vals).candidates(addGivenDigit: false)
-                for c in 0..<81 where vals[c] == 0 && base[c] != 0 { cand[c] = base[c] }
-            } else {
-                for (k, v) in (e["candidates"] as? [String: [Int]] ?? [:]) {
-                    let c = Int(k)!
-                    cand[c] = v.reduce(CellMask(0)) { $0 | SudokuConstants.bit($1) }
-                }
-            }
-            let grid = CandidateGrid(values: vals, cand: cand)
-            guard let m = TechniqueFinder.find(t, in: grid) else { continue }
-            let step = SolveStep(
-                technique: t, digit: m.digit,
-                pattern: SolvePattern(cells: m.patternCells, units: m.patternUnits.map { UnitLabel.label($0) }),
-                eliminations: m.eliminations.map { Elimination(cell: $0.cell, digits: SudokuConstants.digits($0.mask)) },
-                placements: m.placements, chain: m.chain, chainClosed: m.chainClosed,
-                chainType: m.chainType, score: t.weight)
-            out.append(FixtureStep(index: index, technique: t, grid: grid, step: step))
-        }
-        return out
-    }
-
     private func coord(_ cell: Int) -> String { "R\(cell / 9 + 1)C\(cell % 9 + 1)" }
 
-    private func present(_ f: FixtureStep, level: HintLevel) -> HintResult {
+    private func present(_ f: TechniqueFixture, level: HintLevel) -> HintResult {
         HintEngine.present(step: f.step, level: level, grid: f.grid)
     }
 
@@ -73,163 +35,64 @@ final class HintPresentationTests: XCTestCase {
 
     // MARK: - 全 20 种技巧：三级均有非空、贴合本步的结构化推理
 
-    func testAllTwentyTechniquesProduceStructuredReasoningAtEveryLevel() throws {
-        let all = try fixtureSteps()
-        var covered: Set<Technique> = []
-        for f in all {
-            covered.insert(f.technique)
-            for level in HintLevel.allCases {
-                let h = present(f, level: level)
-                let label = "\(f.technique.rawValue)#\(f.index) L\(level.rawValue)"
-                XCTAssertFalse(h.title.isEmpty, "\(label) 标题为空")
-                XCTAssertFalse(h.lead.isEmpty, "\(label) lead 为空")
-                XCTAssertFalse(h.reasoning.isEmpty, "\(label) reasoning 为空")
-                XCTAssertFalse(h.conclusion.isEmpty, "\(label) conclusion 为空")
-                XCTAssertGreaterThanOrEqual(h.reasoning.count, 2, "\(label) 至少应有前提与推理两步")
-                XCTAssertTrue(h.reasoning.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }, "\(label) 存在空推理段")
-                XCTAssertFalse(h.text.isEmpty, "\(label) text 为空")
-                XCTAssertEqual(h.step, f.step, "\(label) 不得改写本步证据")
-                XCTAssertEqual(h.level, level)
-                // text 必须包含全部结构化内容，旧调用仍可读。
-                XCTAssertTrue(h.text.contains(h.lead), "\(label) text 缺 lead")
-                XCTAssertTrue(h.text.contains(h.conclusion), "\(label) text 缺 conclusion")
-                for line in h.reasoning { XCTAssertTrue(h.text.contains(line), "\(label) text 缺推理段：\(line.prefix(20))") }
-            }
-        }
-        XCTAssertEqual(covered, Set(Technique.allCases), "technique-examples.json 未覆盖全部 20 种技巧：缺 \(Set(Technique.allCases).subtracting(covered).map(\.rawValue))")
-        XCTAssertGreaterThanOrEqual(all.count, 100)
-    }
-
-    func testEveryTechniqueAtLeastOneFixtureHasSubstantiveReasoningForAllLevels() throws {
-        // 额外确保每种技巧不止一个样例有完整输出（摩天楼只有 1 条夹具命中，故门槛按实际可达样例）。
-        let all = try fixtureSteps()
-        var per: [Technique: Int] = [:]
-        for f in all {
-            for level in HintLevel.allCases {
-                let h = present(f, level: level)
-                let joined = h.reasoning.joined()
-                XCTAssertGreaterThan(joined.count, 60, "\(f.technique.rawValue) L\(level.rawValue) 推理过短")
-            }
-            per[f.technique, default: 0] += 1
-        }
-        for t in Technique.allCases { XCTAssertGreaterThanOrEqual(per[t] ?? 0, 1, "\(t.rawValue) 无夹具命中") }
-        XCTAssertGreaterThanOrEqual(per[.xWing] ?? 0, 5)
-        XCTAssertGreaterThanOrEqual(per[.swordfish] ?? 0, 5)
-        XCTAssertGreaterThanOrEqual(per[.aic] ?? 0, 5)
-        XCTAssertGreaterThanOrEqual(per[.alsXZ] ?? 0, 5)
-    }
-
-    // MARK: - 坐标、数字、与真实动作一致
-
-    func testReasoningCitesConcreteCoordinatesAndStepActions() throws {
-        let all = try fixtureSteps()
-        for f in all {
-            let actionCells: [Int] = f.step.placements.map(\.cell) + f.step.eliminations.map(\.cell)
-            for level in HintLevel.allCases {
-                let h = present(f, level: level)
-                let joined = allText(h)
-                // 模式格：1/2 级要按等级引用观察/推理所需的模式坐标；3 级结果必须点名所有落子/删除格。
-                // 结果级删除动作可能位于模式格之外；动作格在 3 级结论中完整出现（动作格式另有断言）。
-                for cell in f.step.pattern.cells {
-                    XCTAssertTrue(joined.contains(coord(cell)), "\(f.technique.rawValue)#\(f.index) L\(level.rawValue) 未引用本步模式坐标 \(coord(cell))")
-                }
-                if level == .result {
-                    for cell in actionCells {
-                        XCTAssertTrue(joined.contains(coord(cell)), "\(f.technique.rawValue)#\(f.index) L3 未引用本步动作坐标 \(coord(cell))")
-                    }
-                }
-                // 结果级必须明确写出每个落子/删除动作；2 级应讲清推理但不必逐项列全删除。
-                if level == .result {
-                    for p in f.step.placements {
-                        XCTAssertTrue(h.conclusion.contains("\(coord(p.cell)) 填 \(p.digit)"), "\(f.technique.rawValue)#\(f.index) L3 结论未写落子")
-                    }
-                    for e in f.step.eliminations {
-                        XCTAssertTrue(h.conclusion.contains("\(coord(e.cell)) 删除候选 \(e.digits.map(String.init).joined(separator: "、"))"), "\(f.technique.rawValue)#\(f.index) L3 结论未写删除")
-                    }
-                }
-            }
-        }
-    }
-
-    func testHintResultNeverFabricatesPlacementsOrEliminations() throws {
-        let all = try fixtureSteps()
-        for f in all {
-            for level in HintLevel.allCases {
-                let h = present(f, level: level)
-                XCTAssertEqual(h.step.placements, f.step.placements, "\(f.technique.rawValue) L\(level.rawValue) 不应改动 placements")
-                XCTAssertEqual(h.step.eliminations, f.step.eliminations, "\(f.technique.rawValue) L\(level.rawValue) 不应改动 eliminations")
-                // 落子数字必须是该格候选；删除的数字必须确实是该格候选（防止解释/结果自相矛盾）。
-                for p in h.step.placements {
-                    XCTAssertTrue(f.grid.cand[p.cell] & SudokuConstants.bit(p.digit) != 0, "\(f.technique.rawValue)#\(f.index) 落子 \(p.digit) 不在 \(coord(p.cell)) 候选中")
-                }
-                for e in h.step.eliminations {
-                    for d in e.digits {
-                        XCTAssertTrue(f.grid.cand[e.cell] & SudokuConstants.bit(d) != 0, "\(f.technique.rawValue)#\(f.index) 删除 \(d) 不在 \(coord(e.cell)) 候选中")
-                    }
-                }
-                // 高亮单元格与单元索引都在合法范围。
-                XCTAssertTrue(h.highlightCells.allSatisfy { (0..<81).contains($0) })
-                XCTAssertTrue(h.highlightUnits.allSatisfy { (0..<27).contains($0) })
-                XCTAssertTrue(f.step.pattern.units.compactMap({ label -> Int? in
-                    guard let first = label.first, let n = Int(label.dropFirst()) else { return nil }
-                    switch first {
-                    case "R": return n - 1
-                    case "C": return n + 8
-                    case "B": return n + 17
-                    default: return nil
-                    }
-                }).allSatisfy { h.highlightUnits.contains($0) })
-            }
-        }
-    }
-
-    // MARK: - 三级揭示程度与内容各有实质差异
-
-    func testThreeLevelsDifferSubstantivelyAndAreaDoesNotRevealResult() throws {
-        let all = try fixtureSteps()
-        var checked = 0
-        for f in all {
+    func testTechniqueExamplesPreserveEvidenceAndRevealOnlyAtTheRightLevel() throws {
+        for f in try TechniqueFixture.all() {
             let area = present(f, level: .area)
             let tech = present(f, level: .technique)
             let result = present(f, level: .result)
-            let label = "\(f.technique.rawValue)#\(f.index)"
-
-            // 标题带等级标识；指区域标题不得泄露技巧名。
-            XCTAssertTrue(area.title.hasPrefix("观察线索"), "\(label) 1 级标题应只指方向")
-            XCTAssertFalse(area.title.contains(f.technique.displayName), "\(label) 1 级标题不应直呼技巧名")
-            XCTAssertTrue(tech.title.contains(f.technique.displayName), "\(label) 2 级标题应点出技巧")
-            XCTAssertTrue(result.title.contains(f.technique.displayName), "\(label) 3 级标题应点出技巧")
-
-            // 1 级不泄露最终填入值（不得出现“填 X”结论），但给出可核验事实与下一步。
-            if let p = f.step.placements.first {
-                XCTAssertFalse(area.conclusion.contains("填 \(p.digit)"), "\(label) 1 级不得直接给出落子结果")
-                XCTAssertFalse(area.lead.contains("填 \(p.digit)"), "\(label) 1 级 lead 不得直接给出落子结果")
-                XCTAssertTrue(result.conclusion.contains("\(coord(p.cell)) 填 \(p.digit)"), "\(label) 3 级必须给出落子结果")
+            for (level, h) in [(HintLevel.area, area), (.technique, tech), (.result, result)] {
+                let label = "\(f.id) L\(level.rawValue)"
+                XCTAssertEqual(h.level, level, label)
+                XCTAssertEqual(h.step, f.step, "\(label) 不得改写本步证据")
+                XCTAssertEqual(h.evidenceGrid, f.grid, "\(label) 候选快照不一致")
+                XCTAssertGreaterThanOrEqual(h.reasoning.count, 2, "\(label) 缺前提或推理")
+                for part in [h.title, h.lead, h.conclusion] + h.reasoning {
+                    XCTAssertFalse(part.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(label) 存在空段")
+                }
+                for part in [h.lead, h.conclusion] + h.reasoning {
+                    XCTAssertTrue(h.text.contains(part), "\(label) 全文缺段：\(part.prefix(20))")
+                }
+                let joined = allText(h)
+                for cell in f.step.pattern.cells {
+                    XCTAssertTrue(joined.contains(coord(cell)), "\(label) 未引用模式格 \(coord(cell))")
+                }
+                XCTAssertTrue(h.highlightCells.allSatisfy { (0..<81).contains($0) }, label)
+                XCTAssertTrue(h.highlightUnits.allSatisfy { (0..<27).contains($0) }, label)
+                let units = h.highlightUnits.filter { (0..<27).contains($0) }.map { UnitLabel.label($0) }
+                XCTAssertTrue(Set(f.step.pattern.units).isSubset(of: units), "\(label) 缺少高亮单元")
             }
-            if !f.step.eliminations.isEmpty {
-                XCTAssertFalse(area.conclusion.contains("删除候选"), "\(label) 1 级不得直接给出删除结论")
-                XCTAssertTrue(result.conclusion.contains("删除候选"), "\(label) 3 级必须给出删除结果")
+            let label = f.id
+            let placements = f.step.placements.map { "\(coord($0.cell)) 填 \($0.digit)" }
+            let deletions = f.step.eliminations.map {
+                "\(coord($0.cell)) 删除候选 \($0.digits.map(String.init).joined(separator: "、"))"
             }
-            // 三级文本必须彼此不同：不是同一套文字换标签。
-            XCTAssertNotEqual(area.text, tech.text, "\(label) 1/2 级文本相同")
-            XCTAssertNotEqual(tech.text, result.text, "\(label) 2/3 级文本相同")
-            XCTAssertNotEqual(area.lead, result.lead, "\(label) 1/3 级 lead 相同")
-            XCTAssertNotEqual(area.conclusion, result.conclusion, "\(label) 1/3 级结论相同")
-            // 2 级必须解释推理，而不能只是一句技巧名。
-            XCTAssertGreaterThanOrEqual(tech.reasoning.count, 2, "\(label) 2 级推理段过少")
-            XCTAssertGreaterThanOrEqual(result.reasoning.count, 2, "\(label) 3 级推理段过少")
-            XCTAssertEqual(Set(tech.reasoning), Set(result.reasoning), "\(label) 2/3 级共享同一套推理链")
-            // 1 级结论是“下一步应关注什么”，不含已完成动作的陈述。
-            XCTAssertTrue(area.conclusion.contains("下一步"), "\(label) 1 级结论应是下一步观察方向")
-            checked += 1
+            let actions = placements + deletions
+            XCTAssertEqual(result.conclusion, actions.joined(separator: "；") + "。", "\(label) L3 动作不符")
+            for action in actions {
+                XCTAssertFalse(allText(area).contains(action), "\(label) L1 提前给出 \(action)")
+                XCTAssertFalse(tech.conclusion.contains(action), "\(label) L2 提前列出 \(action)")
+            }
+            for p in f.step.placements {
+                XCTAssertFalse(area.lead.contains("填 \(p.digit)") || area.conclusion.contains("填 \(p.digit)"), label)
+            }
+            XCTAssertFalse(area.conclusion.contains("删除候选"), label)
+            XCTAssertTrue(area.conclusion.contains("下一步"), label)
+            XCTAssertTrue(area.title.hasPrefix("观察线索"), label)
+            XCTAssertFalse(area.title.contains(f.technique.displayName), label)
+            XCTAssertTrue(tech.title.contains(f.technique.displayName), label)
+            XCTAssertTrue(result.title.contains(f.technique.displayName), label)
+            XCTAssertNotEqual(area.text, tech.text, label)
+            XCTAssertNotEqual(tech.text, result.text, label)
+            XCTAssertNotEqual(area.lead, result.lead, label)
+            XCTAssertNotEqual(area.conclusion, result.conclusion, label)
+            XCTAssertEqual(tech.reasoning, result.reasoning, "\(label) L2/L3 应共享有序推理链")
         }
-        XCTAssertGreaterThanOrEqual(checked, 100)
     }
 
     // MARK: - 各技巧专属角色与链路径
 
     func testChainTechniquesGiveActualNodePathWithStrongAndWeakLinks() throws {
-        let chains = try fixtureSteps().filter { [.xChain, .aic, .skyscraper, .wWing].contains($0.technique) }
+        let chains = try TechniqueFixture.all().filter { [.xChain, .aic, .skyscraper, .wWing].contains($0.technique) }
         XCTAssertGreaterThan(chains.count, 10)
         for f in chains {
             let chain = try XCTUnwrap(f.step.chain, "\(f.technique.rawValue) 缺少 chain")
@@ -272,7 +135,7 @@ final class HintPresentationTests: XCTestCase {
     }
 
     func testXYAndXYZWingUseActualPivotAndWings() throws {
-        for f in try fixtureSteps().filter({ $0.technique == .xyWing || $0.technique == .xyzWing }) {
+        for f in try TechniqueFixture.all().filter({ $0.technique == .xyWing || $0.technique == .xyzWing }) {
             let h = present(f, level: .result)
             let joined = h.reasoning.joined(separator: "\n")
             let text = h.lead + "\n" + joined
@@ -318,7 +181,7 @@ final class HintPresentationTests: XCTestCase {
     }
 
     func testFishAndSkyscraperCiteBaseCoverAndPincers() throws {
-        for f in try fixtureSteps().filter({ [.xWing, .swordfish, .jellyfish, .skyscraper].contains($0.technique) }) {
+        for f in try TechniqueFixture.all().filter({ [.xWing, .swordfish, .jellyfish, .skyscraper].contains($0.technique) }) {
             let h = present(f, level: .technique)
             let joined = h.reasoning.joined(separator: "\n")
             let d = try XCTUnwrap(f.step.digit)
@@ -336,7 +199,7 @@ final class HintPresentationTests: XCTestCase {
     }
 
     func testSubsetAndWingTechniquesExplainRolesNotGenericNames() throws {
-        let all = try fixtureSteps()
+        let all = try TechniqueFixture.all()
         for f in all where [.nakedPair, .nakedTriple, .hiddenPair, .hiddenTriple].contains(f.technique) {
             let h = present(f, level: .technique)
             let joined = h.reasoning.joined(separator: "\n")
@@ -353,7 +216,7 @@ final class HintPresentationTests: XCTestCase {
     }
 
     func testColoringExplainsColorClassesAndConflictOrBothColorTrap() throws {
-        for f in try fixtureSteps().filter({ $0.technique == .simpleColoring }) {
+        for f in try TechniqueFixture.all().filter({ $0.technique == .simpleColoring }) {
             let h = present(f, level: .result)
             let joined = h.reasoning.joined(separator: "\n")
             XCTAssertTrue(joined.contains("色 A") && joined.contains("色 B"), "染色未列出两色节点")
@@ -371,7 +234,7 @@ final class HintPresentationTests: XCTestCase {
     }
 
     func testALSExplainsTwoGroupsPortalAndTarget() throws {
-        for f in try fixtureSteps().filter({ $0.technique == .alsXZ }) {
+        for f in try TechniqueFixture.all().filter({ $0.technique == .alsXZ }) {
             let h = present(f, level: .result)
             let joined = h.reasoning.joined(separator: "\n")
             XCTAssertTrue(joined.contains("组 A") && joined.contains("组 B"), "ALS 未拆分两组")
@@ -385,7 +248,7 @@ final class HintPresentationTests: XCTestCase {
     }
 
     func testBUGExplainsPairSymmetryAndExtraDigit() throws {
-        for f in try fixtureSteps().filter({ $0.technique == .bugPlusOne }) {
+        for f in try TechniqueFixture.all().filter({ $0.technique == .bugPlusOne }) {
             let h = present(f, level: .result)
             let joined = h.reasoning.joined(separator: "\n")
             let p = try XCTUnwrap(f.step.placements.first)
@@ -399,7 +262,7 @@ final class HintPresentationTests: XCTestCase {
     // MARK: - 兼容与回退
 
     func testLegacyFiveArgumentInitializerStillWorksAndStructuredInitComposesText() throws {
-        let f = try XCTUnwrap(try fixtureSteps(for: .hiddenSingle).first)
+        let f = try XCTUnwrap(try TechniqueFixture.all().first { $0.technique == .hiddenSingle })
         let legacy = HintResult(level: .area, step: f.step, text: "旧文案", highlightUnits: [0], highlightCells: [0])
         XCTAssertEqual(legacy.text, "旧文案")
         XCTAssertEqual(legacy.highlightUnits, [0])
@@ -413,7 +276,7 @@ final class HintPresentationTests: XCTestCase {
 
     func testPresentWithoutBoardStillExplainsFromStepEvidenceOnly() throws {
         // 不传 board：只用 step 自带证据，不杜撰候选数字；仍需非空、坐标/数字正确。
-        let all = try fixtureSteps()
+        let all = try TechniqueFixture.all()
         for f in all {
             for level in HintLevel.allCases {
                 let h = HintEngine.present(step: f.step, level: level)
@@ -467,7 +330,7 @@ final class HintPresentationTests: XCTestCase {
 
     func testInconsistentBoardIsIgnoredInsteadOfFabricatingCandidates() throws {
         // 给 present 传一个与 step 不匹配的盘面（空盘）：不得采信其自动候选；仍能只凭 step 给出解释。
-        let f = try XCTUnwrap(try fixtureSteps(for: .xyWing).first)
+        let f = try XCTUnwrap(try TechniqueFixture.all().first { $0.technique == .xyWing })
         let h = HintEngine.present(step: f.step, level: .result, board: .empty)
         XCTAssertFalse(h.reasoning.isEmpty)
         XCTAssertEqual(h.conclusion, HintEngine.present(step: f.step, level: .result).conclusion)

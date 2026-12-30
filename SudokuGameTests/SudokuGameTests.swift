@@ -86,58 +86,30 @@ final class SudokuGameTests: XCTestCase {
         return obj["entries"] as! [[String: Any]]
     }
 
-    private func loadNormalizedExamples() throws -> [[String: Any]] {
-        let obj = try loadResource("technique-examples")
-        return obj["entries"] as! [[String: Any]]
-    }
-
-    func testEveryTechniqueHasAtLeastFiveKnownExamples() throws {
-        // PRD 05：每个技巧至少 5 个已知盘面/候选样例（规范化样例文件）
-        let entries = try loadNormalizedExamples()
-        let counts = Dictionary(grouping: entries) { $0["technique"] as! String }.mapValues { $0.count }
-        for t in Technique.allCases {
-            XCTAssertGreaterThanOrEqual(counts[t.rawValue] ?? 0, 5, "技巧 \(t.rawValue) 至少需要 5 个已知样例")
-        }
-    }
-
-    func testPatternVectorsFireExpectedTechniqueAndProgress() throws {
-        // 每条已知样例都必须被识别器命中并产生实际进展。
-        // 完整盘面样例（fullCandidateCells=true）走真实自动候选；构造样例用给定候选覆盖。
-        let entries = try loadNormalizedExamples()
-        var checked: [String: Int] = [:]
-        for e in entries {
-            let raw = e["technique"] as! String
-            let tech = try XCTUnwrap(Technique(rawValue: raw), "未知技巧 \(raw)")
-            let vals = (e["values"] as! [Int]).map { UInt8($0) }
-            var cand = [CellMask](repeating: 0, count: 81)
-            if (e["fullCandidateCells"] as? Bool) == true {
-                let base = Board(values: vals).candidates(addGivenDigit: false)
-                for c in 0..<81 where vals[c] == 0 && base[c] != 0 { cand[c] = base[c] }
-            } else {
-                let cmap = e["candidates"] as? [String: [Int]] ?? [:]
-                for (k, v) in cmap {
-                    let c = Int(k)!
-                    cand[c] = v.reduce(CellMask(0)) { $0 | SudokuConstants.bit($1) }
+    func testTechniqueExamplesEachProgressAndCoverEveryTechniqueAtLeastFiveTimes() throws {
+        var counts: [Technique: Int] = [:]
+        for fixture in try TechniqueFixture.all() {
+            var grid = fixture.grid
+            let step = fixture.step
+            for p in step.placements {
+                XCTAssertTrue(grid.place(p.digit, at: p.cell), "\(fixture.id) 无法落子 \(p)")
+            }
+            for e in step.eliminations {
+                XCTAssertFalse(e.digits.isEmpty, "\(fixture.id) 空删除动作")
+                for d in e.digits {
+                    XCTAssertTrue(grid.eliminate(d, at: e.cell), "\(fixture.id) 格 \(e.cell) 无候选 \(d)")
                 }
             }
-            let grid = CandidateGrid(values: vals, cand: cand)
-            let move = try XCTUnwrap(TechniqueFinder.find(tech, in: grid), "\(raw) 未在已知样例触发：\(vals.map(String.init).joined())")
-            var gg = grid
-            var changed = false
-            for p in move.placements { if gg.place(p.digit, at: p.cell) { changed = true } }
-            for e2 in move.eliminations {
-                var m = e2.mask
-                while m != 0 {
-                    let bit = m & (~m &+ 1); m &= m - 1
-                    if gg.eliminate(SudokuConstants.digit(bit), at: e2.cell) { changed = true }
-                }
+            guard grid != fixture.grid else {
+                XCTFail("\(fixture.id) 空步骤或未产生进展")
+                continue
             }
-            XCTAssertTrue(changed, "\(raw) 的步骤没有产生进展")
-            XCTAssertFalse(move.eliminations.isEmpty && move.placements.isEmpty, "\(raw) 空步骤")
-            checked[raw, default: 0] += 1
+            counts[fixture.technique, default: 0] += 1
         }
-        for t in Technique.allCases {
-            XCTAssertGreaterThanOrEqual(checked[t.rawValue] ?? 0, 5, "技巧 \(t.rawValue) 已知样例通过数不足 5")
+        // PRD 05：20 类各 ≥5，同时覆盖原来的总数 ≥100 和鱼、链、ALS 的单独门槛。
+        XCTAssertGreaterThanOrEqual(Technique.allCases.count, 20)
+        for technique in Technique.allCases {
+            XCTAssertGreaterThanOrEqual(counts[technique, default: 0], 5, "\(technique.rawValue) 有效样例不足 5")
         }
     }
 
