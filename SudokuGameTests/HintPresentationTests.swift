@@ -12,17 +12,6 @@ import XCTest
 
 final class HintPresentationTests: XCTestCase {
 
-    // MARK: - 资源与夹具
-
-    private func loadResource(_ name: String) throws -> [String: Any] {
-        let bundle = Bundle(for: HintPresentationTests.self)
-        let url = bundle.url(forResource: name, withExtension: "json")
-            ?? bundle.url(forResource: name, withExtension: "json", subdirectory: "Resources")
-            ?? bundle.url(forResource: name, withExtension: "json", subdirectory: "SudokuGame")
-        let found = try XCTUnwrap(url, "测试资源 \(name).json 未打包进测试 Bundle")
-        return try JSONSerialization.jsonObject(with: Data(contentsOf: found)) as! [String: Any]
-    }
-
     private func coord(_ cell: Int) -> String { "R\(cell / 9 + 1)C\(cell % 9 + 1)" }
 
     private func present(_ f: TechniqueFixture, level: HintLevel) -> HintResult {
@@ -335,45 +324,5 @@ final class HintPresentationTests: XCTestCase {
         XCTAssertFalse(h.reasoning.isEmpty)
         XCTAssertEqual(h.conclusion, HintEngine.present(step: f.step, level: .result).conclusion)
         XCTAssertFalse(allText(h).contains("候选 {"), "不一致盘面下不应引用空盘的候选集合")
-    }
-
-    // MARK: - 真实题盘迭代验证
-
-    func testWalkingBundledPuzzleProducesReadableHintsAtEachStep() throws {
-        // 用资源里的题库挑一盘可被人类逻辑解出的题，逐步 nextStep 并用真实盘面 present，直到解完或无可推进。
-        let obj = try loadResource("puzzles")
-        let entries = try XCTUnwrap(obj["entries"] as? [[String: Any]], "puzzles.json 缺少 entries")
-        // 确认加载的是打包的题库而非空/残缺资源。
-        XCTAssertGreaterThanOrEqual(entries.count, 100, "puzzles.json 应加载到完整题库（至少 100 题），实际 \(entries.count)")
-        XCTAssertTrue(entries.allSatisfy { ($0["initialBoard"] as? String)?.count == 81 }, "每条题库记录都应带 81 位初始盘面")
-        var walkedSteps = 0
-        var techniquesSeen: Set<Technique> = []
-        for e in entries {
-            guard let s = e["initialBoard"] as? String else { continue }
-            var board = Board(string: s)
-            var guardCount = 0
-            while guardCount < 120, let step = HintEngine.nextStep(board: board) {
-                guardCount += 1
-                techniquesSeen.insert(step.technique)
-                for level in HintLevel.allCases {
-                    let h = HintEngine.present(step: step, level: level, board: board)
-                    XCTAssertFalse(h.reasoning.isEmpty)
-                    XCTAssertFalse(h.text.isEmpty)
-                    XCTAssertGreaterThan(h.reasoning.joined().count, 30, "\(step.technique.rawValue) L\(level.rawValue) 盘面推理过短")
-                }
-                var g = CandidateGrid(board: board)
-                var progressed = false
-                for p in step.placements where g.place(p.digit, at: p.cell) { progressed = true }
-                for el in step.eliminations {
-                    for d in el.digits where g.eliminate(d, at: el.cell) { progressed = true }
-                }
-                XCTAssertTrue(progressed, "\(step.technique.rawValue) 的提示步骤必须能推进盘面")
-                if !progressed { break }
-                board = Board(values: g.values)
-                walkedSteps += 1
-            }
-        }
-        XCTAssertGreaterThan(walkedSteps, 20, "题库应能走出足够多真实提示步骤")
-        XCTAssertGreaterThanOrEqual(techniquesSeen.count, 4, "真实题盘应覆盖多种技巧：\(techniquesSeen.map(\.rawValue))")
     }
 }

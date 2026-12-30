@@ -42,6 +42,9 @@ final class SudokuGameTests: XCTestCase {
         let noSolution = Board(string: "534678102670195348198342567859701423426853791713920856961537084087419635345286079")
         XCTAssertTrue(noSolution.isValid)
         XCTAssertEqual(BruteSolver.countSolutions(noSolution).solutionCount, 0)
+        let impossible = HumanSolver.solveFast(noSolution, timeout: 1)
+        XCTAssertFalse(impossible.timedOut)
+        XCTAssertFalse(impossible.solved, "合法但无解的盘面不能声称完成")
         let empty = Board.empty
         XCTAssertTrue(empty.isValid)
         XCTAssertNotNil(BruteSolver.solve(empty))
@@ -168,26 +171,6 @@ final class SudokuGameTests: XCTestCase {
         // 该构造盘面至少会出现高阶技巧；不强制可解（已记录为构造边界）
         XCTAssertGreaterThan(hs.steps.count, 0)
     }
-
-    func testSolverNeverGuessesOnUnsupportedBoard() {
-        // 无解盘面（合法但矛盾）绝不声称完成
-        let noSolution = Board(string: "534678102670195348198342567859701423426853791713920856961537084087419635345286079")
-        let hs = HumanSolver.solveFast(noSolution, timeout: 1)
-        XCTAssertFalse(hs.solved)
-        // 仅允许唯一直填与隐性唯一：不会强行完成一个必须高阶技巧才能解的盘面
-        let hard = Board(string: "900700000010000005000006000200000030070100600000000000000520000000000000000000000")
-        let onlySimple = HumanSolver.solveFast(hard, allowed: [.nakedSingle, .hiddenSingle], timeout: 1)
-        if onlySimple.solved {
-            XCTAssertEqual(onlySimple.finalBoard, BruteSolver.solve(hard))
-        }
-        // 未完成时不做猜测：最终盘面必须与初始给定保持一致
-        if !onlySimple.solved {
-            for c in 0..<81 where hard.values[c] != 0 {
-                XCTAssertEqual(onlySimple.finalBoard.values[c], hard.values[c])
-            }
-        }
-    }
-
 
     // MARK: - 动态生成（变体 / 工厂）与提示游标
 

@@ -57,34 +57,58 @@ final class SolverSoundnessTests: XCTestCase {
         return progressed
     }
 
-    /// 对求解器完整输出做逐步核对，并在每一步后检查是否丢失真解候选。
-    private func assertSolutionPreserved(_ puzzle: Board, solution: Board, fast: Bool,
-                                         file: StaticString = #filePath, line: UInt = #line) -> HumanSolution {
-        let hs = fast ? HumanSolver.solveFast(puzzle, timeout: 5)
-                      : HumanSolver.solve(puzzle, timeout: 5)
+    private struct GridState: Hashable {
+        let values: [UInt8]
+        let masks: [CellMask]
+
+        init(_ grid: CandidateGrid) {
+            values = grid.values
+            masks = grid.cand
+        }
+    }
+
+    /// 重放现成轨迹，绝不从填数重新推导已删减的候选。停步时也返回实际终态供 finder 核对。
+    @discardableResult
+    private func replay(_ trace: HumanSolution, from puzzle: Board, solution: Board,
+                        context: String, checkHints: Bool = false) -> CandidateGrid {
         var grid = CandidateGrid(board: puzzle)
-        for (i, step) in hs.steps.enumerated() {
-            let progressed = apply(step, to: &grid, solution: solution, file: file, line: line)
-            XCTAssertTrue(progressed, "第 \(i) 步 \(step.technique.rawValue) 没有实际进展", file: file, line: line)
+        var seen: Set<GridState> = [GridState(grid)]
+        for (i, step) in trace.steps.enumerated() {
+            let label = "\(context) 第 \(i + 1) 步 \(step.technique.rawValue)"
+            if checkHints {
+                for level in HintLevel.allCases {
+                    let hint = HintEngine.present(step: step, level: level, grid: grid)
+                    XCTAssertEqual(hint.evidenceGrid, grid, "\(label) L\(level.rawValue) 候选不一致")
+                    XCTAssertFalse(hint.reasoning.isEmpty, "\(label) L\(level.rawValue) 缺推理")
+                    XCTAssertFalse(hint.text.isEmpty, "\(label) L\(level.rawValue) 缺正文")
+                }
+            }
+            let before = grid
+            let progressed = apply(step, to: &grid, solution: solution)
+            guard progressed, seen.insert(GridState(grid)).inserted else {
+                XCTFail("\(label) 没有进展或重复了已有盘面和候选")
+                break
+            }
+            if step.placements.isEmpty {
+                XCTAssertEqual(grid.values, before.values, label)
+                XCTAssertNotEqual(grid.cand, before.cand, "\(label) 纯删候选未改变掩码")
+            }
             for c in 0..<81 where grid.values[c] == 0 {
-                XCTAssertNotEqual(grid.cand[c], 0,
-                                  "第 \(i) 步 \(step.technique.rawValue) 后 R\(c / 9 + 1)C\(c % 9 + 1) 候选为空",
-                                  file: file, line: line)
+                XCTAssertNotEqual(grid.cand[c], 0, "\(label) 格 \(c) 候选为空")
                 XCTAssertNotEqual(grid.cand[c] & SudokuConstants.bit(Int(solution.values[c])), 0,
-                                  "第 \(i) 步 \(step.technique.rawValue) 后真解候选丢失 R\(c / 9 + 1)C\(c % 9 + 1)",
-                                  file: file, line: line)
+                                  "\(label) 格 \(c) 真解候选丢失")
             }
         }
-        if hs.solved {
-            XCTAssertEqual(hs.finalBoard, solution, "声称完成但盘面与唯一解不同", file: file, line: line)
+        XCTAssertEqual(trace.finalBoard.values, grid.values, "\(context) 终盘与逐步重放不符")
+        XCTAssertEqual(trace.solved, grid.unsolvedCells().isEmpty, context)
+        if trace.solved {
+            XCTAssertEqual(trace.finalBoard, solution, "\(context) 声称完成但不同于唯一解")
         } else {
-            // 未解出时也必须保持初始给定数字不被改写。
             for c in 0..<81 where puzzle.values[c] != 0 {
-                XCTAssertEqual(hs.finalBoard.values[c], puzzle.values[c],
-                               "未完成但改写了给定格 R\(c / 9 + 1)C\(c % 9 + 1)", file: file, line: line)
+                XCTAssertEqual(trace.finalBoard.values[c], puzzle.values[c], "\(context) 改写了给定格 \(c)")
             }
         }
-        return hs
+        return grid
     }
 
     // MARK: - 棋盘输入边界
@@ -130,7 +154,9 @@ final class SolverSoundnessTests: XCTestCase {
         let solution = try XCTUnwrap(proof.solution)
         XCTAssertTrue(game.prepareSolutionSteps())
         var reference = CandidateGrid(board: game.board)
+        var visited: Set<GridState> = []
         var counts: [String: Int] = [:]
+        var pureEliminations = 0
         var removed = 0
         for index in 1...150 where !game.isCompleted {
             let hint = try XCTUnwrap(game.requestHint(level: .technique), "第 \(index) 步停滞")
@@ -139,6 +165,9 @@ final class SolverSoundnessTests: XCTestCase {
             counts[step.technique.rawValue, default: 0] += 1
             let walk = try XCTUnwrap(HintWalkthrough(hint: hint, notes: game.notes), label)
             XCTAssertEqual(walk.grid, reference, label)
+            guard visited.insert(GridState(walk.grid)).inserted else {
+                return XCTFail("ext_001_001 \(label) 重复同一盘面与候选")
+            }
             let last = try XCTUnwrap(walk.frames.last)
             XCTAssertTrue(last.reveals, label)
             for frame in walk.frames {
@@ -178,12 +207,18 @@ final class SolverSoundnessTests: XCTestCase {
             }
             removed += deletions.count
             XCTAssertTrue(apply(step, to: &reference, solution: solution), label)
+            if step.placements.isEmpty {
+                pureEliminations += 1
+                XCTAssertEqual(reference.values, walk.grid.values, label)
+                XCTAssertNotEqual(reference.cand, walk.grid.cand, label)
+            }
             XCTAssertTrue(game.applyRevealedHint(hint), label)
             XCTAssertEqual(game.board.values, reference.values, label)
             for e in step.eliminations { XCTAssertEqual(game.notes[e.cell], reference.cand[e.cell], label) }
             XCTAssertEqual(game.hintsUsed, index)
         }
         print("全提示通关：\(game.hintsUsed) 步，删除 \(removed) 个候选，\(counts)")
+        XCTAssertGreaterThan(pureEliminations, 0, "ext_001_001 必须经历纯删候选步骤")
         XCTAssertNotNil(counts[Technique.aic.rawValue])
         XCTAssertTrue(game.isCompleted)
         XCTAssertEqual(game.board, solution)
@@ -198,8 +233,10 @@ final class SolverSoundnessTests: XCTestCase {
         XCTAssertEqual(count.solutionCount, 1)
         XCTAssertEqual(count.solution, expected)
 
-        let fast = assertSolutionPreserved(board, solution: expected, fast: true)
-        let progressive = assertSolutionPreserved(board, solution: expected, fast: false)
+        let fast = HumanSolver.solveFast(board, timeout: 5)
+        let progressive = HumanSolver.solve(board, timeout: 5)
+        replay(fast, from: board, solution: expected, context: "截图 fast")
+        replay(progressive, from: board, solution: expected, context: "截图 progressive")
         XCTAssertEqual(fast.finalBoard, progressive.finalBoard)
         XCTAssertGreaterThan(fast.steps.count, 0)
         // 该截图盘面当前合法推理会先推进到 16 步；若未来扩展技巧后能解出，
@@ -230,90 +267,68 @@ final class SolverSoundnessTests: XCTestCase {
         XCTAssertEqual(puzzles.count, 175)
         XCTAssertEqual(Set(puzzles.map(\.puzzleId)).count, puzzles.count)
         XCTAssertEqual(Set(puzzles.map(\.initialBoard)).count, puzzles.count)
-        var solvedFast = 0
         var solvedProgressive = 0
-        for p in puzzles {
-            let board = Board(string: p.initialBoard)
-            let solution = Board(string: p.solutionBoard)
-            XCTAssertTrue(board.isValid, "\(p.puzzleId) 初始盘面非法")
-            let proof = BruteSolver.countSolutions(board)
-            XCTAssertEqual(proof.solutionCount, 1)
-            XCTAssertEqual(proof.solution, solution)
-            XCTAssertTrue(solution.isComplete, "\(p.puzzleId) 答案盘面不完整")
-            let fast = assertSolutionPreserved(board, solution: solution, fast: true)
-            let slow = assertSolutionPreserved(board, solution: solution, fast: false)
-            if fast.solved { solvedFast += 1 }
-            if slow.solved { solvedProgressive += 1 }
-        }
-        // 修复后的题库应可由已实现纯逻辑解完；若个别题诚实停在无可用步骤，
-        // 也不允许以猜测或删真解的方式假装完成。
-        XCTAssertGreaterThanOrEqual(solvedFast, puzzles.count - 2)
-        XCTAssertGreaterThanOrEqual(solvedProgressive, puzzles.count - 2)
-    }
-
-    func testBundledPuzzleMetadataMatchesHumanSolver() throws {
-        let puzzles = try loadPuzzles()
-        XCTAssertFalse(puzzles.isEmpty, "内置题库不能为空")
-
+        var techniques: Set<Technique> = []
         for puzzle in puzzles {
-            let result = HumanSolver.solveFast(Board(string: puzzle.initialBoard), timeout: 5)
-            let context = "\(puzzle.puzzleId)"
+            let id = puzzle.puzzleId
+            XCTAssertEqual(puzzle.initialBoard.count, 81, id)
+            XCTAssertEqual(puzzle.solutionBoard.count, 81, id)
+            let board = Board(string: puzzle.initialBoard)
+            let solution = Board(string: puzzle.solutionBoard)
+            XCTAssertTrue(board.isValid, "\(id) 初始盘面非法")
+            let proof = BruteSolver.countSolutions(board, limit: 2)
+            XCTAssertEqual(proof.solutionCount, 1, id)
+            XCTAssertEqual(proof.solution, solution, id)
+            XCTAssertTrue(solution.isComplete, "\(id) 答案盘面不完整")
 
-            XCTAssertFalse(result.timedOut, "\(context) 元数据校验时求解超时")
-            XCTAssertTrue(result.solved, "\(context) 应能由 HumanSolver 完整解出")
-            XCTAssertEqual(puzzle.difficulty, result.difficulty,
-                           "\(context) difficulty 与 HumanSolver 评级不一致")
-            XCTAssertEqual(puzzle.maxTechnique, result.highestTechnique?.rawValue,
-                           "\(context) maxTechnique 与 HumanSolver 实际最高技巧不一致")
+            // fast：元数据合同要求全部解出，不能使用 progressive 的两题容差。
+            let fast = HumanSolver.solveFast(board, timeout: 5)
+            replay(fast, from: board, solution: solution, context: "\(id) fast", checkHints: true)
+            XCTAssertFalse(fast.timedOut, "\(id) fast 超时")
+            XCTAssertTrue(fast.solved, "\(id) fast 必须完整解出")
+            XCTAssertEqual(puzzle.difficulty, fast.difficulty, id)
+            XCTAssertEqual(puzzle.maxTechnique, fast.highestTechnique?.rawValue, id)
+            XCTAssertEqual(puzzle.score, fast.score, id)
+            let recorded = try XCTUnwrap(puzzle.techniques, "\(id) 缺少 techniques 元数据")
+            XCTAssertEqual(Set(recorded), Set(fast.techniqueCounts.keys), id)
+            techniques.formUnion(fast.steps.map(\.technique))
 
-            XCTAssertEqual(puzzle.score, result.score,
-                           "\(context) score 与 HumanSolver 实际评分不一致")
-
-            let recordedTechniques = try XCTUnwrap(puzzle.techniques,
-                                                   "\(context) 缺少 techniques 元数据")
-            XCTAssertEqual(Set(recordedTechniques), Set(result.techniqueCounts.keys),
-                           "\(context) techniques 与 HumanSolver 实际使用技巧不一致")
+            // progressive：独立求解和重放，最多两题确无可走步骤，不把超时当停步。
+            let progressive = HumanSolver.solve(board, timeout: 5)
+            let final = replay(progressive, from: board, solution: solution, context: "\(id) progressive")
+            XCTAssertFalse(progressive.timedOut, "\(id) progressive 超时")
+            if progressive.solved {
+                solvedProgressive += 1
+            } else {
+                for technique in Technique.allCases {
+                    XCTAssertNil(TechniqueFinder.find(technique, in: final), "\(id) 仍有 \(technique.rawValue)")
+                }
+            }
         }
+        XCTAssertGreaterThanOrEqual(solvedProgressive, puzzles.count - 2)
+        XCTAssertGreaterThanOrEqual(techniques.count, 4, "真实题盘应覆盖多种提示技巧")
     }
 
-    func testKnownFormerBadSkyscraperBankBoardIsSound() throws {
-        // 用户截图同源的 extreme 题（与截图盘面不同初始盘面，历史上由错误 SKYSCRAPER 触发坏步）
-        let puzzles = try loadPuzzles()
-        let matching = puzzles.filter {
-            $0.maxTechnique == "SKYSCRAPER" || $0.initialBoard.hasPrefix("000080001")
+    func testSinglesStopAtSkyscraperOnHard002005() throws {
+        let puzzle = try XCTUnwrap(loadPuzzles().first { $0.puzzleId == "hard_002_005" })
+        XCTAssertEqual(puzzle.maxTechnique, Technique.skyscraper.rawValue)
+        let board = Board(string: puzzle.initialBoard)
+        let proof = BruteSolver.countSolutions(board, limit: 2)
+        XCTAssertEqual(proof.solutionCount, 1)
+        let solution = try XCTUnwrap(proof.solution)
+        XCTAssertEqual(solution, Board(string: puzzle.solutionBoard))
+        let singles: Set<Technique> = [.nakedSingle, .hiddenSingle]
+        let trace = HumanSolver.solveFast(board, allowed: singles, timeout: 5)
+        XCTAssertFalse(trace.timedOut)
+        XCTAssertFalse(trace.solved, "只允许两种单数技巧必须停步")
+        XCTAssertFalse(trace.steps.isEmpty)
+        XCTAssertTrue(trace.steps.allSatisfy { singles.contains($0.technique) })
+        let final = replay(trace, from: board, solution: solution, context: puzzle.puzzleId)
+        XCTAssertFalse(final.unsolvedCells().isEmpty)
+        for technique in singles {
+            XCTAssertNil(TechniqueFinder.find(technique, in: final), "停步时仍可执行 \(technique.rawValue)")
         }
-        XCTAssertFalse(matching.isEmpty)
-        for p in matching {
-            let board = Board(string: p.initialBoard)
-            let solution = Board(string: p.solutionBoard)
-            _ = assertSolutionPreserved(board, solution: solution, fast: true)
-            _ = assertSolutionPreserved(board, solution: solution, fast: false)
-        }
-    }
-
-    func testDeadlockedBankPuzzlesStopHonestlyWithNoAvailableFinder() throws {
-        let puzzles = try loadPuzzles()
-        let hardPuzzle = try XCTUnwrap(puzzles.first { $0.difficulty == .hard && $0.maxTechnique == "SKYSCRAPER" } ?? puzzles.first)
-        let board = Board(string: hardPuzzle.initialBoard)
-        let solution = Board(string: hardPuzzle.solutionBoard)
-        let hs = assertSolutionPreserved(board, solution: solution, fast: true)
-        if !hs.solved {
-            // 未完成时：以模拟后的候选网格检查确实不存在任一已实现技巧（诚实停步）。
-            var grid = CandidateGrid(board: board)
-            for step in hs.steps {
-                for p in step.placements { grid.place(p.digit, at: p.cell) }
-                for e in step.eliminations { for d in e.digits { grid.eliminate(d, at: e.cell) } }
-            }
-            for t in Technique.allCases {
-                XCTAssertNil(TechniqueFinder.find(t, in: grid),
-                             "求解器称无可用步骤，但 \(t.rawValue) 仍有动作")
-            }
-            // 每一步都保留真解候选，因此“无步骤”不能是删掉解导致的假死锁。
-            for c in 0..<81 where grid.values[c] == 0 {
-                XCTAssertNotEqual(grid.cand[c] & SudokuConstants.bit(Int(solution.values[c])), 0,
-                                  "R\(c / 9 + 1)C\(c % 9 + 1) 的真解候选被删掉了")
-            }
-        }
+        XCTAssertNotNil(TechniqueFinder.find(.skyscraper, in: final), "应由未开放的摩天楼继续推进")
     }
 
     // MARK: - 构造候选盘面的 fuzz
