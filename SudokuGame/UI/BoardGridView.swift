@@ -31,55 +31,6 @@ public struct BoardGridView: View {
         self.interactive = interactive
     }
 
-    private var selectedValue: Int? {
-        guard let c = selectedCell else { return nil }
-        let v = Int(session.board.values[c])
-        return v == 0 ? nil : v
-    }
-
-    /// 高亮数字优先级：锁定数字 > 选中格里的数字 > 键盘上点选的数字。
-    private var highlightDigit: Int? {
-        guard hint == nil, !session.isCompleted, model.settings.digitHighlight != .off else { return nil }
-        return model.lockedDigit ?? selectedValue ?? selectedDigit
-    }
-
-    private var hintStage: Int { model.hintStage }
-
-    /// 第 3 步才展示要删掉的候选。
-    private var hintElimCells: [Int: [Int]] {
-        var result: [Int: [Int]] = [:]
-        guard let h = hint, hintStage >= 2 else { return result }
-        for e in h.step.eliminations { result[e.cell] = e.digits }
-        return result
-    }
-
-    /// 提示「落子」目标格，仅第 3 步展示结论。
-    private var hintPlacementCells: Set<Int> {
-        guard let h = hint, hintStage >= 2 else { return [] }
-        return Set(h.step.placements.map(\.cell))
-    }
-
-    /// 提示高亮的行 / 列 / 宫。
-    private var hintUnitCells: Set<Int> {
-        var result = Set<Int>()
-        guard let h = hint else { return result }
-        for u in h.highlightUnits where u >= 0 && u < SudokuConstants.units.count {
-            result.formUnion(SudokuConstants.units[u])
-        }
-        for label in h.step.pattern.units {
-            guard let first = label.first, let n = Int(label.dropFirst()), (1...9).contains(n) else { continue }
-            switch first {
-            case "R": result.formUnion(SudokuConstants.units[n - 1])
-            case "C": result.formUnion(SudokuConstants.units[9 + n - 1])
-            case "B": result.formUnion(SudokuConstants.units[18 + n - 1])
-            default: break
-            }
-        }
-        // 没有区域信息的技巧，第 1 步退回到关键格。
-        if result.isEmpty { result.formUnion(h.step.pattern.cells) }
-        return result
-    }
-
     private var walkthrough: HintWalkthrough? {
         hint.flatMap { HintWalkthrough(hint: $0, notes: session.notes) }
     }
@@ -88,6 +39,12 @@ public struct BoardGridView: View {
         let walk = walkthrough
         // 需要保持明亮的格子：相关区域 + 已点亮的证据
         let lit = walk.map { $0.lit(model.hintLinks) }
+        let highlights = BoardHighlights(session: session, selectedCell: selectedCell, selectedDigit: selectedDigit,
+                                         lockedDigit: model.lockedDigit, style: model.settings.digitHighlight,
+                                         hint: hint, stage: model.hintStage, lit: lit)
+        let notesMode = model.inputMode == .notes
+        let animate = model.animationsActive
+        let actions = model
         return GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             let gap: CGFloat = 0
@@ -100,7 +57,10 @@ public struct BoardGridView: View {
                         HStack(spacing: 0) {
                             ForEach(0..<9, id: \.self) { c in
                                 let cell = r * 9 + c
-                                cellView(cell, size: cellSize, lit: lit)
+                                let state = highlights.cell(cell, in: session, conflict: conflicts.contains(cell),
+                                                            interactive: interactive, notesMode: notesMode)
+                                BoardCellView(state: state, size: cellSize, animate: animate, actions: actions)
+                                    .equatable()
                                     .frame(width: cellSize, height: cellSize)
                             }
                         }
@@ -110,12 +70,12 @@ public struct BoardGridView: View {
                 gridLines(side: side, cellSize: cellSize)
                 if let walk {
                     HintWalkthroughOverlay(walk: walk, frame: walk.frame(model.hintLinks),
-                                       cellSize: cellSize, side: side, animate: model.animationsActive)
+                                       cellSize: cellSize, side: side, animate: animate)
                         .id(hint?.step.pattern.cells)
                         .accessibilityHidden(true)
                 } else if let h = hint {
-                    HintOverlay(hint: h, stage: hintStage, cellSize: cellSize, side: side,
-                                animate: model.animationsActive, links: model.hintLinks)
+                    HintOverlay(hint: h, stage: model.hintStage, cellSize: cellSize, side: side,
+                                animate: animate, links: model.hintLinks)
                         .accessibilityHidden(true)
                 }
                 if session.isCompleted, let wave = model.celebration {
@@ -123,7 +83,7 @@ public struct BoardGridView: View {
                         .id(wave.id)
                         .frame(width: side, height: side)
                         .accessibilityHidden(true)
-                } else if model.animationsActive && !session.isCompleted {
+                } else if animate && !session.isCompleted {
                     CelebrationLayer(latest: model.celebration, values: session.board.values, cellSize: cellSize)
                         .frame(width: side, height: side)
                         .accessibilityHidden(true)
@@ -144,121 +104,6 @@ public struct BoardGridView: View {
             )
         }
         .aspectRatio(1, contentMode: .fit)
-    }
-
-    @ViewBuilder
-    private func cellView(_ cell: Int, size: CGFloat, lit: Set<Int>?) -> some View {
-        let value = Int(session.board.values[cell])
-        let given = session.initialBoard.values[cell] != 0
-        // 提示和锁号各有独立高亮，不叠加选中格或同行列宫底色。
-        let focused = hint == nil && !session.isCompleted && model.lockedDigit == nil
-        let peer = focused && isPeer(cell)
-        let isSelected = focused && interactive && selectedCell == cell
-        let isError = conflicts.contains(cell) || session.isWrong(cell)
-        let style = model.settings.digitHighlight
-        let sameDigit = !isError && !isSelected && value == highlightDigit
-        let notesMask = session.notes[cell]
-        let hintUnit = lit?.contains(cell) ?? hintUnitCells.contains(cell)
-        let isPlacement = hintPlacementCells.contains(cell)
-        let elims = hintElimCells[cell] ?? []
-        let digitColor: Color = if isSelected {
-            isError ? palette.onAccent : palette.onSelected
-        } else if isError && !given {
-            palette.wrong
-        } else if sameDigit {
-            palette.onSameDigit
-        } else {
-            given ? palette.given : palette.entry
-        }
-
-        ZStack {
-            Rectangle()
-                .fill(background(peer: peer, sameDigit: sameDigit && style == .fill, unit: hintUnit, error: isError,
-                                 soft: lit != nil))
-            if sameDigit && style == .disc {
-                Circle().fill(palette.sameDigitFill).padding(2)
-            }
-            // 选中格使用独立于按钮强调色的底色，另加内框区分。
-            if isSelected {
-                Rectangle()
-                    .fill(isError ? palette.wrong : palette.selectedFill)
-            }
-            if value != 0 {
-                Text("\(value)")
-                    .font(.system(size: size * 0.62, weight: given ? .bold : .medium, design: .rounded))
-                    .foregroundStyle(digitColor)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-            } else if notesMask != 0 || !elims.isEmpty {
-                NoteGridView(mask: notesMask, size: size, highlight: highlightDigit, eliminations: elims,
-                             palette: palette, selected: isSelected)
-            }
-        }
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: 4)
-                    .strokeBorder(isError ? palette.onAccent : palette.selectedBorder, lineWidth: 1.5)
-                    .padding(2)
-            } else if isPlacement || !elims.isEmpty {
-                Rectangle().strokeBorder(palette.textPrimary, style: StrokeStyle(lineWidth: 2, dash: [4, 2])).padding(2)
-            } else if sameDigit && style == .outline {
-                Circle().strokeBorder(palette.sameDigitStroke, lineWidth: 1.5).padding(3)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if isError {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .font(.system(size: size * 0.28, weight: .bold))
-                    .foregroundStyle(isSelected ? palette.onAccent : palette.wrong)
-                    .padding(2)
-            }
-        }
-        // 选中不做过渡，点到哪亮到哪；只有填数 / 擦除有极短的缩放
-        .animation(model.animationsActive ? .easeOut(duration: 0.1) : nil, value: value)
-        // 提示时压暗无关格
-        .overlay {
-            Rectangle().fill(palette.background)
-                .opacity(hint != nil && !hintUnit && !isPlacement && elims.isEmpty ? 0.68 : 0)
-                .allowsHitTesting(false)
-        }
-        .animation(model.animationsActive ? .easeInOut(duration: 0.35) : nil, value: hint != nil)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            guard interactive else { return }
-            model.tapCell(cell)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel(cell: cell, value: value, given: given, mask: notesMask,
-                                                placement: isPlacement, eliminations: elims))
-        .accessibilityAddTraits(interactive ? .isButton : [])
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(cellState(error: isError, conflict: conflicts.contains(cell), hintUnit: hintUnit))
-        .accessibilityAction { if interactive { model.tapCell(cell) } }
-        .accessibilityIdentifier("cell_\(cell)")
-    }
-
-    private func cellState(error: Bool, conflict: Bool, hintUnit: Bool) -> String {
-        var states: [String] = []
-        if error { states.append(conflict ? "数字冲突" : "填错") }
-        if hintUnit { states.append("提示区域") }
-        if let locked = model.lockedDigit { states.append("已锁定数字 \(locked)") }
-        if model.inputMode == .notes { states.append("笔记模式") }
-        return states.joined(separator: "，")
-    }
-
-    private func background(peer: Bool, sameDigit: Bool, unit: Bool, error: Bool, soft: Bool) -> Color {
-        if error { return palette.wrongFill }
-        if sameDigit { return palette.sameDigitFill }
-        if unit { return soft ? palette.hint.opacity(0.10) : palette.hintUnitFill }
-        if peer { return palette.peerFill }
-        return .clear
-    }
-
-    private func isPeer(_ cell: Int) -> Bool {
-        guard let sel = selectedCell else { return false }
-        if sel == cell { return false }
-        return sel / 9 == cell / 9 || sel % 9 == cell % 9 || SudokuConstants.boxIndex(sel) == SudokuConstants.boxIndex(cell)
     }
 
     private var strongLine: Color {
@@ -284,24 +129,101 @@ public struct BoardGridView: View {
         .frame(width: side, height: side)
         .allowsHitTesting(false)
     }
+}
 
-    private func accessibilityLabel(cell: Int, value: Int, given: Bool, mask: CellMask,
-                                    placement: Bool, eliminations: [Int]) -> String {
-        let r = cell / 9 + 1, c = cell % 9 + 1
-        let suffix: String
-        if value != 0 {
-            suffix = given ? "给定数字 \(value)" : "已填数字 \(value)"
-        } else if mask != 0 {
-            suffix = "笔记 " + SudokuConstants.digits(mask).map(String.init).joined(separator: " ")
+/// 主题由环境独立驱动；模型仅用于转发点击，不能在格内订阅整局变化。
+private struct BoardCellView: View, Equatable {
+    @Environment(\.palette) private var palette
+    let state: BoardCellState
+    let size: CGFloat
+    let animate: Bool
+    let actions: AppModel
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.state == rhs.state && lhs.size == rhs.size && lhs.animate == rhs.animate && lhs.actions === rhs.actions
+    }
+
+    var body: some View {
+        let digitColor: Color = if state.selected {
+            state.error ? palette.onAccent : palette.onSelected
+        } else if state.error && !state.given {
+            palette.wrong
+        } else if state.match != .off {
+            palette.onSameDigit
         } else {
-            suffix = "空"
+            state.given ? palette.given : palette.entry
         }
-        var hintSuffix = ""
-        if placement, let p = hint?.step.placements.first(where: { $0.cell == cell }) {
-            hintSuffix = "，提示填 \(p.digit)"
-        } else if !eliminations.isEmpty {
-            hintSuffix = "，提示删除候选 " + eliminations.map(String.init).joined(separator: " ")
+
+        ZStack {
+            Rectangle()
+                .fill(background)
+            if state.match == .disc {
+                Circle().fill(palette.sameDigitFill).padding(2)
+            }
+            // 选中格使用独立于按钮强调色的底色，另加内框区分。
+            if state.selected {
+                Rectangle()
+                    .fill(state.error ? palette.wrong : palette.selectedFill)
+            }
+            if state.value != 0 {
+                Text("\(state.value)")
+                    .font(.system(size: size * 0.62, weight: state.given ? .bold : .medium, design: .rounded))
+                    .foregroundStyle(digitColor)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            } else if state.mask != 0 || !state.eliminations.isEmpty {
+                NoteGridView(mask: state.mask, size: size, highlight: state.noteMatch, eliminations: state.eliminations,
+                             palette: palette, selected: state.selected)
+            }
         }
-        return "第\(r)行第\(c)列，\(suffix)\(hintSuffix)"
+        .overlay {
+            if state.selected {
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(state.error ? palette.onAccent : palette.selectedBorder, lineWidth: 1.5)
+                    .padding(2)
+            } else if state.placement != nil || !state.eliminations.isEmpty {
+                Rectangle().strokeBorder(palette.textPrimary, style: StrokeStyle(lineWidth: 2, dash: [4, 2])).padding(2)
+            } else if state.match == .outline {
+                Circle().strokeBorder(palette.sameDigitStroke, lineWidth: 1.5).padding(3)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if state.error {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.system(size: size * 0.28, weight: .bold))
+                    .foregroundStyle(state.selected ? palette.onAccent : palette.wrong)
+                    .padding(2)
+            }
+        }
+        // 选中不做过渡，点到哪亮到哪；只有填数 / 擦除有极短的缩放
+        .animation(animate ? .easeOut(duration: 0.1) : nil, value: state.value)
+        // 提示时压暗无关格
+        .overlay {
+            Rectangle().fill(palette.background)
+                .opacity(state.showingHint && !state.hintUnit && state.placement == nil && state.eliminations.isEmpty ? 0.68 : 0)
+                .allowsHitTesting(false)
+        }
+        .animation(animate ? .easeInOut(duration: 0.35) : nil, value: state.showingHint)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard state.interactive else { return }
+            actions.tapCell(state.index)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state.accessibilityLabel)
+        .accessibilityAddTraits(state.interactive ? .isButton : [])
+        .accessibilityAddTraits(state.selected ? .isSelected : [])
+        .accessibilityValue(state.accessibilityValue)
+        .accessibilityAction { if state.interactive { actions.tapCell(state.index) } }
+        .accessibilityIdentifier("cell_\(state.index)")
+    }
+
+    private var background: Color {
+        if state.error { return palette.wrongFill }
+        if state.match == .fill { return palette.sameDigitFill }
+        if state.hintUnit { return state.soft ? palette.hint.opacity(0.10) : palette.hintUnitFill }
+        if state.peer { return palette.peerFill }
+        return .clear
     }
 }
