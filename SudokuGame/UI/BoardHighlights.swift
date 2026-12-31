@@ -49,16 +49,15 @@ struct BoardHighlights {
         let value = Int(session.board.values[index])
         let selected = interactive && index == focus
         let error = conflict || session.isWrong(index)
-        let mask = session.notes[index]
+        let mask = value == 0 ? session.notes[index] : 0
         let matches = !selected && !error && value == digit
-        let noteMatch = digit.flatMap { d in
-            value == 0 && (1...9).contains(d) && mask & SudokuConstants.bit(d) != 0 ? d : nil
-        }
+        let removed = eliminations[index] ?? []
+        let notes = NoteLayout(mask: mask, highlight: digit, eliminations: removed)
         return BoardCellState(index: index, value: value, given: session.initialBoard.values[index] != 0,
-                              mask: mask, selected: selected, peer: isPeer(index), error: error,
-                              conflict: conflict, match: matches ? style : .off, noteMatch: noteMatch,
+                              notes: notes, selected: selected, peer: isPeer(index), error: error,
+                              conflict: conflict, match: matches ? style : .off,
                               showingHint: showingHint, hintUnit: units.contains(index), soft: soft,
-                              placement: placements[index], eliminations: eliminations[index] ?? [],
+                              placement: placements[index], eliminations: removed,
                               lockedDigit: lockedDigit, notesMode: notesMode, interactive: interactive)
     }
 
@@ -73,13 +72,12 @@ struct BoardCellState: Equatable {
     let index: Int
     let value: Int
     let given: Bool
-    let mask: CellMask
+    let notes: NoteLayout
     let selected: Bool
     let peer: Bool
     let error: Bool
     let conflict: Bool
     let match: DigitHighlight
-    let noteMatch: Int?
     let showingHint: Bool
     let hintUnit: Bool
     let soft: Bool
@@ -94,8 +92,8 @@ struct BoardCellState: Equatable {
         let suffix: String
         if value != 0 {
             suffix = given ? "给定数字 \(value)" : "已填数字 \(value)"
-        } else if mask != 0 {
-            suffix = "笔记 " + SudokuConstants.digits(mask).map(String.init).joined(separator: " ")
+        } else if notes.mask != 0 {
+            suffix = "笔记 " + SudokuConstants.digits(notes.mask).map(String.init).joined(separator: " ")
         } else {
             suffix = "空"
         }

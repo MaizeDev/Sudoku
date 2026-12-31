@@ -172,9 +172,9 @@ private struct BoardCellView: View, Equatable {
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
-            } else if state.mask != 0 || !state.eliminations.isEmpty {
-                NoteGridView(mask: state.mask, size: size, highlight: state.noteMatch, eliminations: state.eliminations,
-                             palette: palette, selected: state.selected)
+            } else if state.notes.visible != 0 {
+                NoteGridView(layout: state.notes, size: size, selected: state.selected)
+                    .equatable()
             }
         }
         .overlay {

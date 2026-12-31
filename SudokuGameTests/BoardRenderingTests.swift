@@ -2,6 +2,20 @@ import XCTest
 @testable import SudokuGame
 
 final class BoardRenderingTests: StateTestCase {
+    func testNoteLayoutKeepsFixedSlotsAndShowsEliminationsEvenWithoutNotes() {
+        let mask = SudokuConstants.bit(2) | SudokuConstants.bit(9)
+        let layout = NoteLayout(mask: mask, highlight: 9, eliminations: [0, 3, 9, 10])
+        XCTAssertEqual(SudokuConstants.digits(layout.visible), [2, 3, 9])
+        XCTAssertEqual(SudokuConstants.digits(layout.eliminated), [3, 9])
+        XCTAssertNil(layout.highlight)
+        XCTAssertEqual(NoteLayout(mask: mask, highlight: 2, eliminations: []).highlight, 2)
+        XCTAssertEqual(NoteLayout(mask: 0, highlight: nil, eliminations: [5]).visible, SudokuConstants.bit(5))
+        XCTAssertEqual(NoteLayout.center(1, side: 42, step: 13, rightToLeft: false), CGPoint(x: 8, y: 8))
+        XCTAssertEqual(NoteLayout.center(5, side: 42, step: 13, rightToLeft: false), CGPoint(x: 21, y: 21))
+        XCTAssertEqual(NoteLayout.center(9, side: 42, step: 13, rightToLeft: false), CGPoint(x: 34, y: 34))
+        XCTAssertEqual(NoteLayout.center(9, side: 42, step: 13, rightToLeft: true), CGPoint(x: 8, y: 34))
+    }
+
     func testAutoNotesSelectionOnlyChangesAffectedCells() {
         var session = GameSession(puzzle: samplePuzzle())
         session.autoNotes(behavior: .overwrite)
@@ -27,11 +41,11 @@ final class BoardRenderingTests: StateTestCase {
                                              lockedDigit: lock, style: style, hint: nil, stage: 0, lit: nil)
             return highlights.cell(index, in: session, conflict: conflict, interactive: true, notesMode: true)
         }
-        XCTAssertEqual(cell(0).noteMatch, 9)
-        XCTAssertEqual(cell(0, selection: 2).noteMatch, 4)
-        XCTAssertEqual(cell(0, lock: 4).noteMatch, 4)
-        XCTAssertNil(cell(0, lock: 6).noteMatch)
-        XCTAssertNil(cell(0, style: .off).noteMatch)
+        XCTAssertEqual(cell(0).notes.highlight, 9)
+        XCTAssertEqual(cell(0, selection: 2).notes.highlight, 4)
+        XCTAssertEqual(cell(0, lock: 4).notes.highlight, 4)
+        XCTAssertNil(cell(0, lock: 6).notes.highlight)
+        XCTAssertNil(cell(0, style: .off).notes.highlight)
         XCTAssertFalse(cell(0, lock: 4).peer)
         XCTAssertFalse(cell(1, lock: 4).selected)
         XCTAssertEqual(cell(0, lock: 4).accessibilityLabel, "第1行第1列，笔记 4 9")
@@ -41,7 +55,7 @@ final class BoardRenderingTests: StateTestCase {
         XCTAssertEqual(cell(1, lock: 9, conflict: true).match, .off)
         XCTAssertEqual(cell(1, conflict: true).accessibilityValue, "数字冲突，笔记模式")
         session.isCompleted = true
-        XCTAssertNil(cell(0).noteMatch)
+        XCTAssertNil(cell(0).notes.highlight)
         XCTAssertFalse(cell(1).selected)
     }
 
