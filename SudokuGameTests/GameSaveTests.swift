@@ -1,5 +1,4 @@
 import XCTest
-import SwiftUI
 @testable import SudokuGame
 
 final class GameSaveTests: StateTestCase {
@@ -25,7 +24,7 @@ final class GameSaveTests: StateTestCase {
             let bytes = try JSONEncoder().encode(data)
             store.set(bytes, forKey: StoreKeys.save)
             repo.saveRecentPuzzleIds(["test"])
-            let model = AppModel(repository: repo, bank: .empty, startTimer: false)
+            let model = makeModel(repository: repo, bank: .empty)
             XCTAssertNil(model.session)
             XCTAssertNil(model.activeSave)
             XCTAssertNotNil(model.recoveryNotice)

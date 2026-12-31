@@ -63,7 +63,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testLockDigitEntersDigitFirstAndContinuousFillingKeepsLock() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         // 先选一个单元格（cellFirst）。
         model.selectCell(0)
@@ -92,7 +92,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testLockDigitAutoUnlocksWhenDigitCompleted() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         // 数字 4 共 8 个空位，全部填入后 completedDigits 含 4，应自动解锁。
         let fourEmpty = [0, 26, 31, 43, 46, 57, 69, 74]
@@ -136,7 +136,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testLockedNumberStrokeSkipsFilledCellsAndStopsAtFirstMistake() throws {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.selectCell(26)
         model.selectDigit(8) // 预先留一个错数；滑过不能改，单点仍可以。
@@ -163,7 +163,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testLockedNoteStrokeUsesFirstEditableCellAndPreservesOtherNotes() throws {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.toggleNotesMode()
         model.selectCell(0)
@@ -194,7 +194,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testLockedStrokeInvalidationDoesNotResumeOnSameTouch() throws {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         XCTAssertNil(model.beginLockedStroke())
         model.lockDigit(4)
@@ -224,7 +224,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testLockedStrokeKeepsGoingThroughTimerUpdatesButStopsOnAutoUnlock() throws {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.lockDigit(4)
         for cell in [0, 26, 31, 43, 46, 57] { model.selectCell(cell) }
@@ -242,7 +242,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testSelectDigitSameKeyUnlocksDifferentKeySwitchesLock() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.lockDigit(4)
         let boardBefore = model.session?.board.string
@@ -275,7 +275,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testHapticsOnlyForTapsMistakesAndNewLocks() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         var events: [HapticEvent] = []
         model.hapticHandler = { events.append($0) }
         model.startNewGame(difficulty: .easy)
@@ -310,7 +310,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testMistakeLimitOnlyControlsBlockingNotFeedbackOrCounting() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         XCTAssertEqual(model.mistakeLimit, 3)
         model.selectCell(0)
@@ -336,7 +336,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testAutoNotesRespectsPreferenceAndUndoesAsOneStep() throws {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.selectCell(0)
         model.toggleNotesMode()
@@ -361,7 +361,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testUnlockWhileTakingNotesRestoresCellFirstWithoutStickyKeys() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.lockDigit(1)
         model.toggleNotesMode()
@@ -384,7 +384,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testKeyboardDigitUsesCurrentModeUnlessShiftIsHeld() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.selectCell(0)
         model.inputKeyboardDigit(5, asNote: true)
@@ -403,7 +403,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testKeyboardNotesPreserveDigitSelectionAndLock() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.toggleDigitFirstMode()
         model.inputKeyboardDigit(4, asNote: false)
@@ -429,7 +429,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testKeyboardNotesRespectPauseAndMistakeLimit() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.selectCell(0)
         model.pause()
@@ -455,7 +455,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testNotesPreserveExplicitDigitFirstAndStillActiveLock() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.toggleDigitFirstMode()
         model.toggleNotesMode()
@@ -473,9 +473,9 @@ final class GameInputTests: StateTestCase {
     }
 
     @MainActor
-    func testLockClearedByNotesModeRestartAbandonNewGameCompletion() async {
+    func testLockClearedByNotesModeRestartAbandonNewGameCompletion() {
         // toggleNotesMode 保留锁（笔记模式可连续记同一数字），toggleDigitFirstMode 清锁。
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         model.lockDigit(4)
         model.toggleNotesMode()
@@ -513,7 +513,7 @@ final class GameInputTests: StateTestCase {
         XCTAssertNil(model.session)
 
         // 笔记模式下锁定数字：仍留在 notes。
-        let model2 = makeModel(startTimer: false)
+        let model2 = makeModel()
         model2.startNewGame(difficulty: .easy)
         model2.toggleNotesMode()
         XCTAssertEqual(model2.inputMode, .notes)
@@ -525,7 +525,7 @@ final class GameInputTests: StateTestCase {
 
     @MainActor
     func testLockAutoUnlocksAfterUndoWhenDigitNoLongerComplete() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         // 填完数字 1 的 7 个空位：5, 17, 18, 30, 42, 47, 61。
         let onesEmpty = [5, 17, 18, 30, 42, 47, 61]

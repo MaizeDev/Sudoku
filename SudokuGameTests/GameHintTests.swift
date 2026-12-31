@@ -1,5 +1,4 @@
 import XCTest
-import SwiftUI
 @testable import SudokuGame
 
 final class GameHintTests: StateTestCase {
@@ -45,7 +44,7 @@ final class GameHintTests: StateTestCase {
 
     @MainActor
     func testHintCardNeverSchedulesAutoDismissal() throws {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.session = GameSession(puzzle: samplePuzzle())
         var scheduled: [(delay: Duration, dismiss: @MainActor () -> Void)] = []
         model.scheduleBannerDismissal = { delay, dismiss in
@@ -75,7 +74,7 @@ final class GameHintTests: StateTestCase {
 
     @MainActor
     func testHintCardReplacedByNewRequestAndClearedByBoardInput() throws {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.session = GameSession(puzzle: samplePuzzle())
         model.requestHint(.area)
         let first = try XCTUnwrap(model.activeHint)
@@ -95,7 +94,7 @@ final class GameHintTests: StateTestCase {
 
     @MainActor
     func testApplyingStaleRevealHintOnlyDismissesCard() {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         model.startNewGame(difficulty: .easy)
         guard let session = model.session else {
             return XCTFail("应创建对局")
@@ -135,7 +134,7 @@ final class GameHintTests: StateTestCase {
             puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
             let repository = LocalRepository(store: MemoryStore())
             let bank = PuzzleBank(puzzles: [puzzle])
-            let model = AppModel(repository: repository, bank: bank, startTimer: false)
+            let model = makeModel(repository: repository, bank: bank)
             model.settings.hintLimit = 3 // 模拟保留旧版的每局 3 次设置。
             if mode == .daily {
                 model.startDailyGame(dateKey: DateKey.adding(days: -1, to: model.todayKey), difficulty: .easy)
@@ -149,7 +148,7 @@ final class GameHintTests: StateTestCase {
             model.handleBackground()
             XCTAssertEqual(model.activeSave?.hintsUsed, 3)
 
-            let restored = AppModel(repository: repository, bank: bank, startTimer: false)
+            let restored = makeModel(repository: repository, bank: bank)
             restored.resume()
             let before = try XCTUnwrap(restored.session)
             XCTAssertEqual(before.mode, mode)

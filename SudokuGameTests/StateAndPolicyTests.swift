@@ -12,17 +12,16 @@ class StateTestCase: XCTestCase {
                initialBoard: Self.initialBoard, solutionBoard: Self.solutionBoard)
     }
 
+    /// 不让普通状态用例暗中启动生成器、提示求解器或短消息定时任务。
     @MainActor
-    func makeModel(startTimer: Bool = true, suiteName: String? = nil) -> AppModel {
-        let store: KeyValueStore
-        if let suiteName, let d = UserDefaults(suiteName: suiteName) {
-            d.removePersistentDomain(forName: suiteName)
-            store = UserDefaultsStore(suiteName: suiteName)
-        } else {
-            store = MemoryStore()
-        }
-        let repo = LocalRepository(store: store)
-        let bank = PuzzleBank(puzzles: [samplePuzzle()])
-        return AppModel(repository: repo, bank: bank, startTimer: startTimer)
+    func makeModel(repository: LocalRepository = LocalRepository(store: MemoryStore()),
+                   bank: PuzzleBank? = nil, startTimer: Bool = false,
+                   monotonicNow: @escaping () -> TimeInterval = { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }) -> AppModel {
+        let model = AppModel(repository: repository, bank: bank ?? PuzzleBank(puzzles: [samplePuzzle()]),
+                             startTimer: startTimer, monotonicNow: monotonicNow)
+        model.generation.schedule = { _, _, _, _ in {} }
+        model.scheduleHintPreparation = { _, _ in nil }
+        model.scheduleBannerDismissal = { _, _ in nil }
+        return model
     }
 }

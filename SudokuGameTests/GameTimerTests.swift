@@ -1,5 +1,4 @@
 import XCTest
-import SwiftUI
 @testable import SudokuGame
 
 final class GameTimerTests: StateTestCase {
@@ -48,7 +47,7 @@ final class GameTimerTests: StateTestCase {
 
     @MainActor
     func testTimerPersistsEveryFiveSecondsAndNotEveryTick() async throws {
-        let model = makeModel(startTimer: false)
+        let model = makeModel()
         // startTimer:false 不创建真实 Timer，但 session 变更仍会走 scheduleTimer 幂等空转；
         // 这里直接验证模型构造与计时相关持久化不崩溃，并通过真实模型验证每 5 秒落盘节奏。
         XCTAssertFalse(model.isTimerRunning)
@@ -102,8 +101,8 @@ final class GameTimerTests: StateTestCase {
             var now = 100.0
             var puzzle = samplePuzzle()
             puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
-            let model = AppModel(repository: LocalRepository(store: MemoryStore()),
-                                 bank: PuzzleBank(puzzles: [puzzle]), monotonicNow: { now })
+            let model = makeModel(repository: LocalRepository(store: MemoryStore()),
+                                 bank: PuzzleBank(puzzles: [puzzle]), startTimer: true, monotonicNow: { now })
             model.startDailyGame(dateKey: model.todayKey, difficulty: .easy)
             now += 7.05
             if reveal { model.requestHint(.result) }

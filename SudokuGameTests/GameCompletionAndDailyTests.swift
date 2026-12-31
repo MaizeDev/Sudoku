@@ -1,5 +1,4 @@
 import XCTest
-import SwiftUI
 @testable import SudokuGame
 
 final class GameCompletionAndDailyTests: StateTestCase {
@@ -8,8 +7,7 @@ final class GameCompletionAndDailyTests: StateTestCase {
         for input in ["manual", "hint", "result", "noMotion"] {
             var puzzle = samplePuzzle()
             puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
-            let model = AppModel(repository: LocalRepository(store: MemoryStore()),
-                                 bank: PuzzleBank(puzzles: [puzzle]), startTimer: false)
+            let model = makeModel(bank: PuzzleBank(puzzles: [puzzle]))
             model.settings.reduceMotionFollowsSystem = false
             model.settings.animationsEnabled = input != "noMotion"
             model.hapticHandler = { _ in XCTFail("结算、正确填数和提示均不应振动") }
@@ -47,8 +45,7 @@ final class GameCompletionAndDailyTests: StateTestCase {
     func testFirstWinCreditsFinishDateAndKeepsFirstResult() throws {
         var puzzle = samplePuzzle()
         puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
-        let model = AppModel(repository: LocalRepository(store: MemoryStore()),
-                             bank: PuzzleBank(puzzles: [puzzle]), startTimer: false)
+        let model = makeModel(bank: PuzzleBank(puzzles: [puzzle]))
         model.startNewGame(difficulty: .easy)
         let game = try XCTUnwrap(model.session)
         let today = model.todayKey
@@ -73,8 +70,7 @@ final class GameCompletionAndDailyTests: StateTestCase {
     func testDailyCompletionReturnsToItsMonthAndCannotBeReplayed() {
         var puzzle = samplePuzzle()
         puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
-        let model = AppModel(repository: LocalRepository(store: MemoryStore()),
-                             bank: PuzzleBank(puzzles: [puzzle]), startTimer: false)
+        let model = makeModel(bank: PuzzleBank(puzzles: [puzzle]))
         let past = DateKey.adding(days: -32, to: model.todayKey)
         model.startDailyGame(dateKey: DateKey.adding(days: 1, to: model.todayKey), difficulty: .easy)
         XCTAssertNil(model.session)
@@ -87,7 +83,7 @@ final class GameCompletionAndDailyTests: StateTestCase {
         XCTAssertEqual(model.dailyStatus(for: past), .completed)
         XCTAssertEqual(model.currentStreak, 0)
         XCTAssertNil(model.dailyRecords[model.todayKey])
-        let restored = AppModel(repository: model.repository, bank: model.bank, startTimer: false)
+        let restored = makeModel(repository: model.repository, bank: model.bank)
         XCTAssertEqual(restored.dailyStatus(for: past), .completed)
         restored.startDailyGame(dateKey: past, difficulty: .easy)
         XCTAssertNil(restored.session)
@@ -101,7 +97,7 @@ final class GameCompletionAndDailyTests: StateTestCase {
         hard.puzzleId = "daily_hard"
         let bank = PuzzleBank(puzzles: [samplePuzzle(), hard])
         let repo = LocalRepository(store: MemoryStore())
-        let model = AppModel(repository: repo, bank: bank, startTimer: false)
+        let model = makeModel(repository: repo, bank: bank)
         let date = DateKey.adding(days: -1, to: model.todayKey)
         model.startDailyGame(dateKey: date, difficulty: .hard)
         XCTAssertNil(model.dailyLockedDifficulty(dateKey: date))
@@ -111,7 +107,7 @@ final class GameCompletionAndDailyTests: StateTestCase {
         model.handleBackground()
         XCTAssertEqual(model.dailyStatus(for: date), .inProgress)
         XCTAssertEqual(model.dailyLockedDifficulty(dateKey: date), .hard)
-        let restored = AppModel(repository: repo, bank: bank, startTimer: false)
+        let restored = makeModel(repository: repo, bank: bank)
         XCTAssertEqual(restored.dailyLockedDifficulty(dateKey: date), .hard)
         restored.startDailyGame(dateKey: date, difficulty: .easy)
         XCTAssertEqual(restored.session?.notes[0], SudokuConstants.bit(4))

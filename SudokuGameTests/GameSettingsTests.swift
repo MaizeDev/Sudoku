@@ -100,7 +100,7 @@ final class GameSettingsTests: StateTestCase {
     func testAppearanceChangesPersistAndResetRestoresDefaults() throws {
         let store = MemoryStore()
         let repo = LocalRepository(store: store)
-        let model = AppModel(repository: repo, bank: .empty, startTimer: false)
+        let model = makeModel(repository: repo, bank: .empty)
         let defaults = AppSettings()
         XCTAssertEqual(model.settings, defaults)
         model.settings.themeMode = .dark

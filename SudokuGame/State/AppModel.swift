@@ -804,6 +804,14 @@ public final class AppModel: ObservableObject {
         return s.mistakes >= limit
     }
     private var hintPreparation: Task<Void, Never>?
+    var scheduleHintPreparation: (Board, @escaping @MainActor @Sendable ([SolveStep]) -> Void) -> Task<Void, Never>? = {
+        initial, deliver in
+        Task.detached(priority: .utility) {
+            let result = HumanSolver.solveFast(initial)
+            guard result.solved, !Task.isCancelled else { return }
+            await deliver(result.steps)
+        }
+    }
 
     /// 只在进入对局后预热提示，不在启动或读取存档时阻塞主线程。
     /// 用户先请求提示时，GameSession 可直接从当前候选盘求下一步。
@@ -811,10 +819,8 @@ public final class AppModel: ObservableObject {
         hintPreparation?.cancel()
         guard let game = session, game.status == .playing, game.solutionSteps == nil else { return }
         let initial = game.initialBoard
-        hintPreparation = Task.detached(priority: .utility) { [weak self] in
-            let result = HumanSolver.solveFast(initial)
-            guard result.solved, !Task.isCancelled else { return }
-            await self?.cacheHints(result.steps, for: initial)
+        hintPreparation = scheduleHintPreparation(initial) { [weak self] steps in
+            self?.cacheHints(steps, for: initial)
         }
     }
 
