@@ -40,6 +40,42 @@ final class GameHintTests: StateTestCase {
         XCTAssertEqual(done.hintsUsed, 0)
     }
 
+    func testHintFallbackReusesProbeWithoutChangingPriorityOrSafety() throws {
+        var game = GameSession(puzzle: samplePuzzle())
+        let actual = try XCTUnwrap(game.requestHint(level: .technique)?.step)
+        var stale = actual
+        stale.score += 1
+        game.solutionSteps = [stale]
+        XCTAssertEqual(game.requestHint(level: .technique)?.step, actual)
+
+        var calls: [Technique] = []
+        let found = game.nextHintStep(cached: stale) { technique in
+            calls.append(technique)
+            return technique == actual.technique ? actual : nil
+        }
+        XCTAssertEqual(found, actual)
+        XCTAssertEqual(calls.filter { $0 == actual.technique }.count, 1)
+
+        var advanced = stale
+        advanced.technique = .alsXZ
+        var alternative = advanced
+        alternative.score += 1
+        XCTAssertEqual(game.nextHintStep(cached: advanced) { technique in
+            if technique == .alsXZ { return alternative }
+            return technique == actual.technique ? actual : nil
+        }, actual, "失配时仍优先选简单技巧")
+
+        var unsafe = actual
+        unsafe.placements = [Placement(cell: 0, digit: 9)]
+        calls = []
+        XCTAssertNil(game.nextHintStep(cached: advanced) { technique in
+            calls.append(technique)
+            return technique == actual.technique ? unsafe : nil
+        })
+        XCTAssertEqual(calls.count, HumanSolver.techniqueOrder.count)
+        XCTAssertEqual(Set(calls), Set(HumanSolver.techniqueOrder))
+    }
+
     // MARK: - 提示卡常驻 + 提示不限次数
 
     @MainActor

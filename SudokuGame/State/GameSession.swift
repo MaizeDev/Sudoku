@@ -405,17 +405,12 @@ public struct GameSession: Equatable, Sendable {
         guard canRequestHint, firstWrongCell == nil else { return nil }
         let grid = notedGrid
         // 缓存只作线索。手动填数、撤回或删候选后，必须能在当前网格重现整步证据。
-        var next: SolveStep?
+        var cached: SolveStep?
         if !notes.contains(where: { $0 != 0 }), let steps = solutionSteps {
             while hintCursor < steps.count, isStepApplied(steps[hintCursor], in: grid) { hintCursor += 1 }
-            if hintCursor < steps.count {
-                let cached = steps[hintCursor]
-                if TechniqueFinder.find(cached.technique, in: grid)?.toStep() == cached, isSafe(cached) {
-                    next = cached
-                }
-            }
+            if hintCursor < steps.count { cached = steps[hintCursor] }
         }
-        guard let step = next ?? nextStep(in: grid) else { return nil }
+        guard let step = nextHintStep(cached: cached, find: { TechniqueFinder.find($0, in: grid)?.toStep() }) else { return nil }
         let result = HintEngine.present(step: step, level: level, grid: grid)
         // 仅统计实际展示给用户的次数（返回 nil 不计数）。
         hintsUsed += 1
@@ -442,9 +437,13 @@ public struct GameSession: Equatable, Sendable {
         return g
     }
 
-    private func nextStep(in grid: CandidateGrid) -> SolveStep? {
+    /// 同一次请求的候选盘不变。缓存失配时按原顺序回退，复用刚才的识别结果（包括未找到）。
+    func nextHintStep(cached: SolveStep?, find: (Technique) -> SolveStep?) -> SolveStep? {
+        let probe = cached.flatMap { find($0.technique) }
+        if let probe, probe == cached, isSafe(probe) { return probe }
         for technique in HumanSolver.techniqueOrder {
-            if let step = TechniqueFinder.find(technique, in: grid)?.toStep(), isSafe(step) { return step }
+            let candidate = technique == cached?.technique ? probe : find(technique)
+            if let candidate, isSafe(candidate) { return candidate }
         }
         return nil
     }
