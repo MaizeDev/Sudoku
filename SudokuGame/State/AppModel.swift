@@ -516,6 +516,7 @@ public final class AppModel: ObservableObject {
         if generation.opensGame { cancelGeneration() }
         celebration = nil
         pauseAndPersist()
+        preparedHint = nil
         route = .home
     }
 
@@ -845,7 +846,19 @@ public final class AppModel: ObservableObject {
     }
 
     @Published public var activeHint: HintResult? = nil {
-        didSet { if activeHint != nil { lockedStroke = nil } }
+        didSet {
+            preparedHint = nil
+            if activeHint != nil { lockedStroke = nil }
+        }
+    }
+
+    // 只缓存当前展示的一条，不持有 GameSession 或历史；退出过渡的旧视图不能把它写回来。
+    private var preparedHint: HintPlaybackPlan?
+    func presentation(for hint: HintResult, notes: [CellMask]?) -> HintPlaybackPlan {
+        if let preparedHint, preparedHint.hint == hint, preparedHint.notes == notes { return preparedHint }
+        let presentation = HintPlaybackPlan(hint: hint, notes: notes)
+        if route == .game, activeHint == hint { preparedHint = presentation }
+        return presentation
     }
     /// 提示讲解进度：0 看区域，1 看关键格，2 看结论。
     @Published public var hintStage: Int = 0

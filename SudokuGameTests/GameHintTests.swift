@@ -43,6 +43,51 @@ final class GameHintTests: StateTestCase {
     // MARK: - 提示卡常驻 + 提示不限次数
 
     @MainActor
+    func testHintPlaybackPlanSharesFramesAndInvalidatesOnNotesExitAndDismissal() throws {
+        let model = makeModel()
+        model.startNewGame(difficulty: .easy)
+        model.requestHint(.technique)
+        let hint = try XCTUnwrap(model.activeHint)
+        func presentation() -> HintPlaybackPlan {
+            model.presentation(for: hint, notes: model.session?.notes)
+        }
+        let initial = presentation()
+        let walk = try XCTUnwrap(initial.walk)
+        XCTAssertEqual(initial.beats.map(\.caption), walk.frames.map(\.caption))
+        XCTAssertEqual(initial.beats.map(\.links), Array(walk.frames.indices))
+        XCTAssertEqual(initial.beats.map(\.stage), walk.frames.map { $0.reveals ? 2 : 1 })
+        model.hintLinks = 1
+        model.selectCell(0)
+        XCTAssertTrue(presentation() === initial)
+        model.session?.notes[0] = SudokuConstants.bit(4)
+        let updated = presentation()
+        XCTAssertFalse(updated === initial)
+        XCTAssertTrue(presentation() === updated)
+        model.returnHome()
+        model.continueGame()
+        XCTAssertEqual(model.activeHint, hint)
+        XCTAssertFalse(presentation() === updated)
+        let retained = { [weak cached = presentation()] in cached != nil }
+        XCTAssertTrue(retained())
+        model.dismissHint()
+        XCTAssertFalse(retained())
+    }
+
+    @MainActor
+    func testMissingHintEvidenceReusesTextFallback() throws {
+        let model = makeModel()
+        model.startNewGame(difficulty: .easy)
+        model.requestHint(.area)
+        var hint = try XCTUnwrap(model.activeHint)
+        hint.evidenceGrid = nil
+        model.activeHint = hint
+        let fallback = model.presentation(for: hint, notes: model.session?.notes)
+        XCTAssertNil(fallback.walk)
+        XCTAssertEqual(fallback.beats.map(\.stage), [0, 1, 2])
+        XCTAssertTrue(fallback === model.presentation(for: hint, notes: model.session?.notes))
+    }
+
+    @MainActor
     func testHintCardNeverSchedulesAutoDismissal() throws {
         let model = makeModel()
         model.session = GameSession(puzzle: samplePuzzle())

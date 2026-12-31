@@ -32,7 +32,7 @@ public struct BoardGridView: View {
     }
 
     private var walkthrough: HintWalkthrough? {
-        hint.flatMap { HintWalkthrough(hint: $0, notes: session.notes) }
+        hint.flatMap { model.presentation(for: $0, notes: session.notes).walk }
     }
 
     public var body: some View {

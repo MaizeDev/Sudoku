@@ -129,3 +129,70 @@ final class HintWalkthrough {
         add("删掉这些红色候选") { $0.reveals = true }
     }
 }
+
+/// 棋盘和提示卡共用一份推理。即使无法拆解，也只生成一次回退文案。
+final class HintPlaybackPlan {
+    let hint: HintResult
+    let notes: [CellMask]?
+    let walk: HintWalkthrough?
+    let beats: [Beat]
+
+    init(hint: HintResult, notes: [CellMask]?) {
+        self.hint = hint
+        self.notes = notes
+        walk = notes.flatMap { HintWalkthrough(hint: hint, notes: $0) }
+        beats = Self.makeBeats(hint: hint, walk: walk)
+    }
+
+    /// 一步讲解：一句话配一个棋盘画面。
+    struct Beat {
+        let stage: Int
+        let links: Int
+        let caption: String
+    }
+
+    private static func makeBeats(hint: HintResult, walk: HintWalkthrough?) -> [Beat] {
+        // 拆解模式下 hintLinks 复用为帧序号
+        if let walk {
+            return walk.frames.enumerated().map { n, f in
+                Beat(stage: f.reveals ? 2 : 1, links: n, caption: f.caption)
+            }
+        }
+        let step = hint.step
+        let d = step.digit.map { "\($0)" }
+        let chain = step.chain ?? []
+        var list = [Beat(stage: 0, links: 0, caption: "先看框出的\(unitText(hint))。")]
+        list.append(Beat(stage: 1, links: 0, caption: chain.count >= 2 && d != nil
+                         ? "盯住数字 \(d!)，关键是框出的这几格。" : "再看框出的关键格。"))
+        let pairs = Array(zip(chain, chain.dropFirst()))
+        if pairs.count > 6 {
+            list.append(Beat(stage: 1, links: pairs.count, caption: "沿着连线看：实线表示至少一个成立，虚线表示不能同时成立。"))
+        } else {
+            for (i, (a, b)) in pairs.enumerated() {
+                let rule = a.linkToNext == .strong ? "至少有一个成立" : "不能同时成立"
+                list.append(Beat(stage: 1, links: i + 1,
+                                 caption: "\(short(a.cell)) 的 \(a.digit) 和 \(short(b.cell)) 的 \(b.digit)：\(rule)。"))
+            }
+        }
+        let end = step.placements.isEmpty
+            ? "所以红框里的候选不可能成立，可以删掉。"
+            : "所以" + step.placements.map { "\(short($0.cell)) 填 \($0.digit)" }.joined(separator: "，") + "。"
+        list.append(Beat(stage: 2, links: pairs.count, caption: end))
+        return list
+    }
+
+    private static func short(_ cell: Int) -> String { "\(cell / 9 + 1)行\(cell % 9 + 1)列" }
+
+    private static func unitText(_ hint: HintResult) -> String {
+        let names = hint.step.pattern.units.compactMap { label -> String? in
+            guard let first = label.first, let n = Int(label.dropFirst()) else { return nil }
+            switch first {
+            case "R": return "第 \(n) 行"
+            case "C": return "第 \(n) 列"
+            case "B": return "第 \(n) 宫"
+            default: return nil
+            }
+        }
+        return names.isEmpty ? "区域" : names.joined(separator: "、")
+    }
+}
