@@ -12,7 +12,6 @@
   },
   "files": [
     { "kind": "folder", "path": "SudokuGame", "target-membership": [ "SudokuGame" ] },
-    { "kind": "folder", "path": "SudokuGame/Resources", "target-membership": [ "SudokuGameTests" ] },
     { "kind": "folder", "path": "SudokuGameTests", "target-membership": [ "SudokuGameTests" ] },
     { "kind": "folder", "path": "SudokuGameUITests", "target-membership": [ "SudokuGameUITests" ] },
     {

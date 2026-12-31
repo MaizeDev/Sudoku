@@ -42,8 +42,12 @@ if [[ $platform == ios ]]; then
   [[ $(read_key UIDeviceFamily.0) == 1 && $(read_key UIDeviceFamily.1) == 2 ]]
   if read_key UIDeviceFamily.2 >/dev/null 2>&1; then exit 1; fi
 fi
-for f in puzzles.json technique-examples.json techniques-patterns.json PrivacyInfo.xcprivacy; do
+for f in puzzles.json PrivacyInfo.xcprivacy; do
   [[ -f "$resources/$f" && $(find "$app" -name "$f" | wc -l) -eq 1 ]] || { echo "Missing or duplicate: $f" >&2; exit 1; }
+done
+for f in technique-examples.json techniques-patterns.json; do
+  matches=$(find "$app" -name "$f" -print)
+  [[ -z "$matches" ]] || { echo "Test fixture in release app: $matches" >&2; exit 1; }
 done
 plutil -lint "$resources/PrivacyInfo.xcprivacy"
 if [[ $mode != unsigned ]]; then

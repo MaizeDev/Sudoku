@@ -9,11 +9,6 @@ struct TechniqueFixture: Sendable {
     let step: SolveStep
     var id: String { "technique-examples[\(index)] \(technique.rawValue)" }
 
-    private struct Examples: Decodable {
-        let schemaVersion: Int
-        let entries: [Entry]
-    }
-
     private struct Entry: Decodable {
         let technique: String
         let values: [Int]
@@ -26,19 +21,28 @@ struct TechniqueFixture: Sendable {
         init(_ reason: String) { description = reason }
     }
 
-    private static let cached = Result<[TechniqueFixture], Error> {
-        let bundle = Bundle(for: HintPresentationTests.self)
-        let name = "technique-examples"
+    private struct File<Entry: Decodable>: Decodable {
+        let schemaVersion: Int
+        let entries: [Entry]
+    }
+
+    /// 两份夹具的封装相同，记录结构不同。只在单元测试包内查找。
+    static func entries<Record: Decodable>(in name: String, as type: Record.Type) throws -> [Record] {
+        let bundle = Bundle(for: SudokuGameTests.self)
         guard let url = bundle.url(forResource: name, withExtension: "json")
-            ?? bundle.url(forResource: name, withExtension: "json", subdirectory: "Resources")
-            ?? bundle.url(forResource: name, withExtension: "json", subdirectory: "SudokuGame") else {
+            ?? bundle.url(forResource: name, withExtension: "json", subdirectory: "Resources") else {
             throw Invalid("测试 Bundle 缺少 \(name).json")
         }
-        let examples = try JSONDecoder().decode(Examples.self, from: Data(contentsOf: url))
-        guard examples.schemaVersion == 1, !examples.entries.isEmpty else {
+        let file = try JSONDecoder().decode(File<Record>.self, from: Data(contentsOf: url))
+        guard file.schemaVersion == 1, !file.entries.isEmpty else {
             throw Invalid("\(name).json 版本不支持或 entries 为空")
         }
-        return try examples.entries.enumerated().map { index, entry in
+        return file.entries
+    }
+
+    private static let cached = Result<[TechniqueFixture], Error> {
+        let name = "technique-examples"
+        return try entries(in: name, as: Entry.self).enumerated().map { index, entry in
             let label = "\(name)[\(index)] \(entry.technique)"
             guard let technique = Technique(rawValue: entry.technique) else {
                 throw Invalid("\(label) 未知技巧")

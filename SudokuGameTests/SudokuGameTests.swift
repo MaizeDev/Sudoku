@@ -75,20 +75,6 @@ final class SudokuGameTests: XCTestCase {
 
     // MARK: - 技巧识别器（每个技巧至少 5 个已知用例）
 
-    private func loadResource(_ name: String) throws -> [String: Any] {
-        let bundle = Bundle(for: SudokuGameTests.self)
-        let url = bundle.url(forResource: name, withExtension: "json")
-            ?? bundle.url(forResource: name, withExtension: "json", subdirectory: "Resources")
-            ?? bundle.url(forResource: name, withExtension: "json", subdirectory: "SudokuGame")
-        let found = try XCTUnwrap(url, "测试资源 \(name).json 未打包进测试 Bundle；检查 Xcode target membership")
-        return try JSONSerialization.jsonObject(with: Data(contentsOf: found)) as! [String: Any]
-    }
-
-    private func loadPatternVectors() throws -> [[String: Any]] {
-        let obj = try loadResource("techniques-patterns")
-        return obj["entries"] as! [[String: Any]]
-    }
-
     func testTechniqueExamplesEachProgressAndCoverEveryTechniqueAtLeastFiveTimes() throws {
         var counts: [Technique: Int] = [:]
         for fixture in try TechniqueFixture.all() {
@@ -117,11 +103,36 @@ final class SudokuGameTests: XCTestCase {
     }
 
     func testPatternVectorsFileIsWellFormed() throws {
-        let entries = try loadPatternVectors()
+        // 旧向量独有 emits：验证其落子 / 删候选格式，不把它当作 finder 的选步顺序。
+        struct Vector: Decodable {
+            struct Action: Decodable {
+                let cell: Int
+                let digit: Int?
+                let digits: [Int]?
+            }
+            let technique: Technique
+            let values: [Int]
+            let emits: [Action]
+        }
+        let entries = try TechniqueFixture.entries(in: "techniques-patterns", as: Vector.self)
         XCTAssertGreaterThanOrEqual(entries.count, 60)
-        for e in entries {
-            XCTAssertNotNil(e["technique"] as? String)
-            XCTAssertNotNil(e["values"])
+        for (index, entry) in entries.enumerated() {
+            let id = "techniques-patterns[\(index)] \(entry.technique.rawValue)"
+            XCTAssertEqual(entry.values.count, 81, id)
+            XCTAssertTrue(entry.values.allSatisfy { (0...9).contains($0) }, id)
+            XCTAssertFalse(entry.emits.isEmpty, id)
+            for action in entry.emits {
+                XCTAssertTrue((0..<81).contains(action.cell), id)
+                switch (action.digit, action.digits) {
+                case (let digit?, nil):
+                    XCTAssertTrue((1...9).contains(digit), id)
+                case (nil, let digits?):
+                    XCTAssertFalse(digits.isEmpty, id)
+                    XCTAssertTrue(digits.allSatisfy { (1...9).contains($0) }, id)
+                default:
+                    XCTFail("\(id) 应只包含 digit 或 digits 其中之一")
+                }
+            }
         }
     }
 

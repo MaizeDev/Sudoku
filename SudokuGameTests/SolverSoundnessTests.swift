@@ -16,11 +16,9 @@ final class SolverSoundnessTests: XCTestCase {
     // MARK: - Helpers
 
     private func loadPuzzles() throws -> [Puzzle] {
-        let bundle = Bundle(for: SolverSoundnessTests.self)
-        let url = bundle.url(forResource: "puzzles", withExtension: "json")
-            ?? bundle.url(forResource: "puzzles", withExtension: "json", subdirectory: "Resources")
-            ?? bundle.url(forResource: "puzzles", withExtension: "json", subdirectory: "SudokuGame")
-        let found = try XCTUnwrap(url, "puzzles.json 未打包进测试 Bundle")
+        // 直接核对宿主 App 的生产题库，不在测试包复制另一份。
+        let found = try XCTUnwrap(Bundle.main.url(forResource: "puzzles", withExtension: "json"),
+                                  "宿主 App 缺少 puzzles.json")
         let file = try JSONDecoder().decode(PuzzleBankFile.self, from: Data(contentsOf: found))
         return file.entries
     }
