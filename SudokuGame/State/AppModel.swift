@@ -21,7 +21,35 @@ public enum AppRoute: Equatable {
 /// 唯一的对局存储。只有用时视图需要订阅每秒的更新；其他界面观察 AppModel 的游戏操作。
 @MainActor
 final class LiveSession: ObservableObject {
-    @Published fileprivate(set) var value: GameSession?
+    @Published fileprivate(set) var value: GameSession? {
+        didSet { refreshBoardState(from: oldValue) }
+    }
+
+    // 只保留当前盘面的派生值。与对局一起更新，不另行发布，也不保留旧的操作栈。
+    private(set) var conflicts: Set<Int> = []
+    private(set) var completedDigits: Set<Int> = []
+    private(set) var score = 0
+
+    private func refreshBoardState(from previous: GameSession?) {
+        guard let game = value else {
+            conflicts = []
+            completedDigits = []
+            score = 0
+            return
+        }
+        let boardChanged = previous?.board != game.board
+        let answersChanged = boardChanged || previous?.solution != game.solution
+        if boardChanged { conflicts = game.conflictCells }
+        if answersChanged { completedDigits = game.completedDigits }
+        // 进行中不计时间奖励；计时、选格、笔记和模式切换不影响分数。
+        if answersChanged || previous?.initialBoard != game.initialBoard || previous?.puzzle.difficulty != game.puzzle.difficulty
+            || previous?.mistakes != game.mistakes || previous?.hintsUsed != game.hintsUsed {
+            score = ScoreRules.total(ScoreRules.breakdown(difficulty: game.puzzle.difficulty, initial: game.initialBoard,
+                                                         current: game.board, solution: game.solution,
+                                                         mistakes: game.mistakes, hints: game.hintsUsed,
+                                                         seconds: game.elapsedSeconds, finished: false))
+        }
+    }
 }
 
 @MainActor
@@ -508,7 +536,7 @@ public final class AppModel: ObservableObject {
     var canStartLockedStroke: Bool {
         guard let s = session, let digit = lockedDigit, (1...9).contains(digit) else { return false }
         return s.status == .playing && !s.isCompleted && !isOutOfMistakes && activeHint == nil
-            && !s.completedDigits.contains(digit)
+            && !liveSession.completedDigits.contains(digit)
     }
 
     /// 指尖落下时固定数字和模式；直到确认拖动或抬手前不写盘。
@@ -620,7 +648,7 @@ public final class AppModel: ObservableObject {
     private func normalizeLockedDigit() {
         guard let d = lockedDigit else { return }
         let valid = session != nil && session?.status == .playing && !(session?.isCompleted ?? true)
-            && (1...9).contains(d) && !(session?.completedDigits.contains(d) ?? false)
+            && (1...9).contains(d) && !liveSession.completedDigits.contains(d)
         if !valid {
             lockedDigit = nil
             if selectedDigit == d { selectedDigit = nil }
@@ -668,7 +696,8 @@ public final class AppModel: ObservableObject {
             if s.isCompleted {
                 handleCompletion(from: cell)
             } else {
-                let wave = Celebration.completion(at: cell, board: s.board, solution: s.solution)
+                let wave = Celebration.completion(at: cell, board: s.board, solution: s.solution,
+                                                  completedDigits: liveSession.completedDigits)
                 if wave != nil || celebration != nil { celebration = wave }
                 persistActiveSave()
             }
@@ -856,7 +885,8 @@ public final class AppModel: ObservableObject {
         }
         if let p = hint.step.placements.first {
             selectedCell = p.cell
-            celebration = Celebration.completion(at: p.cell, board: s.board, solution: s.solution)
+            celebration = Celebration.completion(at: p.cell, board: s.board, solution: s.solution,
+                                                 completedDigits: liveSession.completedDigits)
         }
         persistActiveSave()
     }

@@ -117,7 +117,7 @@ public struct GameView: View {
             VStack(spacing: iconsOnly ? 6 : 12) {
                 toolRow(s, iconsOnly: iconsOnly)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                numPad(s, compact: compact)
+                numPad(compact: compact)
             }
         }
     }
@@ -125,13 +125,13 @@ public struct GameView: View {
     /// 当前有效的锁定数字（自动排除已填完 / 非进行中的陈旧状态）。
     private var activeLockedDigit: Int? {
         guard let s = model.session, let d = model.lockedDigit, (1...9).contains(d),
-              s.status == .playing, !s.isCompleted, !s.completedDigits.contains(d) else { return nil }
+              s.status == .playing, !s.isCompleted, !model.liveSession.completedDigits.contains(d) else { return nil }
         return d
     }
 
     private func board(_ s: GameSession) -> some View {
         BoardGridView(session: s, selectedCell: model.selectedCell, selectedDigit: model.selectedDigit,
-                      hint: model.activeHint, conflicts: s.conflictCells)
+                      hint: model.activeHint, conflicts: model.liveSession.conflicts)
     }
 
     // MARK: 顶栏
@@ -184,7 +184,7 @@ public struct GameView: View {
             GameStat(title: "难度", value: s.puzzle.difficulty.displayName, id: "game_difficulty")
             GameTimerStat(session: model.liveSession)
             GameStat(title: "错误", value: model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", id: "game_mistakes")
-            GameStat(title: "得分", value: "\(liveScore(s))", id: "game_score")
+            GameStat(title: "得分", value: "\(model.liveSession.score)", id: "game_score")
         }
     }
 
@@ -261,13 +261,6 @@ public struct GameView: View {
         .card()
     }
 
-    private func liveScore(_ s: GameSession) -> Int {
-        ScoreRules.total(ScoreRules.breakdown(difficulty: s.puzzle.difficulty, initial: s.initialBoard,
-                                              current: s.board, solution: s.solution,
-                                              mistakes: s.mistakes, hints: s.hintsUsed,
-                                              seconds: s.elapsedSeconds, finished: false))
-    }
-
     private func techniqueName(_ raw: String) -> String {
         Technique(rawValue: raw)?.displayName ?? raw
     }
@@ -318,9 +311,9 @@ public struct GameView: View {
 
     // MARK: 数字键盘
 
-    private func numPad(_ s: GameSession, compact: Bool) -> some View {
+    private func numPad(compact: Bool) -> some View {
         // 已填满的数字隐藏但保留原位，其他按键不挪动、不变宽；撤销/擦除后自然重新出现。
-        let completed = s.completedDigits
+        let completed = model.liveSession.completedDigits
         let locked = activeLockedDigit
         return Group {
             if completed.count == 9 {

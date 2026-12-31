@@ -75,6 +75,47 @@ final class GameInputTests: StateTestCase {
         XCTAssertFalse(s.completedDigits.contains(6), "正确位置缺一个即不算填完（错填/重复不算）")
     }
 
+    @MainActor
+    func testLiveBoardStateTracksChangesUndoRestoreAndScoreOnlyUpdates() throws {
+        let model = makeModel()
+        model.startNewGame(difficulty: .easy)
+        let live = model.liveSession
+        let solution = try XCTUnwrap(model.session?.solution)
+        let fours = Set((0..<81).filter { solution[$0] == 4 })
+        for cell in 1..<81 where cell < 9 || fours.contains(cell) {
+            model.selectCell(cell)
+            model.selectDigit(Int(solution[cell]))
+        }
+        model.selectCell(0)
+        model.selectDigit(9)
+        XCTAssertEqual(live.conflicts, [0, 1])
+        XCTAssertEqual(live.score, 13 * 10 - 20)
+        model.selectDigit(4)
+        XCTAssertTrue(live.conflicts.isEmpty)
+        XCTAssertEqual(live.completedDigits, [4])
+        XCTAssertEqual(live.score, 14 * 10 + 50 - 20)
+        let wave = try XCTUnwrap(model.celebration)
+        XCTAssertEqual(Set(wave.wave.keys), fours.union(0..<9))
+        model.undo()
+        XCTAssertEqual(live.conflicts, [0, 1])
+        XCTAssertTrue(live.completedDigits.isEmpty)
+        model.redo()
+        let restored = makeModel(repository: model.repository)
+        XCTAssertEqual(restored.liveSession.completedDigits, [4])
+        XCTAssertEqual(restored.liveSession.score, 170)
+        model.requestAutoNotes()
+        model.session?.elapsedSeconds += 10
+        XCTAssertEqual(live.score, 170)
+        model.session?.hintsUsed += 1
+        XCTAssertEqual(live.score, 130)
+        model.session?.puzzle.difficulty = .hard
+        XCTAssertEqual(live.score, 260)
+        model.session = nil
+        XCTAssertEqual(live.score, 0)
+        XCTAssertTrue(live.completedDigits.isEmpty)
+        XCTAssertTrue(live.conflicts.isEmpty)
+    }
+
     // MARK: - 数字锁状态机
 
     @MainActor

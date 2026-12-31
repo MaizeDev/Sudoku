@@ -44,9 +44,10 @@ public enum ScoreRules {
         for c in 0..<81 where initial.values[c] == 0 && current.values[c] != 0 && current.values[c] == solution.values[c] {
             filled += 1
         }
-        let units = SudokuConstants.units.filter { unit in
-            unit.contains { initial.values[$0] == 0 } && unit.allSatisfy { current.values[$0] == solution.values[$0] }
-        }.count
+        var units = 0
+        for unit in SudokuConstants.units where unit.allSatisfy({ current.values[$0] == solution.values[$0] }) {
+            if unit.contains(where: { initial.values[$0] == 0 }) { units += 1 }
+        }
         let k = multiplier(difficulty)
         func line(_ title: String, _ raw: Int) -> ScoreLine {
             ScoreLine(title: title, points: Int((Double(raw) * k).rounded()))

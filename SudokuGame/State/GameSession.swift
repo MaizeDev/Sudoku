@@ -119,18 +119,17 @@ public struct GameSession: Equatable, Sendable {
     public var completedDigits: Set<Int> {
         var result = Set<Int>()
         guard solution.values.count == 81 else { return result }
-        for digit in 1...9 {
-            var count = 0
-            var allFilled = true
-            for cell in 0..<81 where Int(solution.values[cell]) == digit {
-                count += 1
-                if Int(board.values[cell]) != digit {
-                    allFilled = false
-                    break
-                }
-            }
-            // 标准 9x9 数独解盘每个数字恰有 9 个位置；少于 9 个说明解盘数据异常，不判定为填完。
-            if count == 9 && allFilled { result.insert(digit) }
+        // 按解盘位置一次计数，错填到别处不影响该数字。异常解盘也必须恰有九个位置。
+        var counts = SIMD16<UInt8>(repeating: 0)
+        var missing: CellMask = 0
+        for cell in 0..<81 {
+            let digit = Int(solution.values[cell])
+            guard (1...9).contains(digit) else { continue }
+            counts[digit] += 1
+            if board.values[cell] != solution.values[cell] { missing |= SudokuConstants.bit(digit) }
+        }
+        for digit in 1...9 where counts[digit] == 9 && missing & SudokuConstants.bit(digit) == 0 {
+            result.insert(digit)
         }
         return result
     }
