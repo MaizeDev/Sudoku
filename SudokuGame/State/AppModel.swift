@@ -18,6 +18,12 @@ public enum AppRoute: Equatable {
     case settings
 }
 
+/// 唯一的对局存储。只有用时视图需要订阅每秒的更新；其他界面观察 AppModel 的游戏操作。
+@MainActor
+final class LiveSession: ObservableObject {
+    @Published fileprivate(set) var value: GameSession?
+}
+
 @MainActor
 public final class AppModel: ObservableObject {
     public static let shared = AppModel()
@@ -32,13 +38,19 @@ public final class AppModel: ObservableObject {
     @Published public private(set) var stats: StatsData
     @Published public private(set) var dailyRecords: [String: DailyRecord]
     @Published public private(set) var recentPuzzleIds: [String]
-    @Published public private(set) var activeSave: SaveData?
+    /// 存档快照供恢复和校验，界面读取 session；自动落盘不应通知整棵视图树。
+    public private(set) var activeSave: SaveData?
     @Published public private(set) var hasEverStarted: Bool
 
     // MARK: 运行时
     @Published public var route: AppRoute = .home
-    @Published public var session: GameSession? {
-        didSet {
+    let liveSession = LiveSession()
+    public var session: GameSession? {
+        get { liveSession.value }
+        set {
+            let oldValue = liveSession.value
+            objectWillChange.send()
+            liveSession.value = newValue
             if session?.status != .playing { hintPreparation?.cancel() }
             if session?.status != .playing || session?.isCompleted == true || isOutOfMistakes
                 || session?.inputMode != oldValue?.inputMode || session?.puzzle.puzzleId != oldValue?.puzzle.puzzleId {
@@ -88,7 +100,7 @@ public final class AppModel: ObservableObject {
     private let monotonicNow: () -> TimeInterval
     private var timer: AnyCancellable?
     var scheduleTicks: (@escaping @MainActor @Sendable () -> Void) -> AnyCancellable = { tick in
-        let timer = Timer(timeInterval: 0.25, repeats: true) { _ in
+        let timer = Timer(fire: Date(timeIntervalSinceNow: 1), interval: 1, repeats: true) { _ in
             Task { @MainActor in tick() }
         }
         timer.tolerance = 0.05
@@ -116,7 +128,7 @@ public final class AppModel: ObservableObject {
         self.monotonicNow = monotonicNow
         self.repository = repository ?? LocalRepository(store: UserDefaultsStore())
         self.bank = bank ?? PuzzleBank.load()
-        // 先写入基础值，期间 @Published didSet 触发的 scheduleTimer 会因 session == nil 安全空转。
+        // 恢复存档时保持暂停，初始化完成后再统一检查计时条件。
         self.timerLoopAllowed = startTimer
         self.settings = self.repository.loadSettings()
         self.stats = self.repository.loadStats()
@@ -137,7 +149,7 @@ public final class AppModel: ObservableObject {
             if restored.inputMode != .notes { restored.inputMode = .cellFirst }
             // 停在首页时不应计时，点「继续游戏」再恢复。
             restored.pause()
-            self.session = restored
+            self.liveSession.value = restored
             self.inputMode = restored.inputMode
         }
         self.seenVariantKeys = self.repository.loadSeenVariantKeys()
@@ -187,7 +199,7 @@ public final class AppModel: ObservableObject {
         timerLastPublished = base
         lastTimerPersistedElapsed = -1
         timerAnchor = monotonicNow()
-        isTimerRunning = true
+        if !isTimerRunning { isTimerRunning = true }
         timer = scheduleTicks { [weak self] in self?.timerTick() }
     }
 
@@ -201,22 +213,13 @@ public final class AppModel: ObservableObject {
         timer = nil
         isTimerRunning = false
         guard let anchor, var s = session, s.elapsedSeconds == timerLastPublished else { return }
-        // 完赛赋值也会触发 didSet；在销毁锚点的同一轮结算最后一次 tick 之后的整秒。
+        // 完赛赋值也会触发调度；在销毁锚点的同一轮结算最后一次 tick 之后的整秒。
         let elapsed = base + max(0, Int(monotonicNow() - anchor))
         if s.elapsedSeconds != elapsed {
             s.elapsedSeconds = max(s.elapsedSeconds, elapsed)
             timerLastPublished = s.elapsedSeconds
-            session = s // didSet → scheduleTimer()：此时 shouldRun == false 且已无 timer/anchor → 安全空转
+            session = s // setter → scheduleTimer()：此时 shouldRun == false 且已无 timer/anchor → 安全空转
         }
-    }
-
-    /// 当前会话被程序性替换/重开（仍在 playing）时，以该会话自己的 elapsedSeconds 重新建立计时锚点。
-    private func rebindTimerAnchor() {
-        guard timerAnchor != nil, let s = session else { return }
-        timerBaseElapsed = s.elapsedSeconds
-        timerLastPublished = s.elapsedSeconds
-        timerAnchor = monotonicNow()
-        lastTimerPersistedElapsed = -1
     }
 
     /// 把「基线 + 锚点至今的整秒」写入 session.elapsedSeconds（只更新显示值，不推进锚点）。
@@ -226,9 +229,7 @@ public final class AppModel: ObservableObject {
         guard let anchor = timerAnchor, var s = session else { return false }
         if s.elapsedSeconds != timerLastPublished {
             // 会话被外部替换或改动（新局 / 重开 / 读档）：以当前会话自己的 elapsed 为基线重新锚定。
-            timerBaseElapsed = s.elapsedSeconds
-            timerLastPublished = s.elapsedSeconds
-            timerAnchor = monotonicNow()
+            startTimerEngine()
             return false
         }
         let elapsed = timerBaseElapsed + max(0, Int(monotonicNow() - anchor))
@@ -237,8 +238,8 @@ public final class AppModel: ObservableObject {
         guard clamped != s.elapsedSeconds else { return false }
         s.elapsedSeconds = clamped
         timerLastPublished = clamped
-        // 写回 @Published session；didSet → scheduleTimer() 幂等（运行中不重启、锚点保持不变）。
-        session = s
+        // 只改时间，不涉及棋盘、输入模式或计时器生命周期，绕开全局发布。
+        liveSession.value = s
         return true
     }
 
@@ -364,9 +365,8 @@ public final class AppModel: ObservableObject {
         activeHint = nil
         var s = GameSession(puzzle: puzzle, mode: makeupDate == nil ? .normal : .daily, dailyDate: makeupDate)
         s.inputMode = .cellFirst
-        session = s
+        replaceRunningGame(with: s)
         prepareHintsIfNeeded()
-        rebindTimerAnchor()
         lockedDigit = nil
         modeBeforeNotes = nil
         activeHint = nil
@@ -418,7 +418,7 @@ public final class AppModel: ObservableObject {
         let save = s.toSave()
         activeSave = save
         repository.saveGame(save)
-        hasEverStarted = true
+        if !hasEverStarted { hasEverStarted = true }
         lastPersistAt = monotonicNow()
     }
 
@@ -441,10 +441,19 @@ public final class AppModel: ObservableObject {
         route = .home
     }
 
+    /// 从暂停或首页进入时 session 的 setter 会启动计时器；对局中直接替换则需
+    /// 重新对齐首个 tick 和新锚点，避免刚重开时沿用旧局不足一秒的周期。
+    private func replaceRunningGame(with game: GameSession) {
+        let wasRunning = timerAnchor != nil
+        session = game
+        if wasRunning && timerShouldBeRunning { startTimerEngine() }
+    }
+
     public func restartCurrentGame() {
-        session?.restart()
+        guard var game = session else { return }
+        game.restart()
+        replaceRunningGame(with: game)
         prepareHintsIfNeeded()
-        rebindTimerAnchor()
         lockedDigit = nil
         modeBeforeNotes = nil
         selectedDigit = nil

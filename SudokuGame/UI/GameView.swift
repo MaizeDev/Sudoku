@@ -181,26 +181,11 @@ public struct GameView: View {
 
     private func statsBar(_ s: GameSession) -> some View {
         HStack(spacing: 0) {
-            stat("难度", s.puzzle.difficulty.displayName, id: "game_difficulty")
-            stat("用时", TimeText.format(s.elapsedSeconds), id: "game_timer")
-            stat("错误", model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", id: "game_mistakes")
-            stat("得分", "\(liveScore(s))", id: "game_score")
+            GameStat(title: "难度", value: s.puzzle.difficulty.displayName, id: "game_difficulty")
+            GameTimerStat(session: model.liveSession)
+            GameStat(title: "错误", value: model.mistakeLimit.map { "\(s.mistakes)/\($0)" } ?? "\(s.mistakes)", id: "game_mistakes")
+            GameStat(title: "得分", value: "\(liveScore(s))", id: "game_score")
         }
-    }
-
-    private func stat(_ title: String, _ value: String, id: String) -> some View {
-        VStack(spacing: 3) {
-            Text(title).font(.caption)
-            Text(value)
-                .contentTransition(.numericText())
-                .font(.system(.footnote, design: .rounded).weight(.medium).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-        }
-        .foregroundStyle(palette.textSecondary)
-        .frame(minWidth: 0, maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
     }
 
     // MARK: 侧面板 / 工具行
@@ -476,6 +461,36 @@ public struct GameView: View {
         let r = max(0, min(8, current / 9 + dr))
         let c = max(0, min(8, current % 9 + dc))
         model.selectedCell = r * 9 + c
+    }
+}
+
+private struct GameTimerStat: View {
+    @ObservedObject var session: LiveSession
+
+    var body: some View {
+        GameStat(title: "用时", value: TimeText.format(session.value?.elapsedSeconds ?? 0), id: "game_timer")
+    }
+}
+
+private struct GameStat: View {
+    @Environment(\.palette) private var palette
+    let title: String
+    let value: String
+    let id: String
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(title).font(.caption)
+            Text(value)
+                .contentTransition(.numericText())
+                .font(.system(.footnote, design: .rounded).weight(.medium).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+        }
+        .foregroundStyle(palette.textSecondary)
+        .frame(minWidth: 0, maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
     }
 }
 

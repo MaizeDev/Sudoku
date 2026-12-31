@@ -20,7 +20,7 @@ final class GameTimerTests: StateTestCase {
     func testRealTimerPublishesElapsedSeconds() async {
         let model = makeModel(startTimer: true)
         let advanced = expectation(description: "真实 Timer 发布首个非零秒数")
-        let observation = model.$session.first { ($0?.elapsedSeconds ?? 0) >= 1 }
+        let observation = model.liveSession.$value.first { ($0?.elapsedSeconds ?? 0) >= 1 }
             .sink { _ in advanced.fulfill() }
         defer { observation.cancel(); model.pause() }
         model.startNewGame(difficulty: .easy)
@@ -29,6 +29,27 @@ final class GameTimerTests: StateTestCase {
         XCTAssertEqual(model.session?.elapsedSeconds, 0)
         await fulfillment(of: [advanced], timeout: 10)
         XCTAssertGreaterThanOrEqual(model.session?.elapsedSeconds ?? 0, 1)
+    }
+
+    @MainActor
+    func testIdleTicksAndAutosaveOnlyNotifyTimerView() throws {
+        let clock = ManualClock()
+        let store = SaveSpy()
+        let model = timedModel(clock, store: store)
+        model.startNewGame(difficulty: .easy)
+        var globalChanges = 0
+        var times: [Int] = []
+        let global = model.objectWillChange.sink { globalChanges += 1 }
+        let local = model.liveSession.$value.compactMap { $0?.elapsedSeconds }.sink { times.append($0) }
+        defer { global.cancel(); local.cancel() }
+
+        for time in [0.9, 1, 1.1, 2, 5, 5.05, 10] { clock.fire(at: time) }
+        XCTAssertEqual(times, [0, 1, 2, 5, 10])
+        XCTAssertEqual(try store.savedSeconds(), [0, 5, 10])
+        XCTAssertEqual(globalChanges, 0)
+        model.session?.mistakes += 1
+        XCTAssertGreaterThan(globalChanges, 0, "真实对局变化必须继续刷新界面")
+        XCTAssertEqual(model.session?.elapsedSeconds, 10)
     }
 
     @MainActor
