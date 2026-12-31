@@ -41,6 +41,41 @@ enum BoardStrokePath {
     }
 }
 
+/// 未达到拖动阈值时只记首次经过的格子，不随按住时间累积触点。
+struct BoardStrokeTrace {
+    let origin: CGPoint
+    private var previous: CGPoint
+    private(set) var pending: [Int] = []
+    private(set) var dragging = false
+
+    init(origin: CGPoint, side: CGFloat) {
+        self.origin = origin
+        previous = origin
+        if let first = BoardStrokePath.cell(at: origin, side: side) { pending.append(first) }
+    }
+
+    mutating func advance(through points: [CGPoint], side: CGFloat) -> [Int] {
+        var cells: [Int] = []
+        for point in points where point != previous {
+            let start = BoardStrokePath.cell(at: previous, side: side)
+            // 同格内的线段无需计算交点。两端都在界外时仍可能横穿棋盘。
+            if start == nil || start != BoardStrokePath.cell(at: point, side: side) {
+                for cell in BoardStrokePath.cells(from: previous, to: point, side: side) where cell != start {
+                    if dragging { cells.append(cell) }
+                    else if !pending.contains(cell) { pending.append(cell) }
+                }
+            }
+            previous = point
+            if !dragging && hypot(point.x - origin.x, point.y - origin.y) >= 8 {
+                dragging = true
+                cells = pending
+                pending = []
+            }
+        }
+        return cells
+    }
+}
+
 #if os(iOS)
 import SwiftUI
 import UIKit
@@ -67,10 +102,7 @@ struct LockedBoardTouchView: UIViewRepresentable {
     final class Surface: UIView {
         private struct Stroke {
             let id: UUID
-            let origin: CGPoint
-            var previous: CGPoint
-            var pending: [CGPoint] = []
-            var dragging = false
+            var trace: BoardStrokeTrace
         }
 
         private let model: AppModel
@@ -101,32 +133,17 @@ struct LockedBoardTouchView: UIViewRepresentable {
             switch recognizer.state {
             case .began:
                 guard let start = points.first, let id = model.beginLockedStroke() else { return }
-                stroke = Stroke(id: id, origin: start, previous: start)
+                stroke = Stroke(id: id, trace: BoardStrokeTrace(origin: start, side: bounds.width))
             case .changed, .ended:
                 guard var current = stroke else { return }
-                var cells: [Int] = []
-                for point in points {
-                    if !current.dragging {
-                        if point != (current.pending.last ?? current.origin) { current.pending.append(point) }
-                        guard hypot(point.x - current.origin.x, point.y - current.origin.y) >= 8 else { continue }
-                        current.dragging = true
-                        for sample in current.pending {
-                            cells += BoardStrokePath.cells(from: current.previous, to: sample, side: bounds.width)
-                            current.previous = sample
-                        }
-                        current.pending.removeAll()
-                    } else {
-                        cells += BoardStrokePath.cells(from: current.previous, to: point, side: bounds.width)
-                        current.previous = point
-                    }
-                }
+                let cells = current.trace.advance(through: points, side: bounds.width)
                 stroke = current
-                model.continueLockedStroke(current.id, through: cells)
+                if !cells.isEmpty { model.continueLockedStroke(current.id, through: cells) }
                 if recognizer.state == .ended {
                     // 即使中途已经自动解锁或因首错停笔，拖动抬手也不走点按路径。
-                    let originCell = BoardStrokePath.cell(at: current.origin, side: bounds.width)
+                    let originCell = BoardStrokePath.cell(at: current.trace.origin, side: bounds.width)
                     let endCell = points.last.flatMap { BoardStrokePath.cell(at: $0, side: bounds.width) }
-                    model.endLockedStroke(current.id, tapping: !current.dragging && originCell == endCell ? originCell : nil)
+                    model.endLockedStroke(current.id, tapping: !current.trace.dragging && originCell == endCell ? originCell : nil)
                     stroke = nil
                 }
             case .cancelled, .failed:

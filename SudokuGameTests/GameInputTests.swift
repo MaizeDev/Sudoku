@@ -191,6 +191,25 @@ final class GameInputTests: StateTestCase {
         XCTAssertEqual(cells(-5, 90, 95, 90), [])
     }
 
+    func testStrokeTraceBoundsJitterAndReplaysCrossingsOnlyOnceDraggingStarts() {
+        let origin = CGPoint(x: 9, y: 5), neighbor = CGPoint(x: 11, y: 5)
+        var trace = BoardStrokeTrace(origin: origin, side: 90)
+        for _ in 0..<500 {
+            XCTAssertTrue(trace.advance(through: [neighbor, origin], side: 90).isEmpty)
+        }
+        XCTAssertFalse(trace.dragging)
+        XCTAssertEqual(trace.pending, [0, 1])
+        XCTAssertEqual(trace.advance(through: [CGPoint(x: 25, y: 5)], side: 90), [0, 1, 2])
+        XCTAssertTrue(trace.dragging)
+        XCTAssertTrue(trace.pending.isEmpty)
+        XCTAssertTrue(trace.advance(through: [CGPoint(x: 28, y: 5)], side: 90).isEmpty)
+        XCTAssertEqual(trace.advance(through: [CGPoint(x: 50, y: 5)], side: 90), [3, 4, 5])
+
+        var wide = BoardStrokeTrace(origin: origin, side: 360)
+        XCTAssertEqual(wide.advance(through: [CGPoint(x: 17, y: 5)], side: 360), [0])
+        XCTAssertEqual(wide.advance(through: [CGPoint(x: -5, y: 5), CGPoint(x: 365, y: 5)], side: 360), Array(0...8))
+    }
+
     @MainActor
     func testLockedNumberStrokeSkipsFilledCellsAndStopsAtFirstMistake() throws {
         let model = makeModel()
