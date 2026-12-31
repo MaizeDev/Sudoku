@@ -14,7 +14,7 @@ final class PuzzleGeneration {
             try? await Task.sleep(until: deadline, clock: .continuous)
             if !Task.isCancelled { finish(nil) }
         }
-        let worker = Task.detached(priority: opensGame ? .userInitiated : .utility) {
+        let worker = Task.detached(priority: opensGame ? .userInitiated : .background) {
             let puzzle = PuzzleFactory.generate(difficulty: difficulty, seed: .random(in: .min ... .max), deadline: deadline)
             if !Task.isCancelled { await finish(puzzle) }
         }

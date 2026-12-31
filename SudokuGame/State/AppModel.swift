@@ -66,7 +66,7 @@ public final class AppModel: ObservableObject {
     @Published public var settings: AppSettings { didSet { persistSettings() } }
     @Published public private(set) var stats: StatsData
     @Published public private(set) var dailyRecords: [String: DailyRecord]
-    @Published public private(set) var recentPuzzleIds: [String]
+    public private(set) var recentPuzzleIds: [String]
     /// 存档快照供恢复和校验，界面读取 session；自动落盘不应通知整棵视图树。
     public private(set) var activeSave: SaveData?
     @Published public private(set) var hasEverStarted: Bool = false
@@ -80,7 +80,15 @@ public final class AppModel: ObservableObject {
             let oldValue = liveSession.value
             objectWillChange.send()
             liveSession.value = newValue
-            if session?.status != .playing { hintPreparation?.cancel() }
+            if session?.status != .playing || session?.isCompleted == true || session?.initialBoard != oldValue?.initialBoard {
+                cancelHintPreparation()
+                // 暂停时保留未完成的补货请求；离开本局则丢弃，不让旧结果写回。
+                if session?.status == .paused {
+                    if !generation.opensGame { generation.cancel() }
+                } else {
+                    cancelGeneration()
+                }
+            }
             if session?.status != .playing || session?.isCompleted == true || isOutOfMistakes
                 || session?.inputMode != oldValue?.inputMode || session?.puzzle.puzzleId != oldValue?.puzzle.puzzleId {
                 lockedStroke = nil
@@ -100,8 +108,8 @@ public final class AppModel: ObservableObject {
     @Published var recoveryNotice: String?
     @Published public var toastMessage: String? = nil
     @Published public var dailyCalendarMonth: Date = DailyChallenge.now
-    @Published public var seenVariantKeys: [String] = []
-    @Published public var generatedPuzzles: [Difficulty: [Puzzle]] = [:]
+    public var seenVariantKeys: [String] = []
+    public var generatedPuzzles: [Difficulty: [Puzzle]] = [:]
     @Published public var isGeneratingPuzzle: Bool = false
     let generation = PuzzleGeneration()
     private var pendingGenerationDifficulties: [Difficulty] = []
@@ -339,39 +347,46 @@ public final class AppModel: ObservableObject {
     }
 
     public func queueFreshPuzzle(difficulty: Difficulty) {
-        guard generatedPuzzles[difficulty, default: []].isEmpty else { return }
-        if generation.isRunning {
-            if !pendingGenerationDifficulties.contains(difficulty) { pendingGenerationDifficulties.append(difficulty) }
-            return
-        }
+        guard generatedPuzzles[difficulty]?.isEmpty != false,
+              !pendingGenerationDifficulties.contains(difficulty) else { return }
+        pendingGenerationDifficulties.append(difficulty)
+        startNextPrefetch()
+    }
+
+    /// 队首在完成前不出队，暂停后只需恢复同一请求。当前局的求解优先于下一题。
+    private func startNextPrefetch() {
+        guard hintPreparation == nil, !generation.isRunning, session?.status == .playing,
+              let difficulty = pendingGenerationDifficulties.first else { return }
         generate(difficulty, opensGame: false)
     }
 
     public func beginGeneratedGame(difficulty: Difficulty, makeupDate: String? = nil) {
-        pendingGenerationDifficulties = []
         flashToast("正在生成「\(difficulty.displayName)」题目…")
         generate(difficulty, opensGame: true, makeupDate: makeupDate)
     }
 
     func generate(_ difficulty: Difficulty, opensGame: Bool, makeupDate: String? = nil, budget: TimeInterval = PuzzleFactory.generationBudget) {
-        isGeneratingPuzzle = opensGame
+        if opensGame {
+            cancelHintPreparation()
+            pendingGenerationDifficulties = []
+            isGeneratingPuzzle = true
+        }
         generation.start(difficulty, opensGame: opensGame, budget: budget) { [weak self] result in
             guard let self else { return }
-            self.isGeneratingPuzzle = false
             let fresh = result.flatMap { self.seenVariantKeys.contains($0.initialBoard) ? nil : $0 }
             if opensGame {
+                self.isGeneratingPuzzle = false
                 if let puzzle = fresh ?? self.bank.randomPuzzle(difficulty: difficulty, excluding: Set(self.recentPuzzleIds)) {
                     self.loadGame(puzzle: puzzle, makeupDate: makeupDate)
                     self.route = .game
                 } else {
                     self.flashToast("该难度暂无库存，生成超时，请重试")
+                    self.prepareHintsIfNeeded()
                 }
-            } else if let fresh {
-                self.generatedPuzzles[difficulty] = [fresh]
-            }
-            // 预生成失败不缓存空值，下次开局直接使用同难度题库。
-            while !self.pendingGenerationDifficulties.isEmpty && !self.generation.isRunning {
-                self.queueFreshPuzzle(difficulty: self.pendingGenerationDifficulties.removeFirst())
+            } else {
+                self.pendingGenerationDifficulties.removeAll { $0 == difficulty }
+                if let fresh { self.generatedPuzzles[difficulty] = [fresh] }
+                self.startNextPrefetch()
             }
         }
     }
@@ -379,7 +394,7 @@ public final class AppModel: ObservableObject {
     private func cancelGeneration() {
         generation.cancel()
         pendingGenerationDifficulties = []
-        isGeneratingPuzzle = false
+        if isGeneratingPuzzle { isGeneratingPuzzle = false }
     }
 
     private func loadGame(puzzle: Puzzle, makeupDate: String?) {
@@ -387,10 +402,10 @@ public final class AppModel: ObservableObject {
         if let old = session, !old.isCompleted, old.status != .completed {
             StatsEngine.recordAbandoned(difficulty: old.puzzle.difficulty, stats: &stats)
         }
-        if generation.opensGame { cancelGeneration() }
+        cancelGeneration()
+        cancelHintPreparation()
         rememberBoard(puzzle)
         celebration = nil
-        activeHint = nil
         var s = GameSession(puzzle: puzzle, mode: makeupDate == nil ? .normal : .daily, dailyDate: makeupDate)
         s.inputMode = .cellFirst
         replaceRunningGame(with: s)
@@ -415,7 +430,7 @@ public final class AppModel: ObservableObject {
     }
 
     public func resume() {
-        guard session != nil else { return }
+        guard session?.status == .paused else { return }
         session?.resume()
         prepareHintsIfNeeded()
         scheduleTimer()
@@ -435,7 +450,7 @@ public final class AppModel: ObservableObject {
 
     /// 切后台 / 退出时调用。
     public func handleBackground() {
-        cancelGeneration()
+        if generation.opensGame { cancelGeneration() }
         pauseAndPersist()
     }
 
@@ -498,6 +513,7 @@ public final class AppModel: ObservableObject {
     }
 
     public func returnHome() {
+        if generation.opensGame { cancelGeneration() }
         celebration = nil
         pauseAndPersist()
         route = .home
@@ -846,31 +862,38 @@ public final class AppModel: ObservableObject {
         guard let limit = mistakeLimit, let s = session, !s.isCompleted else { return false }
         return s.mistakes >= limit
     }
-    private var hintPreparation: Task<Void, Never>?
-    var scheduleHintPreparation: (Board, @escaping @MainActor @Sendable ([SolveStep]) -> Void) -> Task<Void, Never>? = {
-        initial, deliver in
+    private var hintPreparation: (id: UUID, task: Task<Void, Never>)?
+    typealias HintDelivery = @MainActor @Sendable ([SolveStep]?) -> Void
+    // 非空任务在调度返回后交付结果，求解失败也须通知队列继续。
+    var scheduleHintPreparation: (Board, @escaping HintDelivery) -> Task<Void, Never>? = { initial, deliver in
         Task.detached(priority: .utility) {
+            guard !Task.isCancelled else { return }
             let result = HumanSolver.solveFast(initial)
-            guard result.solved, !Task.isCancelled else { return }
-            await deliver(result.steps)
+            guard !Task.isCancelled else { return }
+            await deliver(result.solved ? result.steps : nil)
         }
     }
 
-    /// 只在进入对局后预热提示，不在启动或读取存档时阻塞主线程。
-    /// 用户先请求提示时，GameSession 可直接从当前候选盘求下一步。
+    private func cancelHintPreparation() {
+        hintPreparation?.task.cancel()
+        hintPreparation = nil
+    }
+
+    /// 当前盘面仍可随时现场求提示。同题重开复用进行中的求解，暂停再入则以新 ID 隔离迟到回调。
     private func prepareHintsIfNeeded() {
-        hintPreparation?.cancel()
-        guard let game = session, game.status == .playing, game.solutionSteps == nil else { return }
-        let initial = game.initialBoard
-        hintPreparation = scheduleHintPreparation(initial) { [weak self] steps in
-            self?.cacheHints(steps, for: initial)
+        guard let game = session, game.status == .playing, hintPreparation == nil, !generation.isRunning else { return }
+        if game.solutionSteps == nil {
+            let id = UUID()
+            let task = scheduleHintPreparation(game.initialBoard) { [weak self] steps in
+                guard let self, self.hintPreparation?.id == id else { return }
+                self.hintPreparation = nil
+                // 只向最新会话写入脚本。它不参与渲染，不通知整个 AppModel 或覆盖期间的操作。
+                if let steps { self.liveSession.value?.solutionSteps = steps }
+                self.startNextPrefetch()
+            }
+            if let task { hintPreparation = (id, task) }
         }
-    }
-
-    private func cacheHints(_ steps: [SolveStep], for initial: Board) {
-        guard !Task.isCancelled, session?.initialBoard == initial, session?.status == .playing else { return }
-        // 不能写回任务启动时的旧会话，期间可能已输入、撤回或使用过提示。
-        session?.solutionSteps = steps
+        startNextPrefetch()
     }
 
     /// 展示/替换提示卡：不设自动消失计时器（旧 12 秒自动清空逻辑已移除）。

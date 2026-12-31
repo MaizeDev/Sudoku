@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import SudokuGame
 
@@ -47,6 +48,87 @@ final class GameGenerationTests: StateTestCase {
             XCTAssertEqual(jobs.cancelCount, 1)
             XCTAssertFalse(generation.isRunning)
         }
+    }
+
+    @MainActor
+    func testWarmupSerializesPrefetchAndIgnoresStaleSameBoardDeliveries() throws {
+        let model = makeModel()
+        let jobs = ControlledGeneration(model.generation)
+        var deliveries: [AppModel.HintDelivery] = []
+        var tasks: [Task<Void, Never>] = []
+        model.scheduleHintPreparation = { _, deliver in
+            deliveries.append(deliver)
+            let task = Task<Void, Never> {}
+            tasks.append(task)
+            return task
+        }
+        model.startNewGame(difficulty: .easy)
+        model.restartCurrentGame()
+        model.resume()
+        model.queueFreshPuzzle(difficulty: .easy)
+        XCTAssertEqual(deliveries.count, 1)
+        XCTAssertTrue(jobs.pending.isEmpty)
+        let stale = try XCTUnwrap(deliveries.first)
+        model.returnHome()
+        XCTAssertTrue(try XCTUnwrap(tasks.first).isCancelled)
+        model.continueGame()
+        XCTAssertEqual(deliveries.count, 2)
+        stale([])
+        XCTAssertNil(model.session?.solutionSteps)
+        XCTAssertTrue(jobs.pending.isEmpty)
+        model.selectCell(0)
+        model.selectDigit(4)
+        var changes = 0
+        let token = model.objectWillChange.sink { changes += 1 }
+        defer { token.cancel() }
+        let deliver = try XCTUnwrap(deliveries.last)
+        deliver([])
+        XCTAssertEqual(model.session?.solutionSteps, [])
+        XCTAssertEqual(model.session?.board[0], 4)
+        XCTAssertEqual(jobs.pending.count, 1)
+        var fresh = samplePuzzle()
+        fresh.initialBoard = String(fresh.initialBoard.reversed())
+        fresh.solutionBoard = String(fresh.solutionBoard.reversed())
+        try XCTUnwrap(jobs.pending.first).finish(fresh)
+        XCTAssertEqual(model.generatedPuzzles[.easy], [fresh])
+        XCTAssertEqual(changes, 0, "后台缓存不应通知整棵界面")
+        model.returnHome()
+        model.continueGame()
+        XCTAssertEqual(deliveries.count, 2)
+        XCTAssertEqual(jobs.pending.count, 1)
+    }
+
+    @MainActor
+    func testFailedWarmupUnblocksPrefetchAndLeavingCancelsIt() throws {
+        let model = makeModel()
+        let jobs = ControlledGeneration(model.generation)
+        var delivery: AppModel.HintDelivery?
+        model.scheduleHintPreparation = { _, deliver in
+            delivery = deliver
+            return Task {}
+        }
+        model.startNewGame(difficulty: .easy)
+        try XCTUnwrap(delivery)(nil)
+        let first = try XCTUnwrap(jobs.pending.first)
+        model.queueFreshPuzzle(difficulty: .easy)
+        model.handleBackground()
+        XCTAssertFalse(model.generation.isRunning)
+        model.continueGame()
+        XCTAssertEqual(jobs.pending.count, 1)
+        try XCTUnwrap(delivery)(nil)
+        XCTAssertEqual(jobs.pending.count, 2)
+        first.finish(nil)
+        XCTAssertTrue(model.generation.isRunning)
+        model.returnHome()
+        XCTAssertFalse(model.generation.isRunning)
+        XCTAssertEqual(jobs.cancelCount, 2)
+        model.continueGame()
+        try XCTUnwrap(delivery)(nil)
+        XCTAssertEqual(jobs.pending.count, 3)
+        model.abandonCurrentGame()
+        XCTAssertFalse(model.generation.isRunning)
+        XCTAssertNil(model.session)
+        XCTAssertEqual(jobs.cancelCount, 3)
     }
 
     @MainActor
