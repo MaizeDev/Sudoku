@@ -206,8 +206,12 @@ private final class ManualClock {
 final class SaveSpy: KeyValueStore {
     private let store = MemoryStore()
     private var writes: [Data] = []
+    private(set) var saveReads = 0
 
-    func data(forKey key: String) -> Data? { store.data(forKey: key) }
+    func data(forKey key: String) -> Data? {
+        if key == StoreKeys.save { saveReads += 1 }
+        return store.data(forKey: key)
+    }
     func removeObject(forKey key: String) { store.removeObject(forKey: key) }
     func set(_ data: Data?, forKey key: String) {
         if key == StoreKeys.save, let data { writes.append(data) }

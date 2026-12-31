@@ -162,15 +162,20 @@ public final class LocalRepository {
     }
 
     // 缺版本的旧对象按 v1 的缺省字段迁移；两份字符串列表由 v1 键名标记版本。
-    private func isProtected(_ key: String) -> Bool {
-        if protectedKeys.contains(key) { return true }
-        guard let data = store.data(forKey: key) else { return false }
+    private func schemaVersion(of data: Data, for key: String) -> Int {
         if key == StoreKeys.save {
-            guard let header = try? decoder.decode(SaveHeader.self, from: data),
-                  (header.schemaVersion ?? 1) > 1 || (header.puzzleVersion ?? 1) > 1 else { return false }
-        } else {
-            guard let version = try? decoder.decode(Header.self, from: data).schemaVersion, version > 1 else { return false }
+            let header = try? decoder.decode(SaveHeader.self, from: data)
+            if let nested = header?.puzzleVersion, nested > 1 { return nested }
+            return header?.schemaVersion ?? 1
         }
+        return (try? decoder.decode(Header.self, from: data).schemaVersion) ?? 1
+    }
+
+    private func isProtected(_ key: String, readVersion: Int? = nil) -> Bool {
+        if protectedKeys.contains(key) { return true }
+        // 恢复时复用同一份数据的版本；独立写入仍需检查外部是否换成了新版。
+        let version = readVersion ?? store.data(forKey: key).map { schemaVersion(of: $0, for: key) } ?? 1
+        guard version > 1 else { return false }
         protectedKeys.insert(key)
         recoveryMessages.append("\(name(key))来自更新版本，原数据已保留，本次更改不会写入该项。")
         return true
@@ -188,14 +193,15 @@ public final class LocalRepository {
 
     private func decode<T: Decodable>(_ type: T.Type, _ key: String, valid: (T) -> Bool = { _ in true }) -> T? {
         guard let data = store.data(forKey: key) else { return nil }
-        if isProtected(key) {
+        let version = schemaVersion(of: data, for: key)
+        if isProtected(key, readVersion: version) {
             // 兼容原有只读统计接口，不允许覆盖未来版本。
             guard key == StoreKeys.stats, let value = try? decoder.decode(type, from: data), valid(value) else { return nil }
             return value
         }
         do {
             let value = try decoder.decode(type, from: data)
-            guard valid(value), (try? decoder.decode(Header.self, from: data).schemaVersion) ?? 1 == 1 else {
+            guard version == 1, valid(value) else {
                 throw CocoaError(.coderInvalidValue)
             }
             return value

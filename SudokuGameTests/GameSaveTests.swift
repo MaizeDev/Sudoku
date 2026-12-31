@@ -36,6 +36,29 @@ final class GameSaveTests: StateTestCase {
     }
 
     @MainActor
+    func testRestoreReadsOneSnapshotAndNextWriteRechecksVersion() throws {
+        let store = SaveSpy()
+        var game = GameSession(puzzle: samplePuzzle())
+        game.autoNotes(behavior: .overwrite)
+        game.toggleNote(digit: 4, at: 0)
+        XCTAssertTrue(game.undo())
+        let save = game.toSave()
+        store.set(try JSONEncoder().encode(save), forKey: StoreKeys.save)
+
+        let model = makeModel(repository: LocalRepository(store: store), bank: .empty)
+        XCTAssertEqual(store.saveReads, 1)
+        XCTAssertEqual(model.activeSave, save)
+        XCTAssertEqual(model.session?.redoStack, game.redoStack)
+        let future = Data(#"{"schemaVersion":1,"puzzle":{"schemaVersion":2}}"#.utf8)
+        store.set(future, forKey: StoreKeys.save)
+        model.continueGame()
+        model.returnHome()
+        XCTAssertEqual(store.saveReads, 2)
+        XCTAssertEqual(store.data(forKey: StoreKeys.save), future)
+        XCTAssertEqual(model.repository.recoveryMessages.count, 1)
+    }
+
+    @MainActor
     func testOnlyLegacyRestoreLooksUpPuzzleAndPreservesHistory() throws {
         let repo = LocalRepository(store: MemoryStore())
         let puzzle = samplePuzzle()
