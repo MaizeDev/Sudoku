@@ -3,6 +3,21 @@ import SwiftUI
 @testable import SudokuGame
 
 final class GameInputTests: StateTestCase {
+    func testConflictCellsIncludeAllDuplicatesAndClearAfterEdits() {
+        var session = GameSession(puzzle: samplePuzzle())
+        XCTAssertTrue(session.conflictCells.isEmpty)
+        session.board = .empty
+        // 9 同行三次、同列和同宫重叠；1 仅同宫；80 的 9 不在任何冲突区域。
+        for cell in [0, 3, 6, 18, 80] { session.board[cell] = 9 }
+        for cell in [31, 41] { session.board[cell] = 1 }
+        XCTAssertEqual(session.conflictCells, [0, 3, 6, 18, 31, 41])
+        session.board[0] = 0
+        session.board[41] = 0
+        XCTAssertEqual(session.conflictCells, [3, 6])
+        session.board[3] = 0
+        XCTAssertTrue(session.conflictCells.isEmpty)
+    }
+
     // MARK: - completedDigits
 
     func testCompletedDigitsOnlyWhenAllNineCorrectPositionsFilled() {

@@ -153,14 +153,28 @@ public struct GameSession: Equatable, Sendable {
     /// 当前需要标红的冲突格子。
     public var conflictCells: Set<Int> {
         var result = Set<Int>()
-        for u in SudokuConstants.units {
-            var groups: [Int: [Int]] = [:]
-            for cell in u {
-                let d = Int(board.values[cell])
-                if d != 0 { groups[d, default: []].append(cell) }
+        for unit in SudokuConstants.units {
+            // 常见的无冲突单元只扫一次，不为每个数字分配分组数组。
+            var seen: CellMask = 0
+            var duplicates: CellMask = 0
+            for cell in unit {
+                let digit = Int(board.values[cell])
+                if digit == 0 { continue }
+                guard digit <= 9 else {
+                    // Board.values 允许直接写入，越界字节不能用候选掩码表示。
+                    if conflicts(cell: cell, digit: digit) { result.insert(cell) }
+                    continue
+                }
+                let bit = SudokuConstants.bit(digit)
+                duplicates |= seen & bit
+                seen |= bit
             }
-            for (_, cells) in groups where cells.count > 1 {
-                for c in cells { result.insert(c) }
+            guard duplicates != 0 else { continue }
+            for cell in unit {
+                let digit = Int(board.values[cell])
+                if digit != 0 && duplicates & SudokuConstants.bit(digit) != 0 {
+                    result.insert(cell)
+                }
             }
         }
         return result
