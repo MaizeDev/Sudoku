@@ -7,6 +7,18 @@ extension DateKey {
     }
 }
 
+/// 将通过校验的存档和题目一起交给恢复逻辑，避免重新查题和遍历两份操作栈。
+struct ValidatedSave {
+    let save: SaveData
+    let puzzle: Puzzle
+
+    init?(_ save: SaveData, for puzzle: Puzzle) {
+        guard save.isValid(for: puzzle) else { return nil }
+        self.save = save
+        self.puzzle = puzzle
+    }
+}
+
 extension SaveData {
     static func isBoard(_ text: String) -> Bool {
         text.utf8.count == 81 && text.utf8.allSatisfy { (48...57).contains($0) }

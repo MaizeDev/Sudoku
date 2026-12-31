@@ -109,10 +109,17 @@ public final class LocalRepository {
 
     // MARK: 存档
     public func loadSave(bank: PuzzleBank = .empty) -> SaveData? {
-        decode(SaveData.self, StoreKeys.save) { save in
-            guard let source = save.puzzle ?? bank.puzzle(id: save.puzzleId) else { return false }
-            return save.isValid(for: source)
+        loadValidatedSave(lookup: bank.puzzle(id:))?.save
+    }
+
+    func loadValidatedSave(lookup: (String) -> Puzzle?) -> ValidatedSave? {
+        var validated: ValidatedSave?
+        let save = decode(SaveData.self, StoreKeys.save) { save in
+            guard let source = save.puzzle ?? lookup(save.puzzleId) else { return false }
+            validated = ValidatedSave(save, for: source)
+            return validated != nil
         }
+        return save == nil ? nil : validated
     }
     public func saveGame(_ save: SaveData?) {
         if let save { encode(save, StoreKeys.save) }

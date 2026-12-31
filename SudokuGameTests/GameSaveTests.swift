@@ -35,6 +35,35 @@ final class GameSaveTests: StateTestCase {
         }
     }
 
+    @MainActor
+    func testOnlyLegacyRestoreLooksUpPuzzleAndPreservesHistory() throws {
+        let repo = LocalRepository(store: MemoryStore())
+        let puzzle = samplePuzzle()
+        var lookups: [String] = []
+        func restore() -> ValidatedSave? {
+            repo.loadValidatedSave { lookups.append($0); return puzzle }
+        }
+        XCTAssertNil(restore())
+        var game = GameSession(puzzle: puzzle)
+        game.toggleNote(digit: 4, at: 0)
+        game.toggleNote(digit: 5, at: 0)
+        XCTAssertTrue(game.undo())
+        var save = game.toSave()
+        repo.saveGame(save)
+        XCTAssertEqual(restore()?.save, save)
+        XCTAssertTrue(lookups.isEmpty)
+        save.puzzle = nil
+        repo.saveGame(save)
+        XCTAssertEqual(restore()?.puzzle, puzzle)
+        XCTAssertEqual(lookups, [puzzle.puzzleId])
+        let model = makeModel(repository: repo, bank: PuzzleBank(puzzles: [puzzle]))
+        XCTAssertEqual(model.session?.status, .paused)
+        model.continueGame()
+        XCTAssertEqual(model.session?.undoStack, game.undoStack)
+        XCTAssertEqual(model.session?.redoStack, game.redoStack)
+        XCTAssertEqual(model.session?.notes, game.notes)
+    }
+
     func testLegacyBankRestoreFutureSchemaProtectionAndMalformedJSON() throws {
         let store = MemoryStore()
         let repo = LocalRepository(store: store)

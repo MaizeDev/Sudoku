@@ -58,7 +58,8 @@ public final class AppModel: ObservableObject {
 
     // MARK: 依赖
     public let repository: LocalRepository
-    public let bank: PuzzleBank
+    /// 只有取题或恢复缺少内嵌题目的旧存档时才需要解码、排序和分桶。
+    public private(set) lazy var bank = PuzzleBank.load()
     var hapticHandler: (HapticEvent) -> Void = { $0.play() }
 
     // MARK: 持久化状态
@@ -68,7 +69,7 @@ public final class AppModel: ObservableObject {
     @Published public private(set) var recentPuzzleIds: [String]
     /// 存档快照供恢复和校验，界面读取 session；自动落盘不应通知整棵视图树。
     public private(set) var activeSave: SaveData?
-    @Published public private(set) var hasEverStarted: Bool
+    @Published public private(set) var hasEverStarted: Bool = false
 
     // MARK: 运行时
     @Published public var route: AppRoute = .home
@@ -155,19 +156,18 @@ public final class AppModel: ObservableObject {
                 monotonicNow: @escaping () -> TimeInterval = { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }) {
         self.monotonicNow = monotonicNow
         self.repository = repository ?? LocalRepository(store: UserDefaultsStore())
-        self.bank = bank ?? PuzzleBank.load()
         // 恢复存档时保持暂停，初始化完成后再统一检查计时条件。
         self.timerLoopAllowed = startTimer
         self.settings = self.repository.loadSettings()
         self.stats = self.repository.loadStats()
         self.dailyRecords = self.repository.loadDailyRecords()
         self.recentPuzzleIds = self.repository.loadRecentPuzzleIds()
-        let save = self.repository.loadSave(bank: self.bank)
-        self.activeSave = save
-        self.hasEverStarted = save != nil
-        // 恢复上次对局（若存在且题库还有该题；已完成的存档不再恢复）
-        if let save, save.status != "COMPLETED", let puzzle = save.puzzle ?? self.bank.puzzle(id: save.puzzleId) {
-            var restored = GameSession(puzzle: puzzle, save: save)
+        if let bank { self.bank = bank }
+        let validated = self.repository.loadValidatedSave { self.bank.puzzle(id: $0) }
+        self.activeSave = validated?.save
+        self.hasEverStarted = validated != nil
+        if let validated, validated.save.status != "COMPLETED" {
+            var restored = GameSession(restoring: validated)
             // 旧版今日挑战也改按完成日打卡；已绑定过去日期的存档仍按补卡处理。
             if restored.dailyDate == DateKey.key(for: DailyChallenge.now) {
                 restored.mode = .normal

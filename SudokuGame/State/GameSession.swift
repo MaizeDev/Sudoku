@@ -70,11 +70,16 @@ public struct GameSession: Equatable, Sendable {
 
     /// 从存档恢复。
     public init(puzzle: Puzzle, save: SaveData) {
-        guard save.isValid(for: puzzle) else {
+        guard let validated = ValidatedSave(save, for: puzzle) else {
             self.init(puzzle: puzzle)
             return
         }
-        self.init(puzzle: puzzle,
+        self.init(restoring: validated)
+    }
+
+    init(restoring validated: ValidatedSave) {
+        let save = validated.save
+        self.init(puzzle: validated.puzzle,
                   mode: GameMode(rawValue: save.mode) ?? .normal,
                   dailyDate: save.dailyDate,
                   savedBoard: save.filled,
