@@ -33,29 +33,31 @@ public extension HumanSolver {
                                  highestTechnique: nil, difficulty: .extreme,
                                  elapsedMilliseconds: 0, timedOut: false)
         }
-        var band = -1
+        var band = 0
+        var searchFrom = 0
         var loops = 0
-        while !grid.unsolvedCells().isEmpty {
+        while grid.values.contains(0) {
             if Task.isCancelled || DispatchTime.now().uptimeNanoseconds > deadline { timedOut = true; break }
             loops += 1
             if loops > 3000 { break }
             var move: RawMove?
             var chosen: Technique?
             // 当降低到某个档位时，允许该档及以下的技巧
-            let searchUpTo: Int = useBands ? min(order.count - 1, max(band, 0)) : order.count - 1
+            let searchUpTo = useBands ? band : order.count - 1
 
-            for i in 0...searchUpTo {
+            for i in searchFrom...searchUpTo {
                 let t = order[i]
                 if let m = TechniqueFinder.find(t, in: grid) {
                     move = m
                     chosen = t
-                    band = max(band, i)
                     break
                 }
             }
             if move == nil {
                 // 当前档位（或全部）无可用：放宽（默认一档）
-                if band < order.count - 1 {
+                if searchUpTo < order.count - 1 {
+                    // 识别器不改变候选。只试新增的一档，不重扫同一盘面上已失败的技巧。
+                    searchFrom = searchUpTo + 1
                     let jump = min(max(1, bandJump), order.count)
                     band = min(order.count - 1, band + jump)
                     continue
@@ -76,6 +78,7 @@ public extension HumanSolver {
                 elimList.append(Elimination(cell: e.cell, digits: SudokuConstants.digits(e.mask)))
             }
             guard progressed else { break }
+            searchFrom = 0
             steps.append(SolveStep(technique: t, digit: m.digit,
                                    pattern: SolvePattern(cells: m.patternCells,
                                                          units: m.patternUnits.map { UnitLabel.label($0) }),
@@ -85,7 +88,7 @@ public extension HumanSolver {
             score += t.weight
             if t.weight > maxWeight { maxWeight = t.weight; highest = t }
         }
-        let solved = grid.unsolvedCells().isEmpty
+        let solved = !grid.values.contains(0)
         let diff: Difficulty = highest.map { Difficulty.band(forTechnique: $0) } ?? .easy
         return HumanSolution(solved: solved, steps: steps, finalBoard: Board(values: grid.values),
                              score: score + maxWeight, maxWeight: maxWeight, highestTechnique: highest,

@@ -84,6 +84,8 @@ public enum PuzzleFactory {
     nonisolated static func generate(difficulty: Difficulty, seed: UInt64, deadline: ContinuousClock.Instant) -> Puzzle? {
         func expired() -> Bool { Task.isCancelled || ContinuousClock.now >= deadline }
         var rng = SudokuGenerator.RNG(seed: seed)
+        // 求解器按权重从低到高选第一步。必须使用更高档技巧的题不可能命中目标档。
+        let allowed = Set(HumanSolver.techniqueOrder.filter { Difficulty.band(forTechnique: $0) <= difficulty })
         while !expired() {
             let solved = SudokuGenerator.generateSolved(seed: rng.next())
             var order = Array(0..<81); rng.shuffle(&order)
@@ -98,7 +100,7 @@ public enum PuzzleFactory {
                 let remaining = ContinuousClock.now.duration(to: deadline).components
                 let seconds = Double(remaining.seconds) + Double(remaining.attoseconds) / 1e18
                 guard seconds > 0, !Task.isCancelled else { return nil }
-                let hs = HumanSolver.solveFast(q, timeout: min(0.2, seconds))
+                let hs = HumanSolver.solveFast(q, allowed: allowed, timeout: min(0.2, seconds))
                 guard !expired() else { return nil }
                 guard hs.solved, let h = hs.highestTechnique, hs.finalBoard == solved else { return nil }
                 guard Difficulty.band(forTechnique: h) == difficulty else { return nil }

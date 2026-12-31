@@ -326,6 +326,26 @@ final class SolverSoundnessTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(techniques.count, 4, "真实题盘应覆盖多种提示技巧")
     }
 
+    func testFastSolverWideningAndDifficultyCeilingPreserveTrace() throws {
+        let puzzle = try XCTUnwrap(loadPuzzles().first { $0.puzzleId == "hard_002_005" })
+        let board = Board(string: puzzle.initialBoard)
+        let full = HumanSolver.solveFast(board, timeout: 5, useBands: false)
+        XCTAssertTrue(full.solved)
+        XCTAssertEqual(full.difficulty, .hard)
+        let order = HumanSolver.techniqueOrder
+        XCTAssertEqual(order.map(\.weight), order.map(\.weight).sorted())
+        let bands = order.map { Difficulty.band(forTechnique: $0) }
+        XCTAssertEqual(bands, bands.sorted())
+        let allowed = Set(order.filter { Difficulty.band(forTechnique: $0) <= .hard })
+        for jump in [1, 3, Int.max] {
+            let trace = HumanSolver.solveFast(board, allowed: allowed, timeout: 5, bandJump: jump)
+            XCTAssertEqual(trace.steps, full.steps)
+            XCTAssertEqual(trace.score, full.score)
+            XCTAssertEqual(trace.finalBoard, full.finalBoard)
+        }
+        XCTAssertEqual(CandidateGrid(board: board).cand, board.candidates(addGivenDigit: false))
+    }
+
     func testSinglesStopAtSkyscraperOnHard002005() throws {
         let puzzle = try XCTUnwrap(loadPuzzles().first { $0.puzzleId == "hard_002_005" })
         XCTAssertEqual(puzzle.maxTechnique, Technique.skyscraper.rawValue)

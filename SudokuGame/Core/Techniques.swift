@@ -101,10 +101,7 @@ public struct CandidateGrid: Equatable, Sendable {
             return
         }
         self.values = board.values
-        let all = board.candidates()
-        var c = [CellMask](repeating: 0, count: SudokuConstants.cells)
-        for i in 0..<SudokuConstants.cells where values[i] == 0 { c[i] = all[i] }
-        self.cand = c
+        self.cand = board.candidates(addGivenDigit: false)
     }
 
     public init(values: [UInt8], cand: [CellMask]) {
