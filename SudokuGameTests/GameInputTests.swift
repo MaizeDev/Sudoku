@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 import SwiftUI
 @testable import SudokuGame
@@ -286,6 +287,38 @@ final class GameInputTests: StateTestCase {
         // 长按另一数字：切换。
         model.lockDigit(3)
         XCTAssertEqual(model.lockedDigit, 3)
+    }
+
+    @MainActor
+    func testRepeatedSelectionsAndIgnoredInputsDoNotPublishButStillGiveFeedback() {
+        let model = makeModel()
+        var events: [HapticEvent] = []
+        model.hapticHandler = { events.append($0) }
+        model.startNewGame(difficulty: .easy)
+        var changes = 0
+        let observation = model.objectWillChange.sink { changes += 1 }
+        defer { observation.cancel() }
+
+        model.tapCell(1) // 给定格
+        model.tapCell(1)
+        model.selectDigit(9)
+        model.inputKeyboardDigit(3, asNote: true)
+        XCTAssertEqual(events, [.cellTap, .cellTap])
+        XCTAssertEqual(changes, 1)
+        model.tapCell(0)
+        model.selectDigit(4)
+        let afterPlacement = changes
+        model.tapCell(0)
+        model.selectDigit(4)
+        XCTAssertEqual(changes, afterPlacement)
+        XCTAssertEqual(model.session?.undoStack.count, 1)
+
+        model.toggleNotesMode()
+        model.lockDigit(3)
+        model.tapCell(2)
+        XCTAssertEqual(model.session?.notes[2], SudokuConstants.bit(3))
+        model.tapCell(2)
+        XCTAssertEqual(model.session?.notes[2], 0)
     }
 
     @MainActor

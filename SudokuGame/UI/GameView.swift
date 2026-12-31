@@ -47,7 +47,7 @@ public struct GameView: View {
             if let summary = model.completionSummary { CompletionSheet(summary: summary) }
         }
         .onChange(of: model.inputMode) { _, newValue in
-            if var s = model.session { s.inputMode = newValue; model.session = s }
+            if model.session?.inputMode != newValue { model.session?.inputMode = newValue }
         }
     }
 
@@ -460,7 +460,8 @@ public struct GameView: View {
         let current = model.selectedCell ?? 0
         let r = max(0, min(8, current / 9 + dr))
         let c = max(0, min(8, current % 9 + dc))
-        model.selectedCell = r * 9 + c
+        let next = r * 9 + c
+        if model.selectedCell != next { model.selectedCell = next }
     }
 }
 

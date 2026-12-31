@@ -492,25 +492,17 @@ public final class AppModel: ObservableObject {
     public func selectCell(_ cell: Int) {
         guard let s = session, s.status == .playing, !s.isCompleted, (0..<81).contains(cell) else { return }
         if let d = lockedDigit {
-            selectedCell = cell
-            // 锁定数字时只填空格或改正错数，其他数字只选中不覆盖。
-            guard canFill(cell, in: s) else { return }
-            applyInput(digit: d, at: cell)
+            if selectedCell != cell { selectedCell = cell }
+            // 同格再点仍可切换笔记或改错，不能因选框未移动而跳过输入。
+            if canFill(cell, in: s) { applyInput(digit: d, at: cell) }
             return
         }
         // 非「先选数字」模式下点到有数字的格子：清掉键盘上残留的选中数字，高亮跟随该格。
-        if inputMode != .digitFirst && s.board.values[cell] != 0 { selectedDigit = nil }
-        guard s.initialBoard.values[cell] == 0 else {
-            selectedCell = cell
-            return
+        if inputMode != .digitFirst, s.board.values[cell] != 0, selectedDigit != nil { selectedDigit = nil }
+        if inputMode == .digitFirst, let d = selectedDigit, canFill(cell, in: s) {
+            applyInput(digit: d, at: cell)
         }
-        if inputMode == .digitFirst, let d = selectedDigit {
-            // 未锁定的先选数字再点格：连续填数，同样不覆盖已填数字
-            if canFill(cell, in: s) { applyInput(digit: d, at: cell) }
-            selectedCell = cell
-            return
-        }
-        selectedCell = cell
+        if selectedCell != cell { selectedCell = cell }
     }
 
     var canStartLockedStroke: Bool {
@@ -570,7 +562,7 @@ public final class AppModel: ObservableObject {
             return
         }
         if inputMode == .digitFirst {
-            selectedDigit = digit
+            if selectedDigit != digit { selectedDigit = digit }
             if let cell = selectedCell, session?.board.values[cell] == 0, s.initialBoard.values[cell] == 0 {
                 applyInput(digit: digit, at: cell)
             }
@@ -660,15 +652,15 @@ public final class AppModel: ObservableObject {
         guard var s = session, s.status == .playing, !s.isCompleted, (0..<81).contains(cell), !isOutOfMistakes else { return .ignored }
         if asNote || s.inputMode == .notes {
             let outcome = s.toggleNote(digit: digit, at: cell)
-            session = s
             if outcome == .noteToggled {
+                session = s
                 sessionDidMutate(clearHint: true)
                 persistActiveSave()
             }
             return outcome
         }
         let outcome = s.input(digit: digit, at: cell, settings: settings)
-        session = s
+        if outcome != .ignored { session = s }
         switch outcome {
         case .placedCorrect:
             sessionDidMutate(clearHint: true)
@@ -676,7 +668,8 @@ public final class AppModel: ObservableObject {
             if s.isCompleted {
                 handleCompletion(from: cell)
             } else {
-                celebration = Celebration.completion(at: cell, board: s.board, solution: s.solution)
+                let wave = Celebration.completion(at: cell, board: s.board, solution: s.solution)
+                if wave != nil || celebration != nil { celebration = wave }
                 persistActiveSave()
             }
         case .placedWrong:
