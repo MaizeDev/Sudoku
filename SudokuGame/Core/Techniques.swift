@@ -931,6 +931,7 @@ enum TechniqueFinder {
 
     static func xChain(_ g: CandidateGrid) -> RawMove? {
         for d in 1...9 {
+            guard !Task.isCancelled else { return nil }
             let graph = ChainGraph(grid: g, digit: d, allowBivalueStrong: false)
             guard graph.nodeCount >= 4 else { continue }
             if let out = searchAlternatingChains(graph: graph, pureDigit: d, maxLinks: 9, requireDistinctDigits: false) {
@@ -982,13 +983,16 @@ enum TechniqueFinder {
         maxLinks: Int,
         requireDistinctDigits: Bool
     ) -> ChainSearchOutcome? {
-        // 预处理：把弱链做成集合视图，便于在 BFS 中做“弱链一步可达集合”
         let maxDepth = maxLinks
-        for s in 0..<729 where graph.exists[s] && !graph.strong[s].isEmpty {
-            // 状态节点编码：node * 2 + parity；parity=1 表示刚走完强链（奇数条链），parity=0 偶
-            var parent = [Int](repeating: -1, count: 729 * 2)
-            var depth = [Int](repeating: -1, count: 729 * 2)
-            var queue: [Int] = []
+        let candidates = graph.exists.indices.filter { graph.exists[$0] }
+        // 状态节点编码：node * 2 + parity。每轮只重置上一轮入队的状态，深度在入队时覆盖。
+        var parent = [Int](repeating: -1, count: 729 * 2)
+        var depth = [Int](repeating: -1, count: 729 * 2)
+        var queue: [Int] = []
+        for s in candidates where !graph.strong[s].isEmpty {
+            guard !Task.isCancelled else { return nil }
+            for state in queue { parent[state] = -1 }
+            queue.removeAll(keepingCapacity: true)
             // 起点：0 条链（parity 0）
             parent[s * 2] = -2
             depth[s * 2] = 0
@@ -1019,7 +1023,9 @@ enum TechniqueFinder {
                 }
             }
             // 从所有奇数深度（parity=1，即最后一条为强链）的终点检查删减
-            for end in 0..<729 where graph.exists[end] {
+            // 能删除的候选必须与起点弱连。行、宫可产生重复邻居，去重后仍按原节点顺序检查。
+            let targets = Set(graph.weak[s]).sorted()
+            for end in candidates {
                 let state = end * 2 + 1
                 guard parent[state] != -1 else { continue }
                 let links = depth[state]
@@ -1038,16 +1044,11 @@ enum TechniqueFinder {
                 }
                 nodes.reverse()
                 // 简单路径检查（重复节点会破坏推理；BFS 最短路径一般不会重复，这里防御）
-                if Set(nodes).count != nodes.count { continue }
-                if requireDistinctDigits {
-                    var ds = Set<Int>()
-                    for n in nodes { ds.insert(nodeDigit(n)) }
-                    if ds.count <= 1 { continue }
-                }
                 let chainSet = Set(nodes)
+                if chainSet.count != nodes.count { continue }
+                if requireDistinctDigits && !nodes.contains(where: { nodeDigit($0) != nodeDigit(s) }) { continue }
                 var elims: [(cell: Int, mask: CellMask)] = []
-                for z in 0..<729 where graph.exists[z] && !chainSet.contains(z) {
-                    if !graph.weakLinked(z, s) || !graph.weakLinked(z, end) { continue }
+                for z in targets where !chainSet.contains(z) && graph.weakLinked(z, end) {
                     let cell = nodeCell(z)
                     let bm = SudokuConstants.bit(nodeDigit(z))
                     if let idx = elims.firstIndex(where: { $0.cell == cell }) {
@@ -1080,8 +1081,9 @@ enum TechniqueFinder {
         // 枚举所有「单元内 n 格恰好含 n+1 种候选」的 ALS（n ≤ 4）。
         // 只收入真正的 ALS：空格、非空候选；同一格组可同时出现在多个单元，按格组去重。
         var alses: [ALS] = []
-        var seen = Set<String>()
+        var seen = Set<[Int]>()
         for u in 0..<27 {
+            guard !Task.isCancelled else { return nil }
             let cells = SudokuConstants.units[u].filter { g.values[$0] == 0 && g.cand[$0] != 0 }
             guard cells.count >= 1 else { continue }
             let maxSize = min(4, cells.count)
@@ -1090,9 +1092,9 @@ enum TechniqueFinder {
                     var union: CellMask = 0
                     for c in combo { union |= g.cand[c] }
                     guard union.nonzeroBitCount == size + 1 else { continue }
-                    let key = combo.sorted().map(String.init).joined(separator: ",")
+                    let key = combo.sorted()
                     if seen.insert(key).inserted {
-                        alses.append(ALS(cells: combo.sorted(), digits: union))
+                        alses.append(ALS(cells: key, digits: union))
                     }
                 }
             }
@@ -1100,12 +1102,12 @@ enum TechniqueFinder {
         guard alses.count >= 2 else { return nil }
         // 全量比较：此前截断前 140 个会漏掉真实 ALS-XZ 并给出假“无解”。
         for i in 0..<alses.count {
+            guard !Task.isCancelled else { return nil }
             let A = alses[i]
             for j in (i + 1)..<alses.count {
                 let B = alses[j]
-                if !Set(A.cells).isDisjoint(with: B.cells) { continue }
                 let common = A.digits & B.digits
-                if common.nonzeroBitCount < 2 { continue }
+                if common.nonzeroBitCount < 2 || A.cells.contains(where: B.cells.contains) { continue }
                 // 受限公共数字：该数字在 A 与 B 中的每个位置互相看见（全部跨组两两互见）。
                 // 这等价于“在 A 中所有位置都看见 B 中所有位置”，不可放宽为只看单侧。
                 var restricted: [CellMask] = []

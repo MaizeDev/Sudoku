@@ -53,6 +53,7 @@ public extension HumanSolver {
                     break
                 }
             }
+            if Task.isCancelled { timedOut = true; break }
             if move == nil {
                 // 当前档位（或全部）无可用：放宽（默认一档）
                 if searchUpTo < order.count - 1 {

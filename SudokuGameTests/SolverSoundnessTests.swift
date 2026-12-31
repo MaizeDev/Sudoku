@@ -326,6 +326,22 @@ final class SolverSoundnessTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(techniques.count, 4, "真实题盘应覆盖多种提示技巧")
     }
 
+    func testCancelledChainAndALSFindersStopWithoutReturningEvidence() async throws {
+        let fixtures = try TechniqueFixture.all()
+        for technique in [Technique.xChain, .aic, .alsXZ] {
+            let entry = try XCTUnwrap(fixtures.first { $0.technique == technique })
+            let cancelled = await Task.detached {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return TechniqueFinder.find(technique, in: entry.grid)?.toStep()
+            }.value
+            XCTAssertNil(cancelled)
+            let step = try XCTUnwrap(TechniqueFinder.find(technique, in: entry.grid)?.toStep())
+            XCTAssertEqual(step, entry.step)
+            let cells = step.eliminations.map(\.cell)
+            XCTAssertEqual(cells, Set(cells).sorted())
+        }
+    }
+
     func testFastSolverWideningAndDifficultyCeilingPreserveTrace() throws {
         let puzzle = try XCTUnwrap(loadPuzzles().first { $0.puzzleId == "hard_002_005" })
         let board = Board(string: puzzle.initialBoard)
