@@ -394,17 +394,21 @@ public final class AppModel: ObservableObject {
     }
 
     public func pause() {
-        guard session != nil, session?.status == .playing, !(session?.isCompleted ?? true) else { return }
-        session?.pause()
+        guard session?.status == .playing, session?.isCompleted == false else { return }
+        pauseAndPersist()
+    }
+
+    /// 返回首页、切后台也要保存已暂停或已完成的对局。进行中的对局先由 session
+    /// 的 setter 结算最后一个整秒，之后只对这一份快照编码和写盘一次。
+    private func pauseAndPersist() {
+        if session?.status == .playing, session?.isCompleted == false { session?.pause() }
         persistActiveSave()
-        scheduleTimer()
     }
 
     /// 切后台 / 退出时调用。
     public func handleBackground() {
         cancelGeneration()
-        if session?.status == .playing { pause() }
-        persistActiveSave()
+        pauseAndPersist()
     }
 
     /// 应用恢复到前台：不自动继续，用户点「继续游戏」。
@@ -467,10 +471,7 @@ public final class AppModel: ObservableObject {
 
     public func returnHome() {
         celebration = nil
-        // 先暂停（会把已走过的整秒结算进 session），再落盘，保证返回首页时用时是最新的。
-        if session?.status == .playing { pause() }
-        persistActiveSave()
-        scheduleTimer()
+        pauseAndPersist()
         route = .home
     }
 

@@ -80,6 +80,23 @@ final class GameTimerTests: StateTestCase {
     }
 
     @MainActor
+    func testLeavingPlayingGameSavesSettledTimeOnlyOnce() throws {
+        for returningHome in [true, false] {
+            let clock = ManualClock()
+            let store = SaveSpy()
+            let model = timedModel(clock, store: store)
+            model.startNewGame(difficulty: .easy)
+            clock.fire(at: 1)
+            clock.now = 2.2
+            if returningHome { model.returnHome() } else { model.handleBackground() }
+            XCTAssertNil(clock.tick)
+            XCTAssertEqual(try store.savedSeconds(), [0, 2])
+            XCTAssertEqual(model.repository.loadSave()?.status, GameSession.GameStatus.paused.rawValue)
+            XCTAssertEqual(model.route, returningHome ? .home : .game)
+        }
+    }
+
+    @MainActor
     func testTimerPersistsEveryFiveSecondsAndNotEveryTick() throws {
         let disabled = makeModel()
         disabled.startNewGame(difficulty: .easy)
