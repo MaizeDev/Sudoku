@@ -211,6 +211,56 @@ final class GameInputTests: StateTestCase {
     }
 
     @MainActor
+    func testNoteStrokeSavesOneSnapshotPerChangedBatchWithPerCellUndo() throws {
+        let store = SaveSpy()
+        let model = makeModel(repository: LocalRepository(store: store))
+        model.startNewGame(difficulty: .easy)
+        model.toggleNotesMode()
+        model.lockDigit(4)
+        let id = try XCTUnwrap(model.beginLockedStroke())
+        var changes = 0
+        let observation = model.liveSession.$value.dropFirst().sink { _ in changes += 1 }
+        defer { observation.cancel() }
+        model.continueLockedStroke(id, through: [1, 0, 2, 0, 3])
+        model.continueLockedStroke(id, through: [3, 1, 2])
+        XCTAssertEqual(changes, 1)
+        XCTAssertEqual(try store.savedSeconds().count, 2) // 开局和首批笔记
+        XCTAssertEqual(model.repository.loadSave()?.operationStack.count, 3)
+        model.continueLockedStroke(id, through: [4, 5])
+        model.endLockedStroke(id)
+        XCTAssertEqual(try store.savedSeconds().count, 3)
+        let restored = makeModel(repository: model.repository)
+        restored.resume()
+        XCTAssertEqual(restored.session?.undoStack.count, 5)
+        restored.undo()
+        XCTAssertEqual(restored.session?.notes[5], 0)
+        XCTAssertEqual(restored.session?.notes[4], SudokuConstants.bit(4))
+        restored.redo()
+        XCTAssertEqual(restored.session?.notes, model.session?.notes)
+    }
+
+    @MainActor
+    func testNumberStrokePersistsFirstMistakeOrCompletionOnceBeforeLift() throws {
+        for finish in [false, true] {
+            let store = SaveSpy()
+            var puzzle = samplePuzzle()
+            if finish { puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst() }
+            let model = makeModel(repository: LocalRepository(store: store), bank: PuzzleBank(puzzles: [puzzle]))
+            model.startNewGame(difficulty: .easy)
+            model.lockDigit(4)
+            let id = try XCTUnwrap(model.beginLockedStroke())
+            model.continueLockedStroke(id, through: [0, 26, 2, 31])
+            let save = try XCTUnwrap(model.repository.loadSave())
+            XCTAssertEqual(try store.savedSeconds().count, 2)
+            XCTAssertEqual(save, model.activeSave)
+            XCTAssertEqual(save.operationStack.count, finish ? 1 : 3)
+            XCTAssertEqual(save.status, finish ? "COMPLETED" : "PLAYING")
+            XCTAssertEqual(save.mistakes, finish ? 0 : 1)
+            if !finish { XCTAssertEqual(save.board[31], 0) }
+        }
+    }
+
+    @MainActor
     func testLockedNumberStrokeSkipsFilledCellsAndStopsAtFirstMistake() throws {
         let model = makeModel()
         model.startNewGame(difficulty: .easy)

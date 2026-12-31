@@ -203,7 +203,7 @@ private final class ManualClock {
     }
 }
 
-private final class SaveSpy: KeyValueStore {
+final class SaveSpy: KeyValueStore {
     private let store = MemoryStore()
     private var writes: [Data] = []
 

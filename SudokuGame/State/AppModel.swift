@@ -548,27 +548,49 @@ public final class AppModel: ObservableObject {
     }
 
     func continueLockedStroke(_ id: UUID, through cells: [Int]) {
+        guard lockedStroke?.id == id, let digit = lockedStroke?.digit else { return }
+        guard !isOutOfMistakes else { lockedStroke = nil; return }
+        if lockedStroke?.mode == .notes {
+            applyNoteStroke(digit: digit, through: cells)
+            return
+        }
+
+        // 一次同步触摸回调最多写一份存档，不等抬手；完赛由 handleCompletion 自行保存。
+        var changed = false
         for cell in cells {
-            // 每次写盘都可能触发错数上限、完成或自动解锁，必须重新确认这一笔还有效。
-            guard let stroke = lockedStroke, stroke.id == id else { return }
-            guard !isOutOfMistakes, let s = session else {
-                lockedStroke = nil
-                return
-            }
+            guard lockedStroke?.id == id, let s = session else { break }
             guard (0..<81).contains(cell), lockedStroke?.visited.insert(cell).inserted == true,
                   s.initialBoard.values[cell] == 0, s.board.values[cell] == 0 else { continue }
-            if stroke.mode == .notes {
-                let hasNote = s.notes[cell] & SudokuConstants.bit(stroke.digit) != 0
-                let adding = stroke.addingNotes ?? !hasNote
-                lockedStroke?.addingNotes = adding
-                guard hasNote != adding else { continue }
-            }
-            selectedCell = cell
-            if applyInput(digit: stroke.digit, at: cell) == .placedWrong {
+            if selectedCell != cell { selectedCell = cell }
+            let outcome = applyInput(digit: digit, at: cell, saveImmediately: false)
+            if outcome != .ignored { changed = true }
+            if outcome == .placedWrong {
                 lockedStroke = nil
-                return
+                break
             }
         }
+        if changed, session?.isCompleted == false { persistActiveSave() }
+    }
+
+    /// 笔记不会触发完赛、失误或填满数字；同批次就地逐格入栈，只发布最终盘面和选框。
+    private func applyNoteStroke(digit: Int, through cells: [Int]) {
+        guard var game = session else { return }
+        let bit = SudokuConstants.bit(digit)
+        var lastChanged: Int?
+        for cell in cells {
+            guard (0..<81).contains(cell), lockedStroke?.visited.insert(cell).inserted == true,
+                  game.initialBoard.values[cell] == 0, game.board.values[cell] == 0 else { continue }
+            let hasNote = game.notes[cell] & bit != 0
+            if lockedStroke?.addingNotes == nil { lockedStroke?.addingNotes = !hasNote }
+            guard lockedStroke?.addingNotes != hasNote,
+                  game.toggleNote(digit: digit, at: cell) == .noteToggled else { continue }
+            lastChanged = cell
+        }
+        guard let lastChanged else { return }
+        if selectedCell != lastChanged { selectedCell = lastChanged }
+        session = game
+        sessionDidMutate(clearHint: true)
+        persistActiveSave()
     }
 
     func endLockedStroke(_ id: UUID, tapping cell: Int? = nil) {
@@ -676,44 +698,31 @@ public final class AppModel: ObservableObject {
     }
 
     @discardableResult
-    private func applyInput(digit: Int, at cell: Int, asNote: Bool = false) -> InputOutcome {
+    private func applyInput(digit: Int, at cell: Int, asNote: Bool = false, saveImmediately: Bool = true) -> InputOutcome {
         guard var s = session, s.status == .playing, !s.isCompleted, (0..<81).contains(cell), !isOutOfMistakes else { return .ignored }
-        if asNote || s.inputMode == .notes {
-            let outcome = s.toggleNote(digit: digit, at: cell)
-            if outcome == .noteToggled {
-                session = s
-                sessionDidMutate(clearHint: true)
-                persistActiveSave()
-            }
+        let takingNotes = asNote || s.inputMode == .notes
+        let outcome = takingNotes ? s.toggleNote(digit: digit, at: cell) : s.input(digit: digit, at: cell, settings: settings)
+        guard outcome != .ignored else {
+            if !takingNotes { SoundEffect.shared.play(.tap, settings: settings) }
             return outcome
         }
-        let outcome = s.input(digit: digit, at: cell, settings: settings)
-        if outcome != .ignored { session = s }
-        switch outcome {
-        case .placedCorrect:
-            sessionDidMutate(clearHint: true)
+        session = s
+        sessionDidMutate(clearHint: true)
+        if outcome == .placedCorrect {
             SoundEffect.shared.play(.place, settings: settings)
             if s.isCompleted {
                 handleCompletion(from: cell)
-            } else {
-                let wave = Celebration.completion(at: cell, board: s.board, solution: s.solution,
-                                                  completedDigits: liveSession.completedDigits)
-                if wave != nil || celebration != nil { celebration = wave }
-                persistActiveSave()
+                return outcome
             }
-        case .placedWrong:
-            sessionDidMutate(clearHint: true)
+            let wave = Celebration.completion(at: cell, board: s.board, solution: s.solution,
+                                              completedDigits: liveSession.completedDigits)
+            if wave != nil || celebration != nil { celebration = wave }
+        } else if outcome == .placedWrong {
             celebration = Celebration(wrongCell: cell)
             SoundEffect.shared.play(.error, settings: settings)
             feedback(.mistake)
-            persistActiveSave()
-        case .ignored:
-            SoundEffect.shared.play(.tap, settings: settings)
-        case .noteToggled:
-            sessionDidMutate(clearHint: true)
-            SoundEffect.shared.play(.tap, settings: settings)
-            persistActiveSave()
         }
+        if saveImmediately { persistActiveSave() }
         return outcome
     }
 
