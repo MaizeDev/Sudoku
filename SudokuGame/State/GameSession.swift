@@ -562,7 +562,7 @@ public struct GameSession: Equatable, Sendable {
                  mode: mode.rawValue,
                  dailyDate: dailyDate,
                  inputMode: inputMode.rawValue,
-                 updatedAt: ISO8601DateFormatter().string(from: now),
+                 updatedAt: now.ISO8601Format(),
                  usedRevealHint: usedRevealHint,
                  puzzle: puzzle)
     }

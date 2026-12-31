@@ -60,6 +60,29 @@ final class GameSaveTests: StateTestCase {
         XCTAssertEqual(repo.recoveryMessages.count, 5)
     }
 
+    func testSaveRetainsTimestampAndBothStacksAndProtectsNewerPuzzleOnNextWrite() throws {
+        let store = MemoryStore()
+        let repo = LocalRepository(store: store)
+        var game = GameSession(puzzle: samplePuzzle())
+        game.autoNotes(behavior: .overwrite)
+        for _ in 0..<200 { game.toggleNote(digit: 4, at: 0) }
+        for _ in 0..<75 { XCTAssertTrue(game.undo()) }
+        let save = game.toSave(now: Date(timeIntervalSince1970: 0.25))
+        XCTAssertEqual(save.updatedAt, "1970-01-01T00:00:00Z")
+        repo.saveGame(save)
+        XCTAssertEqual(try XCTUnwrap(repo.loadSave()), save)
+        XCTAssertEqual(save.operationStack.count, 126)
+        XCTAssertEqual(save.redoStack.count, 75)
+
+        // 外部替换之后必须重新探测，不能因为上次写的是 v1 就跳过保护。
+        let future = Data(#"{"schemaVersion":"changed","puzzle":{"schemaVersion":2}}"#.utf8)
+        store.set(future, forKey: StoreKeys.save)
+        repo.saveGame(save)
+        repo.saveGame(nil)
+        XCTAssertEqual(store.data(forKey: StoreKeys.save), future)
+        XCTAssertEqual(repo.recoveryMessages.count, 1)
+    }
+
     func testUnversionedDailyFileAndInconsistentStatistics() throws {
         let store = MemoryStore()
         let repo = LocalRepository(store: store)

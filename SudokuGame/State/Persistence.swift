@@ -63,6 +63,8 @@ public struct DailyRecordsFile: Codable, Equatable, Sendable {
 /// 本地仓库：负责 JSON 编解码与版本迁移。
 public final class LocalRepository {
     public let store: KeyValueStore
+    // 对局包含整段操作历史，无需为每个 CellChange 的键排序。其他文件维持原格式。
+    private let saveEncoder = JSONEncoder()
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
@@ -77,7 +79,15 @@ public final class LocalRepository {
         let schemaVersion: Int?
     }
     private struct SaveHeader: Decodable {
-        let puzzle: Header?
+        let schemaVersion: Int?
+        let puzzleVersion: Int?
+
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: SaveData.CodingKeys.self)
+            // 独立读取两层版本：即使新版改变其中一项的类型，仍能保护另一项。
+            schemaVersion = try? fields.decode(Int.self, forKey: .schemaVersion)
+            puzzleVersion = try? fields.decode(Header.self, forKey: .puzzle).schemaVersion
+        }
     }
     private(set) var recoveryMessages: [String] = []
     private var protectedKeys: Set<String> = []
@@ -148,10 +158,12 @@ public final class LocalRepository {
     private func isProtected(_ key: String) -> Bool {
         if protectedKeys.contains(key) { return true }
         guard let data = store.data(forKey: key) else { return false }
-        // 新版本可能改变 puzzle 的类型，顶层版本探测不能依赖嵌套对象仍可解码。
-        let version = try? decoder.decode(Header.self, from: data).schemaVersion
-        let puzzleVersion = key == StoreKeys.save ? try? decoder.decode(SaveHeader.self, from: data).puzzle?.schemaVersion : nil
-        guard (version ?? 1) > 1 || (puzzleVersion ?? 1) > 1 else { return false }
+        if key == StoreKeys.save {
+            guard let header = try? decoder.decode(SaveHeader.self, from: data),
+                  (header.schemaVersion ?? 1) > 1 || (header.puzzleVersion ?? 1) > 1 else { return false }
+        } else {
+            guard let version = try? decoder.decode(Header.self, from: data).schemaVersion, version > 1 else { return false }
+        }
         protectedKeys.insert(key)
         recoveryMessages.append("\(name(key))来自更新版本，原数据已保留，本次更改不会写入该项。")
         return true
@@ -190,7 +202,8 @@ public final class LocalRepository {
 
     private func encode<T: Encodable>(_ value: T, _ key: String) {
         guard !isProtected(key) else { return }
-        do { store.set(try encoder.encode(value), forKey: key) }
+        let writer = key == StoreKeys.save ? saveEncoder : encoder
+        do { store.set(try writer.encode(value), forKey: key) }
         catch { recoveryMessages.append("\(name(key))写入失败，原数据未更改。") }
     }
 }
