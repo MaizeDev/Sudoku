@@ -87,11 +87,15 @@ final class HintWalkthrough {
 
     // MARK: - 公共工具
 
-    func candidates(_ cell: Int) -> [Int] {
-        grid.values[cell] == 0 ? SudokuConstants.digits(grid.cand[cell]) : []
+    func candidateMask(_ cell: Int) -> CellMask {
+        grid.values[cell] == 0 ? grid.cand[cell] : 0
     }
 
-    func has(_ cell: Int, _ d: Int) -> Bool { candidates(cell).contains(d) }
+    func candidates(_ cell: Int) -> [Int] { SudokuConstants.digits(candidateMask(cell)) }
+
+    func has(_ cell: Int, _ d: Int) -> Bool {
+        (1...9).contains(d) && candidateMask(cell) & SudokuConstants.bit(d) != 0
+    }
 
     var units: [Int] { step.pattern.units.compactMap { HintFacts.unitIndex($0) } }
 

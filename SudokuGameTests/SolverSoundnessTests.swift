@@ -163,6 +163,10 @@ final class SolverSoundnessTests: XCTestCase {
             counts[step.technique.rawValue, default: 0] += 1
             let walk = try XCTUnwrap(HintWalkthrough(hint: hint, notes: game.notes), label)
             XCTAssertEqual(walk.grid, reference, label)
+            for cell in reference.values.indices {
+                let expected = reference.values[cell] == 0 ? reference.cand[cell] : 0
+                XCTAssertEqual(walk.candidateMask(cell), expected, label)
+            }
             guard visited.insert(GridState(walk.grid)).inserted else {
                 return XCTFail("ext_001_001 \(label) 重复同一盘面与候选")
             }

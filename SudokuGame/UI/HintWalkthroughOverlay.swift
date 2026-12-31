@@ -16,8 +16,9 @@ struct HintWalkthroughOverlay: View {
     let animate: Bool
 
     var body: some View {
+        let markedCells = frame.marks.keys.sorted()
         ZStack {
-            ForEach(frame.marks.keys.sorted(), id: \.self) { cell in
+            ForEach(markedCells, id: \.self) { cell in
                 Rectangle().fill(palette.surface)
                     .frame(width: cellSize - 2, height: cellSize - 2)
                     .position(BoardGeometry.center(cell, cellSize))
@@ -27,8 +28,8 @@ struct HintWalkthroughOverlay: View {
                              inset: cellSize * 0.14, strong: link.strong,
                              subdued: frame.currentLink != nil && frame.currentLink != link, animate: animate)
             }
-            ForEach(frame.marks.keys.sorted(), id: \.self) { cell in
-                HintCandidateCell(candidates: walk.candidates(cell), marks: frame.marks[cell] ?? [:],
+            ForEach(markedCells, id: \.self) { cell in
+                HintCandidateCell(mask: walk.candidateMask(cell), marks: frame.marks[cell] ?? [:],
                                   size: cellSize, animate: animate)
                     .position(BoardGeometry.center(cell, cellSize))
             }

@@ -10,31 +10,31 @@ import SwiftUI
 /// 显示与推理完全一致的候选。连线在数字下方，避免把穿过的候选误认成链节点。
 struct HintCandidateCell: View {
     @Environment(\.palette) private var palette
-    let candidates: [Int]
+    let mask: CellMask
     let marks: [Int: HintWalkthrough.Tone]
     let size: CGFloat
     let animate: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<3, id: \.self) { r in
-                HStack(spacing: 0) {
-                    ForEach(0..<3, id: \.self) { c in digit(r * 3 + c + 1) }
+        let side = size - 2
+        let step = size * 0.29
+        ZStack {
+            ForEach(1..<10, id: \.self) { n in
+                let present = mask & SudokuConstants.bit(n) != 0
+                let tone = marks[n]
+                if present || tone == .endpoint {
+                    Text(present ? "\(n)" : " ")
+                        .font(.system(size: size * 0.23, weight: tone == nil ? .regular : .heavy, design: .rounded))
+                        .foregroundStyle(tone == nil ? palette.textSecondary : tone == .endpoint ? Color.purple : .white)
+                        .frame(width: step, height: step)
+                        .background(Circle().fill(present ? color(tone) : .clear))
+                        .overlay { if tone == .endpoint { Circle().strokeBorder(.purple, lineWidth: 1.4) } }
+                        .animation(animate ? .spring(duration: 0.35, bounce: 0.4) : nil, value: tone)
+                        .position(NoteLayout.center(n, side: side, step: step, rightToLeft: false))
                 }
             }
         }
-        .frame(width: size - 2, height: size - 2)
-    }
-
-    private func digit(_ n: Int) -> some View {
-        let tone = marks[n]
-        return Text(candidates.contains(n) ? "\(n)" : " ")
-            .font(.system(size: size * 0.23, weight: tone == nil ? .regular : .heavy, design: .rounded))
-            .foregroundStyle(tone == nil ? palette.textSecondary : tone == .endpoint ? Color.purple : .white)
-            .frame(width: size * 0.29, height: size * 0.29)
-            .background(Circle().fill(candidates.contains(n) ? color(tone) : .clear))
-            .overlay { if tone == .endpoint { Circle().strokeBorder(.purple, lineWidth: 1.4) } }
-            .animation(animate ? .spring(duration: 0.35, bounce: 0.4) : nil, value: tone)
+        .frame(width: side, height: side)
     }
 
     private func color(_ tone: HintWalkthrough.Tone?) -> Color {
