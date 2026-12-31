@@ -703,6 +703,31 @@ final class GameInputTests: StateTestCase {
 
     // MARK: - 填数与笔记
 
+    func testUndoRedoAfterNoteEraseAndNumberErasePreserveSnapshots() {
+        var game = GameSession(puzzle: samplePuzzle())
+        let start = game
+        game.toggleNote(digit: 4, at: 0)
+        let noted = game
+        game.erase(at: 0)
+        let cleared = game
+        game.input(digit: 4, at: 0, settings: AppSettings())
+        let filled = game
+        game.erase(at: 0)
+        let erased = game
+        for expected in [filled, cleared, noted, start] {
+            XCTAssertTrue(game.undo())
+            XCTAssertEqual(game.board, expected.board)
+            XCTAssertEqual(game.notes, expected.notes)
+        }
+        for expected in [noted, cleared, filled, erased] {
+            XCTAssertTrue(game.redo())
+            XCTAssertEqual(game.board, expected.board)
+            XCTAssertEqual(game.notes, expected.notes)
+        }
+        XCTAssertEqual(game.undoStack, erased.undoStack)
+        XCTAssertFalse(game.canRedo)
+    }
+
     func testManualPlacementClearsOnlyMatchingPeerNotesEvenWithLegacyOptOut() throws {
         let settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"autoClearNotes":false}"#.utf8))
         var session = GameSession(puzzle: samplePuzzle())

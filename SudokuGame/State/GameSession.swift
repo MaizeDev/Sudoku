@@ -231,7 +231,7 @@ public struct GameSession: Equatable, Sendable {
         changes.append(CellChange(kind: .setValue, cell: cell, previousValue: board.values[cell], newValue: UInt8(digit),
                                   previousNotes: notes[cell], newNotes: 0))
         board.values[cell] = UInt8(digit)
-        notes[cell] = 0
+        if notes[cell] != 0 { notes[cell] = 0 }
 
         let bit = SudokuConstants.bit(digit)
         for peer in SudokuConstants.peers[cell] where board.values[peer] == 0 && notes[peer] & bit != 0 {
@@ -251,8 +251,8 @@ public struct GameSession: Equatable, Sendable {
         guard prevValue != 0 || prevNotes != 0 else { return false }
         let change = CellChange(kind: prevValue != 0 ? .eraseValue : .setNotes, cell: cell,
                                 previousValue: prevValue, newValue: 0, previousNotes: prevNotes, newNotes: 0)
-        board.values[cell] = 0
-        notes[cell] = 0
+        if prevValue != 0 { board.values[cell] = 0 }
+        if prevNotes != 0 { notes[cell] = 0 }
         push(Operation(changes: [change], placedDigit: nil))
         flashCells = []
         return true
@@ -322,14 +322,12 @@ public struct GameSession: Equatable, Sendable {
         // 同一步可能多次修改同一格，撤销逆序、重做正序。
         for index in op.changes.indices {
             let c = op.changes[reverse ? op.changes.count - 1 - index : index]
-            board.values[c.cell] = c.kind == .setValue || c.kind == .eraseValue
-                ? (reverse ? c.previousValue : c.newValue)
-                : c.previousValue
-            if c.kind == .setValue || c.kind == .eraseValue {
-                notes[c.cell] = reverse ? c.previousNotes : (c.newValue != 0 ? 0 : c.newNotes)
-            } else {
-                notes[c.cell] = reverse ? c.previousNotes : c.newNotes
-            }
+            let changesValue = c.kind == .setValue || c.kind == .eraseValue
+            let value = changesValue && !reverse ? c.newValue : c.previousValue
+            let mask = reverse ? c.previousNotes : (changesValue && c.newValue != 0 ? 0 : c.newNotes)
+            // 仅改笔记不复制共享的棋盘数组；无笔记的填数也不必拆分笔记数组。
+            if board.values[c.cell] != value { board.values[c.cell] = value }
+            if notes[c.cell] != mask { notes[c.cell] = mask }
         }
         flashCells = []
     }
