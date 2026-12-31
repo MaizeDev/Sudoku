@@ -16,11 +16,15 @@
   "testTargets" : [
     {
       "skippedTests" : [
+        "GameGenerationTests/testExpiredGenerationFinishesOnceWithRealScheduler()",
+        "GameTimerTests/testRealTimerPublishesElapsedSeconds()",
         "SolverSoundnessTests/testAllFindersNeverRemoveSolutionOnRandomValidCandidateStates()",
         "SolverSoundnessTests/testBundledBankEveryMoveIsSound()",
-        "GameTimerTests/testRealTimerPublishesElapsedSeconds()",
+        "SolverSoundnessTests/testDailyCycleUsesEveryPuzzleBeforeRepeating()",
+        "SolverSoundnessTests/testSkyscraperEliminationsSeeBothPincersAndPreserveSolution()",
         "SudokuGameTests/testGeneratorProducesUniqueAndLogicSolvablePuzzles()",
         "SudokuGameTests/testPuzzleFactoryGeneratesDesiredBandOrTimesOut()",
+        "SudokuGameTests/testVariantKeepsUniquenessAndDifficulty()",
         "SudokuGameTests/testVariantNeverReturnsOutOfBandOrInvalid()"
       ],
       "target" : {

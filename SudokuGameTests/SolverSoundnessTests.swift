@@ -245,6 +245,21 @@ final class SolverSoundnessTests: XCTestCase {
                        "截图盘面此前的错误 SKYSCRAPER 不应再出现")
     }
 
+    // MARK: - 日常单样本；与回归中的全库和多样本挖洞使用不同的输入。
+
+    func testSingleGeneratedPuzzleHasUniqueSolutionAndSoundHints() {
+        let (puzzle, solution) = SudokuGenerator.generatePuzzle(targetHoles: 12, seed: 20261230)
+        XCTAssertTrue(solution.isComplete)
+        XCTAssertEqual(puzzle.values.filter { $0 == 0 }.count, 12)
+        let proof = BruteSolver.countSolutions(puzzle, limit: 2)
+        XCTAssertEqual(proof.solutionCount, 1)
+        XCTAssertEqual(proof.solution, solution)
+        let fast = HumanSolver.solveFast(puzzle, timeout: 1)
+        XCTAssertFalse(fast.timedOut)
+        XCTAssertTrue(fast.solved)
+        replay(fast, from: puzzle, solution: solution, context: "seed=20261230 fast", checkHints: true)
+    }
+
     // MARK: - 内置题库
 
     func testDailyCycleUsesEveryPuzzleBeforeRepeating() throws {
@@ -339,7 +354,8 @@ final class SolverSoundnessTests: XCTestCase {
         var fired: [Technique: Int] = [:]
         // 120 个终盘；随机挖洞并在保留“当前盘面自动候选”的前提下删去部分候选，
         // 但始终保留真解数字，因此任何合法逻辑步骤都不得删除真解候选。
-        for _ in 0..<120 {
+        for index in 1...120 {
+            let context = "seed=0x5EED_2026 #\(index)"
             let solved = SudokuGenerator.generateSolved(seed: rng.next())
             var values = solved.values
             var cells = Array(0..<81)
@@ -351,7 +367,7 @@ final class SolverSoundnessTests: XCTestCase {
             for c in 0..<81 where values[c] == 0 {
                 var m = base[c]
                 let solutionBit = SudokuConstants.bit(Int(solved.values[c]))
-                XCTAssertNotEqual(base[c] & solutionBit, 0)
+                XCTAssertNotEqual(base[c] & solutionBit, 0, context)
                 for d in 1...9 where SudokuConstants.bit(d) != solutionBit {
                     if rng.int(5) == 0 { m &= ~SudokuConstants.bit(d) }
                 }
@@ -364,15 +380,15 @@ final class SolverSoundnessTests: XCTestCase {
                 fired[t, default: 0] += 1
                 for p in move.placements {
                     XCTAssertEqual(Int(solved.values[p.cell]), p.digit,
-                                   "\(t.rawValue) 错误落子 R\(p.cell / 9 + 1)C\(p.cell % 9 + 1)=\(p.digit)")
+                                   "\(context) \(t.rawValue) 错误落子 R\(p.cell / 9 + 1)C\(p.cell % 9 + 1)=\(p.digit)")
                 }
                 for e in move.eliminations {
                     for d in SudokuConstants.digits(e.mask) {
                         XCTAssertNotEqual(Int(solved.values[e.cell]), d,
-                                          "\(t.rawValue) 删除了真解候选 R\(e.cell / 9 + 1)C\(e.cell % 9 + 1) x\(d)")
+                                          "\(context) \(t.rawValue) 删除了真解候选 R\(e.cell / 9 + 1)C\(e.cell % 9 + 1) x\(d)")
                     }
                     XCTAssertEqual(grid.cand[e.cell] & e.mask, e.mask,
-                                   "\(t.rawValue) 删除了不存在的候选")
+                                   "\(context) \(t.rawValue) 删除了不存在的候选")
                 }
             }
         }
@@ -391,6 +407,7 @@ final class SolverSoundnessTests: XCTestCase {
         var iterations = 0
         while skyscrapers < 20 && iterations < 600 {
             iterations += 1
+            let context = "seed=0x51C7_2026 #\(iterations)"
             let solved = SudokuGenerator.generateSolved(seed: rng.next())
             var values = solved.values
             var cells = Array(0..<81)
@@ -410,19 +427,19 @@ final class SolverSoundnessTests: XCTestCase {
             let grid = CandidateGrid(values: values, cand: cand)
             guard let move = TechniqueFinder.find(.skyscraper, in: grid) else { continue }
             skyscrapers += 1
-            XCTAssertEqual(move.patternCells.count, 4)
+            XCTAssertEqual(move.patternCells.count, 4, context)
             let chain = move.chain ?? []
-            XCTAssertEqual(chain.count, 4)
+            XCTAssertEqual(chain.count, 4, context)
             guard chain.count == 4 else { continue }
             let pincerA = chain[0].cell
             let pincerB = chain[3].cell
             for e in move.eliminations {
                 // 修正后的 SKYSCRAPER 只允许删同时看见两个塔尖的格子。
                 XCTAssertTrue(TechniqueFinder.sees(e.cell, pincerA) && TechniqueFinder.sees(e.cell, pincerB),
-                              "SKYSCRAPER 删除格未同时看见两塔尖")
+                              "\(context) SKYSCRAPER 删除格未同时看见两塔尖")
                 for d in SudokuConstants.digits(e.mask) {
                     XCTAssertNotEqual(Int(solved.values[e.cell]), d,
-                                      "SKYSCRAPER 删除了唯一解候选")
+                                      "\(context) SKYSCRAPER 删除了唯一解候选")
                 }
             }
         }
