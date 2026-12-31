@@ -15,13 +15,17 @@ class StateTestCase: XCTestCase {
     /// 不让普通状态用例暗中启动生成器、提示求解器或短消息定时任务。
     @MainActor
     func makeModel(repository: LocalRepository = LocalRepository(store: MemoryStore()),
-                   bank: PuzzleBank? = nil, startTimer: Bool = false,
-                   monotonicNow: @escaping () -> TimeInterval = { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }) -> AppModel {
+                   bank: PuzzleBank? = nil, startTimer: Bool = false) -> AppModel {
         let model = AppModel(repository: repository, bank: bank ?? PuzzleBank(puzzles: [samplePuzzle()]),
-                             startTimer: startTimer, monotonicNow: monotonicNow)
+                             startTimer: startTimer)
+        isolateBackgroundWork(in: model)
+        return model
+    }
+
+    @MainActor
+    func isolateBackgroundWork(in model: AppModel) {
         model.generation.schedule = { _, _, _, _ in {} }
         model.scheduleHintPreparation = { _, _ in nil }
         model.scheduleBannerDismissal = { _, _ in nil }
-        return model
     }
 }

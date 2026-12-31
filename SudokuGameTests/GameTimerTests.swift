@@ -1,110 +1,144 @@
+import Combine
 import XCTest
 @testable import SudokuGame
 
 final class GameTimerTests: StateTestCase {
     @MainActor
-    func testTimerActuallyCountsUpWhilePlaying() async throws {
+    private func timedModel(_ clock: ManualClock, store: KeyValueStore = MemoryStore(), puzzle: Puzzle? = nil) -> AppModel {
+        let model = AppModel(repository: LocalRepository(store: store),
+                             bank: PuzzleBank(puzzles: [puzzle ?? samplePuzzle()]), monotonicNow: { clock.now })
+        isolateBackgroundWork(in: model)
+        model.scheduleTicks = { tick in
+            XCTAssertNil(clock.tick, "重复调度，原 tick 尚未取消")
+            clock.tick = tick
+            return AnyCancellable { clock.tick = nil }
+        }
+        return model
+    }
+
+    @MainActor
+    func testRealTimerPublishesElapsedSeconds() async {
         let model = makeModel(startTimer: true)
+        let advanced = expectation(description: "真实 Timer 发布首个非零秒数")
+        let observation = model.$session.first { ($0?.elapsedSeconds ?? 0) >= 1 }
+            .sink { _ in advanced.fulfill() }
+        defer { observation.cancel(); model.pause() }
         model.startNewGame(difficulty: .easy)
         XCTAssertEqual(model.session?.status, .playing)
         XCTAssertTrue(model.isTimerRunning)
-        let start = model.session?.elapsedSeconds ?? -1
-        XCTAssertEqual(start, 0)
-
-        // 真实等待约 1.4s：单调时钟至少跨过 1 个整秒。
-        try await Task.sleep(nanoseconds: 1_400_000_000)
-        let afterWait = model.session?.elapsedSeconds ?? 0
-        XCTAssertGreaterThanOrEqual(afterWait, 1, "计时器应每秒真实递增，而不是永远 00:00")
-        XCTAssertLessThanOrEqual(afterWait, 3)
+        XCTAssertEqual(model.session?.elapsedSeconds, 0)
+        await fulfillment(of: [advanced], timeout: 10)
+        XCTAssertGreaterThanOrEqual(model.session?.elapsedSeconds ?? 0, 1)
     }
 
     @MainActor
-    func testTimerStopsOnPauseAndResumesWithoutLosingSeconds() async throws {
-        let model = makeModel(startTimer: true)
+    func testTimerStopsOnPauseAndResumesWithoutLosingSeconds() throws {
+        let clock = ManualClock()
+        let model = timedModel(clock)
         model.startNewGame(difficulty: .easy)
-        try await Task.sleep(nanoseconds: 1_300_000_000)
-        let beforePause = model.session?.elapsedSeconds ?? 0
-        XCTAssertGreaterThanOrEqual(beforePause, 1)
-
+        XCTAssertTrue(model.isTimerRunning)
+        let staleTick = try XCTUnwrap(clock.tick)
+        clock.fire(at: 0.99)
+        XCTAssertEqual(model.session?.elapsedSeconds, 0)
+        clock.fire(at: 1)
+        XCTAssertEqual(model.session?.elapsedSeconds, 1)
+        clock.now = 3.75 // 两个 tick 之间暂停也要结算整秒。
         model.pause()
-        XCTAssertFalse(model.isTimerRunning)
-        let pausedAt = model.session?.elapsedSeconds ?? -1
-        XCTAssertGreaterThanOrEqual(pausedAt, beforePause, "暂停时应结算已走过的整秒，不得回退")
         XCTAssertEqual(model.session?.status, .paused)
-
-        // 暂停期间等待：不得增加。
-        try await Task.sleep(nanoseconds: 1_500_000_000)
-        XCTAssertEqual(model.session?.elapsedSeconds, pausedAt, "暂停后计时必须停止")
-
-        // 恢复：从暂停点继续累计。
+        XCTAssertEqual(model.session?.elapsedSeconds, 3)
+        XCTAssertEqual(model.repository.loadSave()?.elapsedSeconds, 3)
+        XCTAssertFalse(model.isTimerRunning)
+        XCTAssertNil(clock.tick)
+        clock.now = 100
+        staleTick()
+        XCTAssertEqual(model.session?.elapsedSeconds, 3)
         model.resume()
         XCTAssertTrue(model.isTimerRunning)
-        try await Task.sleep(nanoseconds: 1_300_000_000)
-        let afterResume = model.session?.elapsedSeconds ?? 0
-        XCTAssertGreaterThan(afterResume, pausedAt, "恢复后应继续累计")
-        XCTAssertLessThanOrEqual(afterResume, pausedAt + 3)
+        clock.fire(at: 101)
+        XCTAssertEqual(model.session?.elapsedSeconds, 4)
     }
 
     @MainActor
-    func testTimerPersistsEveryFiveSecondsAndNotEveryTick() async throws {
-        let model = makeModel()
-        // startTimer:false 不创建真实 Timer，但 session 变更仍会走 scheduleTimer 幂等空转；
-        // 这里直接验证模型构造与计时相关持久化不崩溃，并通过真实模型验证每 5 秒落盘节奏。
-        XCTAssertFalse(model.isTimerRunning)
-        let running = makeModel(startTimer: true)
-        running.startNewGame(difficulty: .easy)
-        let initialSave = running.activeSave?.elapsedSeconds ?? -1
-        XCTAssertEqual(initialSave, 0)
-        // 4 秒内不应因每秒 tick 而反复持久化（仍应为 0；到第 5 秒才落盘）。
-        try await Task.sleep(nanoseconds: 2_000_000_000)
-        let earlySave = running.activeSave?.elapsedSeconds ?? -1
-        XCTAssertEqual(earlySave, 0, "每 5 秒才持久化一次，前几秒不应写盘")
-        // 等过 5 秒阈值，存档应出现 >= 5 的累计秒。
-        try await Task.sleep(nanoseconds: 4_200_000_000)
-        let persisted = running.activeSave?.elapsedSeconds ?? 0
-        XCTAssertGreaterThanOrEqual(persisted, 5, "累计到 5 秒后应持久化一次")
-        XCTAssertGreaterThanOrEqual(running.session?.elapsedSeconds ?? 0, 5)
-    }
+    func testTimerPersistsEveryFiveSecondsAndNotEveryTick() throws {
+        let disabled = makeModel()
+        disabled.startNewGame(difficulty: .easy)
+        XCTAssertFalse(disabled.isTimerRunning)
 
-    @MainActor
-    func testTimerResetsOnRestartAndStopsAtCompletion() async throws {
-        let model = makeModel(startTimer: true)
+        let store = SaveSpy()
+        let clock = ManualClock()
+        let model = timedModel(clock, store: store)
         model.startNewGame(difficulty: .easy)
-        try await Task.sleep(nanoseconds: 1_300_000_000)
-        XCTAssertGreaterThanOrEqual(model.session?.elapsedSeconds ?? 0, 1)
+        XCTAssertEqual(try store.savedSeconds(), [0])
+        for second in 1...4 { clock.fire(at: Double(second)) }
+        clock.fire(at: 4.99)
+        XCTAssertEqual(model.session?.elapsedSeconds, 4)
+        XCTAssertEqual(model.activeSave?.elapsedSeconds, 0)
+        XCTAssertEqual(try store.savedSeconds(), [0])
+        clock.fire(at: 5)
+        XCTAssertEqual(model.activeSave?.elapsedSeconds, 5)
+        XCTAssertEqual(try store.savedSeconds(), [0, 5])
+        clock.fire(at: 5.25)
+        clock.fire(at: 9.99)
+        XCTAssertEqual(try store.savedSeconds(), [0, 5])
+        clock.fire(at: 12) // 跳过第 10 秒，只补写一次当前值；下次从 12 开始算。
+        clock.fire(at: 16.99)
+        XCTAssertEqual(try store.savedSeconds(), [0, 5, 12])
+        clock.fire(at: 17)
+        XCTAssertEqual(try store.savedSeconds(), [0, 5, 12, 17])
+        XCTAssertEqual(model.repository.loadSave()?.elapsedSeconds, 17)
+    }
 
+    @MainActor
+    func testRecentManualSaveDebouncesAutomaticWrites() throws {
+        let store = SaveSpy()
+        let clock = ManualClock()
+        let model = timedModel(clock, store: store)
+        model.startNewGame(difficulty: .easy)
+        clock.fire(at: 4.5)
+        model.persistActiveSave()
+        clock.fire(at: 5)
+        clock.fire(at: 8.99)
+        XCTAssertEqual(try store.savedSeconds(), [0, 4])
+        clock.fire(at: 9) // 整秒阈值已过，且距手动写入恰好 5 - 0.5 秒。
+        XCTAssertEqual(try store.savedSeconds(), [0, 4, 9])
+    }
+
+    @MainActor
+    func testTimerResetsOnRestartAndStopsAtCompletion() throws {
+        let clock = ManualClock()
+        let model = timedModel(clock)
+        model.startNewGame(difficulty: .easy)
+        clock.fire(at: 8)
+        XCTAssertEqual(model.session?.elapsedSeconds, 8)
         model.restartCurrentGame()
-        XCTAssertEqual(model.session?.elapsedSeconds, 0, "重开应清零")
+        XCTAssertEqual(model.session?.elapsedSeconds, 0)
         XCTAssertTrue(model.isTimerRunning)
-        try await Task.sleep(nanoseconds: 1_300_000_000)
-        let afterRestart = model.session?.elapsedSeconds ?? 0
-        XCTAssertGreaterThanOrEqual(afterRestart, 1, "重开后应重新累计")
-        XCTAssertLessThanOrEqual(afterRestart, 3)
-
-        // 完成：通过模型连续填入正确数字触发 handleCompletion。
-        for cell in 0..<81 where model.session?.initialBoard.values[cell] == 0 {
-            let d = Int(model.session!.solution.values[cell])
+        clock.fire(at: 10)
+        let game = try XCTUnwrap(model.session)
+        XCTAssertEqual(game.elapsedSeconds, 2)
+        let staleTick = try XCTUnwrap(clock.tick)
+        for cell in 0..<81 where game.initialBoard.values[cell] == 0 {
             model.selectCell(cell)
-            model.selectDigit(d)
+            model.selectDigit(Int(game.solution.values[cell]))
         }
-        XCTAssertTrue(model.session?.isCompleted ?? false)
-        XCTAssertFalse(model.isTimerRunning, "完成结算后计时必须停止")
-        let completedAt = model.session?.elapsedSeconds ?? -1
-        XCTAssertEqual(model.completionSummary?.seconds, completedAt, "结算用时必须等于计时器值")
-        try await Task.sleep(nanoseconds: 1_300_000_000)
-        XCTAssertEqual(model.session?.elapsedSeconds, completedAt, "完成结算后不得继续累计")
+        XCTAssertEqual(model.session?.isCompleted, true)
+        XCTAssertFalse(model.isTimerRunning)
+        XCTAssertNil(clock.tick)
+        XCTAssertEqual(model.completionSummary?.seconds, 2)
+        clock.now = 80
+        staleTick()
+        XCTAssertEqual(model.session?.elapsedSeconds, 2)
     }
 
     @MainActor
     func testFinalSecondBetweenTicksIsSharedByAllCompletionRecords() {
         for reveal in [false, true] {
-            var now = 100.0
+            let clock = ManualClock()
             var puzzle = samplePuzzle()
             puzzle.initialBoard = "0" + puzzle.solutionBoard.dropFirst()
-            let model = makeModel(repository: LocalRepository(store: MemoryStore()),
-                                 bank: PuzzleBank(puzzles: [puzzle]), startTimer: true, monotonicNow: { now })
+            let model = timedModel(clock, puzzle: puzzle)
             model.startDailyGame(dateKey: model.todayKey, difficulty: .easy)
-            now += 7.05
+            clock.now = 7.05
             if reveal { model.requestHint(.result) }
             else { model.selectCell(0); model.selectDigit(4) }
             XCTAssertEqual(model.session?.elapsedSeconds, 7)
@@ -116,5 +150,33 @@ final class GameTimerTests: StateTestCase {
             XCTAssertEqual(model.stats.all.bestSeconds, reveal ? nil : 7)
             XCTAssertEqual(model.activeSave?.elapsedSeconds, 7)
         }
+    }
+}
+
+@MainActor
+private final class ManualClock {
+    var now: TimeInterval = 0
+    var tick: (@MainActor @Sendable () -> Void)?
+
+    func fire(at time: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
+        now = time
+        guard let tick else { return XCTFail("没有已调度的 tick", file: file, line: line) }
+        tick()
+    }
+}
+
+private final class SaveSpy: KeyValueStore {
+    private let store = MemoryStore()
+    private var writes: [Data] = []
+
+    func data(forKey key: String) -> Data? { store.data(forKey: key) }
+    func removeObject(forKey key: String) { store.removeObject(forKey: key) }
+    func set(_ data: Data?, forKey key: String) {
+        if key == StoreKeys.save, let data { writes.append(data) }
+        store.set(data, forKey: key)
+    }
+
+    func savedSeconds() throws -> [Int] {
+        try writes.map { try JSONDecoder().decode(SaveData.self, from: $0).elapsedSeconds }
     }
 }

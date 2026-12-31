@@ -86,7 +86,15 @@ public final class AppModel: ObservableObject {
 
     // MARK: 计时内部状态（单调时钟 anchor + 已累计秒数，Timer 只负责刷新）
     private let monotonicNow: () -> TimeInterval
-    private var timer: Timer?
+    private var timer: AnyCancellable?
+    var scheduleTicks: (@escaping @MainActor @Sendable () -> Void) -> AnyCancellable = { tick in
+        let timer = Timer(timeInterval: 0.25, repeats: true) { _ in
+            Task { @MainActor in tick() }
+        }
+        timer.tolerance = 0.05
+        RunLoop.main.add(timer, forMode: .common)
+        return AnyCancellable { timer.invalidate() }
+    }
     /// 当前计时锚点（单调时钟，不受系统时间调整影响）；nil = 计时器未在走。
     private var timerAnchor: TimeInterval? = nil
     /// 锚点时 session.elapsedSeconds 中已确认的整秒。
@@ -100,7 +108,7 @@ public final class AppModel: ObservableObject {
     /// 最近一次计时自动落盘时的整秒（用于每 5 秒写一次，避免每 tick 重复写）。
     private var lastTimerPersistedElapsed: Int = -1
     private var toastTask: Task<Void, Never>?
-    private var lastPersistAt: Date = .distantPast
+    private var lastPersistAt: TimeInterval = -.infinity
 
     // 依赖注入初始化（单测 / 预览）
     public init(repository: LocalRepository? = nil, bank: PuzzleBank? = nil, startTimer: Bool = true,
@@ -136,7 +144,6 @@ public final class AppModel: ObservableObject {
         if !self.repository.recoveryMessages.isEmpty {
             self.recoveryNotice = self.repository.recoveryMessages.joined(separator: "\n")
         }
-        self.lastPersistAt = .distantPast
         if startTimer { scheduleTimer() }
     }
 
@@ -174,19 +181,14 @@ public final class AppModel: ObservableObject {
     }
 
     private func startTimerEngine() {
-        timer?.invalidate()
+        timer?.cancel()
         let base = session?.elapsedSeconds ?? 0
         timerBaseElapsed = base
         timerLastPublished = base
         lastTimerPersistedElapsed = -1
         timerAnchor = monotonicNow()
         isTimerRunning = true
-        let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.timerTick() }
-        }
-        t.tolerance = 0.05
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+        timer = scheduleTicks { [weak self] in self?.timerTick() }
     }
 
     /// 停止计时：先把「基线 + 锚点至今的整秒」结算进仍绑定着的 session（暂停/切后台/返回首页都不丢秒），
@@ -195,7 +197,7 @@ public final class AppModel: ObservableObject {
         let anchor = timerAnchor
         let base = timerBaseElapsed
         timerAnchor = nil
-        timer?.invalidate()
+        timer?.cancel()
         timer = nil
         isTimerRunning = false
         guard let anchor, var s = session, s.elapsedSeconds == timerLastPublished else { return }
@@ -252,7 +254,7 @@ public final class AppModel: ObservableObject {
         let lastSaved = lastTimerPersistedElapsed >= 0 ? lastTimerPersistedElapsed : timerBaseElapsed
         // 每累计满 5 秒落盘一次；即使某次 tick 被主线程延迟跳过整点，也会在下一 tick 补上。
         guard interval > 0, elapsed - lastSaved >= interval,
-              Date().timeIntervalSince(lastPersistAt) >= timerPersistInterval - 0.5 else { return }
+              monotonicNow() - lastPersistAt >= timerPersistInterval - 0.5 else { return }
         lastTimerPersistedElapsed = elapsed
         persistActiveSave()
     }
@@ -417,7 +419,7 @@ public final class AppModel: ObservableObject {
         activeSave = save
         repository.saveGame(save)
         hasEverStarted = true
-        lastPersistAt = Date()
+        lastPersistAt = monotonicNow()
     }
 
     public func abandonCurrentGame() {
