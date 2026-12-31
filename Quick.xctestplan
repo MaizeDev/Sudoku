@@ -18,10 +18,10 @@
       "skippedTests" : [
         "SolverSoundnessTests/testAllFindersNeverRemoveSolutionOnRandomValidCandidateStates()",
         "SolverSoundnessTests/testBundledBankEveryMoveIsSound()",
-        "StateAndPolicyTests/testTimerActuallyCountsUpWhilePlaying()",
-        "StateAndPolicyTests/testTimerPersistsEveryFiveSecondsAndNotEveryTick()",
-        "StateAndPolicyTests/testTimerResetsOnRestartAndStopsAtCompletion()",
-        "StateAndPolicyTests/testTimerStopsOnPauseAndResumesWithoutLosingSeconds()",
+        "GameTimerTests/testTimerActuallyCountsUpWhilePlaying()",
+        "GameTimerTests/testTimerPersistsEveryFiveSecondsAndNotEveryTick()",
+        "GameTimerTests/testTimerResetsOnRestartAndStopsAtCompletion()",
+        "GameTimerTests/testTimerStopsOnPauseAndResumesWithoutLosingSeconds()",
         "SudokuGameTests/testGeneratorProducesUniqueAndLogicSolvablePuzzles()",
         "SudokuGameTests/testPuzzleFactoryGeneratesDesiredBandOrTimesOut()",
         "SudokuGameTests/testVariantNeverReturnsOutOfBandOrInvalid()"
