@@ -119,7 +119,7 @@ public struct CompletionSheet: View {
         withAnimation(.spring(duration: 0.6, bounce: 0.55)) { appeared = true }
         var running = 0
         for (index, line) in summary.scoreLines.enumerated() {
-            try? await Task.sleep(for: .seconds(0.3))
+            do { try await Task.sleep(for: .seconds(0.3)) } catch { return }
             running += line.points
             withAnimation(.snappy) {
                 shownLines = index + 1
@@ -162,7 +162,7 @@ private struct FireworksView: View {
         .accessibilityHidden(true)
         .task {
             start = Date()
-            try? await Task.sleep(for: .seconds(3))
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
             finished = true
         }
     }

@@ -75,7 +75,7 @@ public struct BoardGridView: View {
                         .accessibilityHidden(true)
                 } else if let h = hint {
                     HintOverlay(hint: h, stage: model.hintStage, cellSize: cellSize, side: side,
-                                animate: animate, links: model.hintLinks)
+                                animate: animate && session.status == .playing, links: model.hintLinks)
                         .accessibilityHidden(true)
                 }
                 if session.isCompleted, let wave = model.celebration {
@@ -83,7 +83,7 @@ public struct BoardGridView: View {
                         .id(wave.id)
                         .frame(width: side, height: side)
                         .accessibilityHidden(true)
-                } else if animate && !session.isCompleted {
+                } else if animate && session.status == .playing && !session.isCompleted {
                     CelebrationLayer(latest: model.celebration, values: session.board.values, cellSize: cellSize)
                         .frame(width: side, height: side)
                         .accessibilityHidden(true)

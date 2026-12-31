@@ -115,17 +115,24 @@ struct CelebrationLayer: View {
         ZStack {
             Color.clear
             ForEach(active, id: \.id) { item in
-                ForEach(item.wave.keys.sorted(), id: \.self) { cell in
-                    SweepCell(digit: Int(values[cell]), delay: (item.wave[cell] ?? 0) * 1.3,
-                              size: cellSize)
-                        .position(BoardGeometry.center(cell, cellSize))
+                ZStack {
+                    ForEach(item.wave.keys.sorted(), id: \.self) { cell in
+                        SweepCell(digit: Int(values[cell]), delay: (item.wave[cell] ?? 0) * 1.3,
+                                  size: cellSize)
+                            .position(BoardGeometry.center(cell, cellSize))
+                    }
+                    if let wrong = item.wrongCell {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(palette.wrong, lineWidth: 3)
+                            .frame(width: cellSize - 3, height: cellSize - 3)
+                            .phaseAnimator([1.0, 0.2]) { view, o in view.opacity(o) }
+                            .position(BoardGeometry.center(wrong, cellSize))
+                    }
                 }
-                if let wrong = item.wrongCell {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(palette.wrong, lineWidth: 3)
-                        .frame(width: cellSize - 3, height: cellSize - 3)
-                        .phaseAnimator([1.0, 0.2]) { view, o in view.opacity(o) }
-                        .position(BoardGeometry.center(wrong, cellSize))
+                // 每组单独计时；只有该组退场时才取消，不影响后续叠加的波纹。
+                .task {
+                    do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
+                    active.removeAll { $0.id == item.id }
                 }
             }
         }
@@ -133,10 +140,6 @@ struct CelebrationLayer: View {
         .onChange(of: latest?.id) {
             guard let item = latest else { return }
             active.append(item)
-            Task {
-                try? await Task.sleep(for: .seconds(2.4))
-                active.removeAll { $0.id == item.id }
-            }
         }
     }
 }

@@ -17,6 +17,7 @@ final class GameCompletionAndDailyTests: StateTestCase {
             case "result": model.requestHint(.result)
             default: model.selectCell(0); model.selectDigit(4)
             }
+            XCTAssertFalse(model.generation.isRunning, "结算动效期间不应继续出题")
             XCTAssertEqual(model.stats.all.completed, 1)
             XCTAssertNotNil(model.completionSummary)
             XCTAssertNil(model.activeHint)
