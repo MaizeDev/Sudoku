@@ -1,6 +1,6 @@
 # iPhone 14 Pro 性能优化交接
 
-**当前：P1 进行中。** 只在被要求继续本次性能任务时接手。先读 `AGENTS.md`；每个阶段用一个全新会话，严格串行。
+**当前：P1 已完成，下一会话只接手 P2。** 只在被要求继续本次性能任务时接手。先读 `AGENTS.md`；每个阶段用一个全新会话，严格串行。
 
 ## 范围和约束
 
@@ -18,7 +18,7 @@
 
 |阶段|范围与验收|状态|
 |---|---|---|
-|P1|静置计时、自动存档、暂停/退出重复工作。验证秒数、发布范围及写入次数，保留完成结算。|进行中|
+|P1|静置计时、自动存档、暂停/退出重复工作。验证秒数、发布范围及写入次数，保留完成结算。|已完成|
 |P2|棋盘与一键笔记：审查 `BoardGridView`、`NoteGridView`、高亮/冲突和候选数显示；减少视图与更新开销，保留提示标记、主题与无障碍。|待接手|
 |P3|交互热路径：连续选格、数字锁滑动、输入、撤回重做、计分和操作存档。排查重复计算、无效发布、队列/历史增长；不牺牲操作正确性或恢复能力。|待接手|
 |P4|启动/开局、题库、后台出题、提示预热与讲解，排查并发重算、常驻对象、动画及离场取消。核对退出和再入的生命周期，保留继续游戏。|待接手|
@@ -27,3 +27,10 @@
 ## 交接记录
 
 - P1 开始：基线和规则已记录，未推送。入口 `SudokuGame/State/AppModel.swift`、`SudokuGame/UI/GameView.swift`、`SudokuGameTests/GameTimerTests.swift`。
+
+### P1 → P2（2026-12-31，UTC+08:00）
+
+- 规则和基线 `e0d6825`；计时隔离 `5db137c`；离开对局写盘去重 `ccb339c`。原先 0.25 秒调度、每整秒发布整个 AppModel，每 5 秒存档还会发布非 UI 快照和重复开局标记。现为 1 秒调度，整秒只通知 `GameTimerStat` 订阅的 `LiveSession`，`model.session` 仍是读写对局的入口。重开时重新对齐首个 tick，保留单调时钟、暂停/完成补秒和 5 秒自动存档。返回首页、切后台由两次写盘合为一次。`ScoreRules` 未完赛时不使用时间奖励。
+- 新增 `GameTimerTests` 的 `testIdleTicksAndAutosaveOnlyNotifyTimerView`、`testLeavingPlayingGameSavesSettledTimeOnlyOnce`，真实计时订阅移至 `liveSession.$value`。iPhone 18 Pro 两次 build-for-testing 均成功，仅见无 AppIntents 依赖的元数据跳过警告。未启动应用、未运行测试、未在真机测量；不能据此量化收益。
+- 初始两项用户改动仍在，阶段代码均已本地提交，无阻塞、无推送、无定时任务。P1 交接后不再改动。P2 先看 `SudokuGame/UI/BoardGridView.swift`、`NoteGridView.swift` 与 `HintMarks.swift` 的逐格渲染及候选数标注，确认真实路径再改，保留主题、提示和无障碍；用单独会话交接 P3。
+- 留给 P3：`GameSession.toSave` 每次创建 ISO8601DateFormatter，检查编码和无效写盘；留给 P4：开局同时触发后台预生成和 `prepareHintsIfNeeded()`，检查取消、缓存发布与生命周期。以上均为静态线索，不是已证实的真机瓶颈。
